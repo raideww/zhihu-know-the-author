@@ -60,6 +60,7 @@ Development notes: [docs/dev/README.md](docs/dev/README.md).
 | [Kill-test: trying to disprove the idea](docs/validation/01-kill-test.en.md) | ✅ done | 0 of 4 attacks succeeded (A3 spot-checked 2 / 10) |
 | [Expert badges: medicine and law](docs/validation/02-expert-badges.en.md) | ✅ done | badges are rare, hidden in search, sometimes off-topic |
 | [MVP test: author type](docs/mvp-test.en.md) | ✅ first round done | 17 authors: commercial 6 / 6 caught, ordinary 0 / 8 mislabelled; median wait 6.7 s |
+| [MVP field test: 5 new threads](docs/validation/03-mvp-field-test.en.md) | ✅ done | 29 authors: commercial 8 / 10 caught, ordinary 1 / 18 mislabelled; median 7.5 s; 2 bugs found |
 | [Accuracy and user tests](docs/validation/README.en.md#planned-tests) | thresholds fixed | — |
 
 Rule: write the threshold and "what we do if it fails" first, then run the test. Publish results either way.

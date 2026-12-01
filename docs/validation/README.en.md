@@ -8,6 +8,7 @@ Rule: fix the threshold and "what we do if it fails" first, then run the test. P
 |---|---|---|---|
 | 01 | [Kill-test: trying to disprove the idea](01-kill-test.en.md) | ✅ done | 0 of 4 attacks succeeded |
 | 02 | [Expert badges: medicine and law](02-expert-badges.en.md) | ✅ done | badges are rare, hidden in search, sometimes off-topic |
+| 03 | [MVP field test: 5 new threads](03-mvp-field-test.en.md) | ✅ done | commercial 8 / 10, ordinary mislabelled 1 / 18, median 7.5 s; lost button and card over-count to fix |
 | — | [MVP test: author type](../mvp-test.en.md) | ✅ first round done | commercial 6 / 6 caught, ordinary 0 / 8 mislabelled |
 | — | [Accuracy test](#accuracy-test) | thresholds fixed | — |
 | — | [User test](#user-test) | thresholds fixed | — |
