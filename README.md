@@ -4,7 +4,7 @@ Chrome-расширение (Manifest V3): под каждым ответом н
 
 ТЗ: [docs/mvp-spec.md](docs/mvp-spec.md).
 
-Проект для Zhihu Hackathon S3.
+Проект команды **Team Hollows** для Zhihu Hackathon S3.
 
 ## Установка
 
