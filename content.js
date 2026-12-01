@@ -6,7 +6,6 @@
   const ZHIHU_GAP_MS = 1500;
   const BLOCK_MS = 15 * 60 * 1000;
   const HISTORY_LIMIT = 20;
-  const MARK = "data-kta";
 
   const MSG = {
     blocked: "知乎暂时限制了请求，请稍后再试",
@@ -247,8 +246,8 @@
   }
 
   function attach(answerEl) {
-    if (answerEl.hasAttribute(MARK)) return;
-    answerEl.setAttribute(MARK, "1");
+    // Zhihu re-renders the first answer after scrolling and drops our node, so check for it, not for a mark.
+    if (answerEl.querySelector(".kta-wrap")) return;
     const wrap = h("div", { class: "kta-wrap" });
     const box = h("div", { class: "kta-box" });
     const btn = h("button", { class: "kta-btn", type: "button" }, "查看作者背景");
@@ -269,7 +268,7 @@
 
   function scan() {
     if (!isTargetPage()) return;
-    document.querySelectorAll(".AnswerItem:not([" + MARK + "])").forEach(attach);
+    document.querySelectorAll(".AnswerItem").forEach(attach);
   }
 
   let scheduled = false;
