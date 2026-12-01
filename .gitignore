@@ -1,0 +1,4 @@
+# Local secrets
+config.local.json
+.DS_Store
+test/payloads/

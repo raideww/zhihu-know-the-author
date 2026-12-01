@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "知乎作者背景 · Know the Author",
+  "version": "0.1.0",
+  "description": "在知乎回答下查看作者背景：普通用户、专业人士、商家或疑似机构。",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://www.zhihu.com/*",
+    "https://api.deepseek.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.zhihu.com/*"],
+      "js": ["lib.js", "content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_page": "options.html"
+}

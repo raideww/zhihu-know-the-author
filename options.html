@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>知乎作者背景 · 设置</title>
+  <style>
+    body { font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; max-width: 560px; margin: 32px auto; padding: 0 16px; color: #1a1a1a; }
+    h1 { font-size: 20px; }
+    label { display: block; margin-top: 18px; font-weight: 600; }
+    input, textarea { width: 100%; box-sizing: border-box; padding: 8px; margin-top: 6px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
+    textarea { min-height: 110px; }
+    .hint { color: #777; font-size: 12px; margin-top: 4px; }
+    button { margin-top: 14px; margin-right: 8px; padding: 7px 16px; border: 0; border-radius: 6px; background: #1772f6; color: #fff; font: inherit; cursor: pointer; }
+    button.secondary { background: #eee; color: #333; }
+    #status { margin-top: 12px; color: #0a7d32; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <h1>知乎作者背景 · 设置</h1>
+
+  <label for="key">DeepSeek API Key</label>
+  <input id="key" type="password" autocomplete="off" placeholder="sk-...">
+  <div class="hint">只保存在本机浏览器（chrome.storage.local），不会上传到其他地方。</div>
+
+  <label for="model">模型</label>
+  <input id="model" type="text" placeholder="deepseek-flash">
+  <div class="hint">默认 deepseek-flash（也可填 deepseek-v4-pro）。请以 DeepSeek 文档中的最新模型名为准。</div>
+
+  <button id="save">保存</button>
+
+  <label for="prefetch">演示预加载（作者 url_token 或主页链接，每行一个）</label>
+  <textarea id="prefetch" placeholder="https://www.zhihu.com/people/xxx"></textarea>
+  <div class="hint">保存后，打开任意知乎页面，扩展会按队列在后台分析这些作者并写入缓存（24 小时）。</div>
+  <button id="savePrefetch">加入预加载队列</button>
+  <button id="clearCache" class="secondary">清空缓存</button>
+
+  <div id="status"></div>
+  <script src="options.js"></script>
+</body>
+</html>
