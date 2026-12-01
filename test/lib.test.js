@@ -1,4 +1,4 @@
-// Run: node know-the-author/test/lib.test.js
+// Run: node test/lib.test.js
 const assert = require("node:assert");
 const KTA = require("../lib.js");
 

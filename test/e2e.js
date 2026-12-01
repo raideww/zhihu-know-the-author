@@ -1,7 +1,7 @@
 // End-to-end check of payload building + DeepSeek on real Zhihu data.
-// 1. python3 know-the-author/test/bridge.py <dir>   (receives raw API data from a logged-in tab)
-// 2. In the zhihu.com tab run the snippet from README ("E2E") for each author
-// 3. DEEPSEEK_API_KEY=... node know-the-author/test/e2e.js <dir> [expected.json]
+// 1. python3 test/bridge.py <dir>   (receives raw API data from a logged-in tab)
+// 2. In a logged-in zhihu.com tab paste test/collect.js into the DevTools console
+// 3. DEEPSEEK_API_KEY=... node test/e2e.js <dir> [expected.json]
 //
 // <dir>/<token>.raw.json = { token, profile, history } (raw Zhihu API responses)
 // expected.json = { "<token>": "commercial" | "normal" }

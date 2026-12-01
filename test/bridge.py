@@ -5,11 +5,11 @@ logged-in zhihu.com tab collects raw API data and then navigates to
 http://127.0.0.1:8765/recv#<url-encoded JSON array>. The /recv page reads the
 fragment (never sent over the network) and POSTs it back to this server.
 
-Run: python3 know-the-author/test/bridge.py <out_dir>
+Run: python3 test/bridge.py <out_dir>
   GET  /recv              -> receiver page
   POST /save              -> body: [{token, profile, history}, ...];
                              writes <out_dir>/<token>.raw.json
-Then: DEEPSEEK_API_KEY=... node know-the-author/test/e2e.js <out_dir> [expected.json]
+Then: DEEPSEEK_API_KEY=... node test/e2e.js <out_dir> [expected.json]
 """
 import json
 import os

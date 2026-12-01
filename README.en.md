@@ -6,7 +6,7 @@
 
 [中文](README.md) · **English**
 
-Live demo (coming soon) · Video (coming soon) · [Product overview](docs/idea.md) · [MVP test](docs/mvp-test.md) · [Validation](docs/validation/README.en.md)
+Live demo (coming soon) · Video (coming soon) · [Product overview](docs/idea.en.md) · [MVP test](docs/mvp-test.en.md) · [Validation](docs/validation/README.en.md)
 
 <!-- TODO(assets): assets/before-after.png — left: original page; right: with the extension -->
 
@@ -40,7 +40,18 @@ A browser extension that shows **facts** about the author next to Zhihu answers,
 2. **Right field:** does the certificate's field match the question's field.
 3. **Stake:** product cards, or funnelling readers to their own WeChat, official account, clinic or law firm (judged by AI in context, not by keywords).
 
-See [docs/idea.md](docs/idea.md).
+**MVP status (2026-12-01):** the Zhihu question page part works. Every answer gets a "查看作者背景" (check the author) button: the extension reads the author's profile and last 20 answers, counts product cards, contacts, external links and repeated brands in code, then DeepSeek returns the author type (ordinary user / professional / business or brand / likely organisation / cannot tell) and a one-line reason with numbers. "Certificate fit" and labels in search results and Zhida sources are not built yet.
+
+See [docs/idea.en.md](docs/idea.en.md).
+
+## Try it
+
+1. Get the repository: `git clone https://github.com/raideww/zhihu-know-the-author.git`, or Code → Download ZIP and unzip.
+2. In Chrome / Edge / Helium open `chrome://extensions`, turn on Developer mode, click "Load unpacked" and pick the repository folder.
+3. On the extension's options page enter your own DeepSeek API key ([platform.deepseek.com](https://platform.deepseek.com)).
+4. Log in to Zhihu, open any question and click "查看作者背景" under an answer.
+
+Development notes: [docs/dev/README.md](docs/dev/README.md).
 
 ## How we validated
 
@@ -48,25 +59,29 @@ See [docs/idea.md](docs/idea.md).
 |---|---|---|
 | [Kill-test: trying to disprove the idea](docs/validation/01-kill-test.en.md) | ✅ done | 0 of 4 attacks succeeded (A3 spot-checked 2 / 10) |
 | [Expert badges: medicine and law](docs/validation/02-expert-badges.en.md) | ✅ done | badges are rare, hidden in search, sometimes off-topic |
-| [MVP test](docs/mvp-test.md) | in progress | — |
+| [MVP test: author type](docs/mvp-test.en.md) | ✅ first round done | 17 authors: commercial 6 / 6 caught, ordinary 0 / 8 mislabelled; median wait 6.7 s |
 | [Accuracy and user tests](docs/validation/README.en.md#planned-tests) | thresholds fixed | — |
 
 Rule: write the threshold and "what we do if it fails" first, then run the test. Publish results either way.
 
 ## Zhihu APIs used
 
-| Endpoint | Purpose |
-|---|---|
-| `/api/v4/search_v3` | authors and badges (`badge_v2`) in search results |
-| `/api/v4/questions/{id}/answers` | author, badge and follower count per answer |
-| Zhida web page | list of sources cited by an answer |
+| Endpoint | Purpose | Used by |
+|---|---|---|
+| `/api/v4/members/{token}` | author profile, badges (`badge_v2`), organisation flag | extension |
+| `/api/v4/members/{token}/answers` | the author's last 20 answers | extension |
+| DeepSeek `chat/completions` | author type and reason | extension |
+| `/api/v4/search_v3` | authors and badges in search results | validation |
+| `/api/v4/questions/{id}/answers` | author, badge and follower count per answer | validation |
+| Zhida web page | list of sources cited by an answer | validation |
 
-<!-- TODO: align with the final MVP; Amir to confirm -->
+The extension sends requests from the user's logged-in Zhihu tab, at most 1 per 1.5 s, and pauses for 15 minutes after a 403.
 
 ## Limitations
 
 - Small samples: 6 questions and 3 searches for medicine and law; 20 shopping questions with 1 deep dive.
 - No field test on real user decisions yet.
+- The MVP takes 2–16 s per author (median 6.7 s), mostly model reasoning; the same author is cached for 24 hours.
 - We cannot verify a certificate itself, only what Zhihu publicly shows.
 - "Right field" and "stake" are AI judgements whose accuracy is not tested yet; we do not present them as findings until it passes.
 

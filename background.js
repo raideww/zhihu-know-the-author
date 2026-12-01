@@ -3,7 +3,7 @@
 importScripts("deepseek.js");
 
 // Optional local config (git-ignored) so a demo machine works without typing the key:
-// know-the-author/config.local.json = {"deepseekKey": "sk-..."}
+// config.local.json = {"deepseekKey": "sk-..."}
 async function localConfig() {
   try {
     const res = await fetch(chrome.runtime.getURL("config.local.json"));
