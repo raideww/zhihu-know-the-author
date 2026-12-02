@@ -246,9 +246,85 @@ const KTA = (() => {
     };
   }
 
+  // ---------- Zhida (zhida.zhihu.com) ----------
+  // Source: GET /ai_ingress/session/{id}/list, checked 2026-12-02. Not a public API.
+  // items[].messages[].data is a list of events: Init, Cards, Answer, RecommendQueries, End.
+  // Answer.summary marks citations as <cite data-id='N'>; Answer.cite_dict[N].card_idx points into Cards;
+  // Cards[i].labels[type=author].data is the cited author. Cite order in the text = chip order on the page.
+
+  /** All answer messages of a session, oldest first. */
+  function zhidaAnswerMessages(list) {
+    const items = ((list && list.items) || []).slice().sort((a, b) => (a.send_time || 0) - (b.send_time || 0));
+    const out = [];
+    for (const it of items) {
+      for (const m of it.messages || []) {
+        if ((m.data || []).some((e) => e.event === "Answer")) out.push(m);
+      }
+    }
+    return out;
+  }
+
+  /** Ordered citations of one answer message: [{ cite_id, source, author }]. author is null for non-Zhihu or anonymous sources. */
+  function zhidaCitations(message) {
+    const events = {};
+    for (const e of (message && message.data) || []) events[e.event] = e.data;
+    const answer = events.Answer || {};
+    const cards = Array.isArray(events.Cards) ? events.Cards : [];
+    const dict = answer.cite_dict || {};
+    const ids = [...String(answer.summary || "").matchAll(/<cite data-id=['"]?(\d+)/g)].map((m) => m[1]);
+    return ids.map((id) => {
+      const cite = dict[id] || {};
+      const card = cards[cite.card_idx];
+      const label = card && (card.labels || []).find((l) => l.type === "author");
+      const u = label && label.data;
+      const badges = (u && u.badge_info && u.badge_info.detail_badges) || [];
+      return {
+        cite_id: id,
+        source: card ? {
+          title: card.title || "",
+          url: card.url || "",
+          abstract: card.content_abstract || "",
+          snippet: htmlToText(cite.snippet || "")
+        } : null,
+        author: u && !u.is_anonymous && (u.url_token || u.id) ? {
+          token: u.url_token || u.id,
+          name: u.name || "",
+          headline: short(u.headline, 100),
+          verification: [...new Set(badges.map((b) => b.description || b.title).filter(Boolean))].slice(0, 3),
+          metrics: u.author_metrics || "",
+          user_type: u.user_type || ""
+        } : null
+      };
+    });
+  }
+
+  /** Page facts for the classifier from one Zhida citation (same shape as content.js collectFacts). */
+  function zhidaFacts(cit) {
+    const src = cit.source || {};
+    const text = [src.snippet, src.abstract].filter(Boolean).join("\n");
+    const contacts = findContacts(text + "\n" + ((cit.author && cit.author.headline) || ""));
+    const m = String(src.url).match(/\/answer\/(\d+)/);
+    return {
+      answer_id: m ? m[1] : null,
+      question: short(src.title, 100),
+      text: short(text, 1500),
+      author: {
+        url_token: cit.author && cit.author.token,
+        name: (cit.author && cit.author.name) || "",
+        headline: (cit.author && cit.author.headline) || "",
+        verification: ((cit.author && cit.author.verification) || []).join("；")
+      },
+      product_cards: [],
+      external_links: [],
+      contacts: { keywords: contacts.keywords, phones: contacts.phones, emails: contacts.emails, snippets: contacts.snippets },
+      cited_by_zhida: true
+    };
+  }
+
   return {
     htmlToText, short, findContacts, scanHtml, extractNames, titleTerms, summarizeHistory,
-    domainOf, isExternalDomain, decodeTarget, PROFILE_INCLUDE, historyUrl, normalizeProfile, buildPayload
+    domainOf, isExternalDomain, decodeTarget, PROFILE_INCLUDE, historyUrl, normalizeProfile, buildPayload,
+    zhidaAnswerMessages, zhidaCitations, zhidaFacts
   };
 })();
 

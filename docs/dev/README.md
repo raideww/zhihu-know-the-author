@@ -8,12 +8,15 @@ Chrome extension, Manifest V3. Works in any Chromium browser (Chrome, Edge, Heli
 
 | File | What it does |
 |---|---|
-| `manifest.json` | Permission `storage`; hosts `www.zhihu.com` and `api.deepseek.com` |
-| `lib.js` | Pure functions: HTML to text, contacts, product cards, links, repeated names, frequent words in question titles, payload building |
-| `content.js` | Buttons (MutationObserver), facts from the page, profile and history via the Zhihu API, request queue, cache, card |
+| `manifest.json` | Permission `storage`; hosts `www.zhihu.com` and `api.deepseek.com`; content scripts on `www.zhihu.com` and `zhida.zhihu.com` |
+| `lib.js` | Pure functions: HTML to text, contacts, product cards, links, repeated names, frequent words in question titles, payload building, parsing Zhida citations |
+| `core.js` | Shared by both pages: Zhihu request queue, profile and history, cache, analysis, card |
+| `content.js` | `www.zhihu.com`: buttons under answers (MutationObserver), facts from the page |
+| `zhida.js` | `zhida.zhihu.com`: tags next to citation chips, cited-authors panel |
+| `zhida.css` | Styles for the Zhida tags and panel |
 | `content.css` | Card styles, all classes prefixed `kta-` |
 | `deepseek.js` | System prompt, DeepSeek call (one retry on broken JSON), validation of the model's answer |
-| `background.js` | Service worker: reads the key from storage or `config.local.json`, calls `deepseek.js` |
+| `background.js` | Service worker: reads the key from storage or `config.local.json`, calls `deepseek.js`; fetches the Zhihu API for `zhida.js` |
 | `options.html/js` | Key, model, authors to prefetch for a demo, clear cache |
 
 ## DeepSeek key
@@ -33,6 +36,18 @@ Default model: `deepseek-flash` with `reasoning_effort: "low"` and `max_tokens: 
 - Profile: `/api/v4/members/{token}?include=...`; on failure, `js-initialData` from `/people/{token}`.
 - History: `/api/v4/members/{token}/answers?include=data[*].content,question.title,...&limit=20&sort_by=created`. The API sometimes returns more than 20; the payload is cut to 20.
 - Both requests use the tab's cookies, no `x-zse` signature. On 2026-12-01 both returned 200.
+
+## Zhida
+
+Checked 2026-12-02. Zhida is only available when logged in.
+
+- Citation chips in the answer (`[data-testid="Button:zhida_message_corner_mark_btn"]` inside `.Render-markdown`) are popovers with no links. The rest of the class names are generated.
+- The page loads the session from `GET /ai_ingress/session/{id}/list` (same origin, the session id is in `/search/{id}`). Events per message: `Init`, `Cards`, `Answer`, `RecommendQueries`, `End`.
+- `Answer.summary` marks citations as `<cite data-id='N'>`; `Answer.cite_dict[N].card_idx` points into `Cards`; `Cards[i].labels[type=author].data` has the author (`url_token`, `name`, `headline`, `badge_info`, `author_metrics`). Non-Zhihu sources have no author label.
+- Cite order in `summary` equals chip order on the page. `zhida.js` matches an answer to a message by chip count and author names, so several answers in one session work.
+- The answer streams in; `zhida.js` waits until the page has been quiet for 1.5 s, then retries every 3 s (up to 10 times) until the finished answer appears in the list.
+- `www.zhihu.com/api/v4` from `zhida.zhihu.com` is blocked by CORS (the answers endpoint failed on 2026-12-02), so `zhida.js` sends Zhihu requests via `background.js` (`kta:zhihuFetch`, only `https://www.zhihu.com/` URLs).
+- Test: `node test/zhida.test.js`. Tested in the page by injecting the scripts with a stub `chrome` API: 32 / 32 tags matched the right author across two answers. Not yet tested as an installed extension (service worker cookies, real DeepSeek call).
 
 ## Limits and cache
 

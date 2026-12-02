@@ -40,7 +40,7 @@ A browser extension that shows **facts** about the author next to Zhihu answers,
 2. **Right field:** does the certificate's field match the question's field.
 3. **Stake:** product cards, or funnelling readers to their own WeChat, official account, clinic or law firm (judged by AI in context, not by keywords).
 
-**MVP status (2026-12-01):** the Zhihu question page part works. Every answer gets a "查看作者背景" (check the author) button: the extension reads the author's profile and last 20 answers, counts product cards, contacts, external links and repeated brands in code, then DeepSeek returns the author type (ordinary user / professional / business or brand / likely organisation / cannot tell) and a one-line reason with numbers. "Certificate fit" and labels in search results and Zhida sources are not built yet.
+**MVP status (2026-12-01):** the Zhihu question page part works. Every answer gets a "查看作者背景" (check the author) button: the extension reads the author's profile and last 20 answers, counts product cards, contacts, external links and repeated brands in code, then DeepSeek returns the author type (ordinary user / professional / business or brand / likely organisation / cannot tell) and a one-line reason with numbers. **Zhihu Zhida (2026-12-02):** in a Zhida answer every cited author's name gets a "背景" (background) tag, and a panel under the answer lists all cited authors (headline, followers, times cited). Clicking runs the same analysis; all tags for that author update together. "Certificate fit" and labels in search results are not built yet.
 
 See [docs/idea.en.md](docs/idea.en.md).
 
@@ -49,7 +49,7 @@ See [docs/idea.en.md](docs/idea.en.md).
 1. Get the repository: `git clone https://github.com/raideww/zhihu-know-the-author.git`, or Code → Download ZIP and unzip.
 2. In Chrome / Edge / Helium open `chrome://extensions`, turn on Developer mode, click "Load unpacked" and pick the repository folder.
 3. On the extension's options page enter your own DeepSeek API key ([platform.deepseek.com](https://platform.deepseek.com)).
-4. Log in to Zhihu, open any question and click "查看作者背景" under an answer.
+4. Log in to Zhihu, open any question and click "查看作者背景" under an answer; or ask a question on [Zhida](https://zhida.zhihu.com) and click the "背景" tag next to a cited author.
 
 Development notes: [docs/dev/README.md](docs/dev/README.md).
 
@@ -74,9 +74,10 @@ Rule: write the threshold and "what we do if it fails" first, then run the test.
 | DeepSeek `chat/completions` | author type and reason | extension |
 | `/api/v4/search_v3` | authors and badges in search results | validation |
 | `/api/v4/questions/{id}/answers` | author, badge and follower count per answer | validation |
+| Zhida `/ai_ingress/session/{id}/list` | sources cited by a Zhida answer and their authors (not a public API) | extension |
 | Zhida web page | list of sources cited by an answer | validation |
 
-The extension sends requests from the user's logged-in Zhihu tab, at most 1 per 1.5 s, and pauses for 15 minutes after a 403.
+The extension sends requests with the user's logged-in Zhihu account (on Zhida, Zhihu API requests go through the extension's service worker), at most 1 per 1.5 s, and pauses for 15 minutes after a 403.
 
 ## Limitations
 

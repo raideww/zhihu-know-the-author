@@ -27,7 +27,28 @@ async function analyze(payload) {
   }
 }
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+// Zhihu API for zhida.js: zhida.zhihu.com cannot read www.zhihu.com/api/v4 reliably because of CORS
+// (members/{token} answered, members/{token}/answers was blocked on 2026-12-02).
+// The service worker has host permission for www.zhihu.com and sends the user's cookies.
+async function zhihuFetch(url) {
+  if (typeof url !== "string" || !url.startsWith("https://www.zhihu.com/")) {
+    return { status: 0, contentType: "", body: "" };
+  }
+  try {
+    const res = await fetch(url, { credentials: "include" });
+    return { status: res.status, contentType: res.headers.get("content-type") || "", body: await res.text() };
+  } catch (e) {
+    console.warn("[know-the-author] Zhihu fetch failed:", url, e);
+    return { status: 0, contentType: "", body: "" };
+  }
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id) return false;
+  if (msg && msg.type === "kta:zhihuFetch") {
+    zhihuFetch(msg.url).then(sendResponse);
+    return true;
+  }
   if (msg && msg.type === "kta:analyze") {
     analyze(msg.payload).then(sendResponse);
     return true; // async response
