@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Know the Author · 试玩</title>
+<link rel="stylesheet" href="ext/content.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="logo" href="index.html">Know the Author</a>
+  <span class="score"><span data-i18n="you"></span> <b id="sYou">0/0</b> · AI <b id="sAi">0/0</b></span>
+  <button class="nav" id="guide" data-i18n="nav_guide"></button>
+  <button class="pill" id="lang" data-i18n="lang_btn"></button>
+</div></header>
+
+<main class="wrap" id="game">
+  <article class="card" id="answer">
+    <div class="chips"><span class="chip" id="topic"></span><span class="chip" id="level" hidden></span></div>
+    <h2 class="q" id="question"></h2>
+    <div class="author" id="author">
+      <div class="ava" id="ava"></div>
+      <div>
+        <div class="aname" id="aname"></div>
+        <div class="badge" id="abadge"></div>
+        <div class="ahead" id="ahead"></div>
+      </div>
+    </div>
+    <div class="text" id="text"></div>
+    <button class="more" id="more" data-i18n="more"></button>
+    <div class="meta"><span class="goods" id="goods"></span><span id="votes"></span></div>
+  </article>
+
+  <section class="card pick" id="pick">
+    <h3 data-i18n="q_pick"></h3>
+    <div class="opts" id="opts"></div>
+  </section>
+
+  <section class="card reveal" id="reveal">
+    <div class="kta-wrap">
+      <button class="kta-btn" id="check" data-i18n="check"></button>
+      <p class="note" data-i18n="card_note" style="margin-top:8px"></p>
+      <div class="ktahold"><div class="kta-box" id="box"></div><img id="thinking" src="img/pc.webp" alt="" hidden></div>
+    </div>
+    <div class="verdict" id="verdict">
+      <div class="vrow" id="vrow"></div>
+      <div class="why"><b data-i18n="truth"></b><span id="truth"></span><br><b data-i18n="evidence"></b><span id="why"></span></div>
+      <div class="small" data-i18n="bucket_note"></div>
+      <button class="next" id="next" data-i18n="next"></button>
+    </div>
+  </section>
+</main>
+
+<main class="wrap" id="end" hidden>
+  <section class="card done">
+    <img src="img/sleep.webp" alt="">
+    <h2 id="doneTitle"></h2>
+    <div class="big"><span data-i18n="you"></span> <span id="dYou"></span> · AI <span id="dAi"></span></div>
+    <p data-i18n="done_text"></p>
+    <button class="next" id="again" data-i18n="restart"></button>
+  </section>
+</main>
+
+<footer class="foot">刘看山形象版权归知乎所有，本站仅用于知乎黑客松 S3 参赛演示 / 刘看山 is Zhihu's mascot, used here only for the Zhihu Hackathon S3 demo</footer>
+
+<script src="i18n.js"></script>
+<script src="ext/lib.js"></script>
+<script src="ext/core.js"></script>
+<script src="sandbox.js"></script>
+<script src="play.js"></script>
+</body>
+</html>
