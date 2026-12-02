@@ -13,10 +13,40 @@ async function localConfig() {
   }
 }
 
+// Proxy (proxy/index.js on Alibaba Cloud FC) for builds shared without a DeepSeek key:
+// config.local.json = {"proxyUrl": "https://....fcapp.run/", "proxyToken": "..."}
+async function analyzeViaProxy(payload, url, token) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 40000);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      signal: ctrl.signal,
+      headers: { "Content-Type": "application/json", "X-KTA-Token": token },
+      body: JSON.stringify({ payload })
+    });
+    const data = await res.json().catch(() => null);
+    if (!data || !data.ok) {
+      console.warn("[know-the-author] proxy error:", res.status, data && data.error);
+      return { ok: false, error: "deepseek", detail: `proxy ${res.status} ${(data && data.error) || ""}` };
+    }
+    return { ok: true, result: KTA_DS.normalize(data.result) };
+  } catch (e) {
+    console.warn("[know-the-author] proxy error:", e);
+    return { ok: false, error: "deepseek", detail: String((e && e.message) || e) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function analyze(payload) {
   const stored = await chrome.storage.local.get(["deepseekKey", "deepseekModel"]);
-  const deepseekKey = stored.deepseekKey || (await localConfig()).deepseekKey;
+  const config = await localConfig();
+  const deepseekKey = stored.deepseekKey || config.deepseekKey;
   const deepseekModel = stored.deepseekModel;
+  if (!deepseekKey && config.proxyUrl && config.proxyToken) {
+    return analyzeViaProxy(payload, config.proxyUrl, config.proxyToken);
+  }
   if (!deepseekKey) return { ok: false, error: "nokey" };
   try {
     const raw = await KTA_DS.ask(payload, deepseekKey, deepseekModel || KTA_DS.DEFAULT_MODEL);
