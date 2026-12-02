@@ -3,3 +3,6 @@ config.local.json
 .DS_Store
 test/payloads/
 test/expected.json
+
+# Proxy build output
+proxy/dist/

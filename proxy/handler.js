@@ -1,0 +1,55 @@
+// Platform-independent proxy logic, shared by proxy/worker.js (Cloudflare) and proxy/index.js (Alibaba Cloud FC).
+// The DeepSeek key stays on the server; the extension sends only the author payload.
+// Not a general relay: the system prompt, model and limits are fixed here.
+//
+// env:  DEEPSEEK_KEY (required), KTA_TOKEN (required), DEEPSEEK_MODEL, DAILY_LIMIT (default 300)
+// Request:  POST /  {"payload": {...}}   header X-KTA-Token: <KTA_TOKEN>
+// Response: {"ok": true, "result": {...}} or {"ok": false, "error": "..."}
+
+const KTA_PROXY = (() => {
+  const MAX_BODY = 64 * 1024;
+  let day = "", used = 0; // per instance / isolate, so only a rough cap
+
+  function sameSecret(a, b) {
+    a = String(a || ""); b = String(b || "");
+    if (!a || a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    return diff === 0;
+  }
+
+  function overLimit(env) {
+    const today = new Date().toISOString().slice(0, 10);
+    if (today !== day) { day = today; used = 0; }
+    return used >= Number(env.DAILY_LIMIT || 300);
+  }
+
+  /** req: { method, headers (lower-case keys), body (string) } -> { status, body (object) } */
+  async function handle(req, env, DS) {
+    const out = (status, body) => ({ status, body });
+    if (req.method === "GET") return out(200, { ok: true, service: "know-the-author" });
+    if (req.method !== "POST") return out(405, { ok: false, error: "method" });
+    if (!env.DEEPSEEK_KEY || !env.KTA_TOKEN) return out(500, { ok: false, error: "not_configured" });
+    if (!sameSecret(req.headers["x-kta-token"], env.KTA_TOKEN)) return out(401, { ok: false, error: "token" });
+
+    const body = req.body || "";
+    if (body.length > MAX_BODY) return out(413, { ok: false, error: "too_large" });
+    let payload;
+    try { payload = JSON.parse(body).payload; } catch { return out(400, { ok: false, error: "bad_json" }); }
+    if (!payload || typeof payload !== "object" || !payload.author) return out(400, { ok: false, error: "bad_payload" });
+
+    if (overLimit(env)) return out(429, { ok: false, error: "limit" });
+    used++;
+    try {
+      const raw = await DS.ask(payload, env.DEEPSEEK_KEY, env.DEEPSEEK_MODEL || DS.DEFAULT_MODEL);
+      return out(200, { ok: true, result: DS.normalize(raw) });
+    } catch (e) {
+      console.error("deepseek", e && e.message);
+      return out(502, { ok: false, error: "deepseek" });
+    }
+  }
+
+  return { handle };
+})();
+
+if (typeof module !== "undefined") module.exports = KTA_PROXY;

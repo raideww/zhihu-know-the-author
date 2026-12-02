@@ -49,6 +49,10 @@ Checked 2026-12-02. Zhida is only available when logged in.
 - `www.zhihu.com/api/v4` from `zhida.zhihu.com` is blocked by CORS (the answers endpoint failed on 2026-12-02), so `zhida.js` sends Zhihu requests via `background.js` (`kta:zhihuFetch`, only `https://www.zhihu.com/` URLs).
 - Test: `node test/zhida.test.js`. Tested in the page by injecting the scripts with a stub `chrome` API: 32 / 32 tags matched the right author across two answers. Not yet tested as an installed extension (service worker cookies, real DeepSeek call).
 
+## Jury build without a key
+
+The jury gets a zip whose `config.local.json` points to a DeepSeek proxy (Cloudflare Worker; Alibaba Cloud FC as an alternative for mainland China) instead of holding a key. See [proxy/README.md](../../proxy/README.md).
+
 ## Limits and cache
 
 - Zhihu queue: at most 1 request per 1.5 s.

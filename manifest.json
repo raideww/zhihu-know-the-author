@@ -6,7 +6,9 @@
   "permissions": ["storage"],
   "host_permissions": [
     "https://www.zhihu.com/*",
-    "https://api.deepseek.com/*"
+    "https://api.deepseek.com/*",
+    "https://*.fcapp.run/*",
+    "https://*.workers.dev/*"
   ],
   "background": {
     "service_worker": "background.js"
