@@ -59,10 +59,11 @@
     return m ? decodeURIComponent(m[1]) : null;
   }
 
+  // Real product cards only. Do not match RichText-MCNLinkCardContainer or [class*="MCNLinkCard"]:
+  // those are empty wrappers and inflated the count (field test T5).
   const CARD_SELECTOR = [
-    ".MCNLinkCard", ".RichText-MCNLinkCardContainer", ".RichText-ADLinkCardContainer",
     '[data-draft-type="mcn-link-card"]', '[data-draft-type="ad-link-card"]',
-    "[data-mcn-id]", '[class*="GoodsCard"]', '[class*="MCNLinkCard"]'
+    ".CPSCommonCard", ".GoodsRecommendCard", '[class*="GoodsCard"]'
   ].join(",");
 
   function collectFacts(el) {
@@ -76,7 +77,7 @@
       (el.closest('[itemtype*="Question"]')?.querySelector('meta[itemprop="name"]') || {}).content ||
       z.title || "";
 
-    const cards = rich ? rich.querySelectorAll(CARD_SELECTOR) : [];
+    const cards = rich ? [...rich.querySelectorAll(CARD_SELECTOR)].filter((c) => !c.querySelector(CARD_SELECTOR)) : []; // innermost only, no nested double count
     const cardTitles = [...new Set([...cards].map((c) => KTA.short(c.innerText, 30)).filter(Boolean))].slice(0, 5);
     const domains = new Set();
     if (rich) {
@@ -202,7 +203,7 @@
       h("div", { class: "kta-card" },
         h("div", { class: "kta-head" },
           h("span", { class: `kta-type ${TYPE_CLASS[r.type] || "kta-t-unknown"}` }, r.type),
-          h("span", { class: "kta-conf" }, `可信度：${CONF[r.confidence] || "低"}`),
+          h("span", { class: "kta-conf" }, `判断把握：${CONF[r.confidence] || "低"}`),
           entry.cached ? h("span", { class: "kta-cached" }, "缓存") : null
         ),
         r.why ? h("div", { class: "kta-why" }, r.why) : null,
