@@ -71,6 +71,7 @@
 |---|---|---|
 | `/api/v4/members/{token}` | 作者资料、认证（`badge_v2`）、是否机构号 | 插件 |
 | `/api/v4/members/{token}/answers` | 作者最近 20 个回答 | 插件 |
+| `/api/v4/members/{token}/articles` | 作者最近 10 篇文章（专栏） | 插件 |
 | DeepSeek `chat/completions` | 判断作者类型、写理由 | 插件 |
 | `/api/v4/search_v3` | 搜索结果中的作者与认证 | 验证测试 |
 | `/api/v4/questions/{id}/answers` | 问题下各回答的作者、认证、粉丝数 | 验证测试 |

@@ -53,7 +53,8 @@ async function analyze(payload) {
     return { ok: true, result: KTA_DS.normalize(raw) };
   } catch (e) {
     console.warn("[know-the-author] DeepSeek error:", e);
-    return { ok: false, error: "deepseek", detail: String((e && e.message) || e) };
+    const code = (e && e.code) || (e && e.name === "AbortError" ? "dstimeout" : "deepseek");
+    return { ok: false, error: code, detail: String((e && e.message) || e) };
   }
 }
 

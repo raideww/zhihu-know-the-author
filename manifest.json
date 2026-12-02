@@ -1,11 +1,14 @@
 {
   "manifest_version": 3,
   "name": "知乎作者背景 · Know the Author",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "在知乎回答和知乎直答引用来源旁查看作者背景：普通用户、专业人士、商家或疑似机构。",
-  "permissions": ["storage"],
+  "permissions": [
+    "storage"
+  ],
   "host_permissions": [
     "https://www.zhihu.com/*",
+    "https://zhuanlan.zhihu.com/*",
     "https://api.deepseek.com/*",
     "https://*.fcapp.run/*",
     "https://*.workers.dev/*"
@@ -15,15 +18,33 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://www.zhihu.com/*"],
-      "js": ["lib.js", "core.js", "content.js"],
-      "css": ["content.css"],
+      "matches": [
+        "https://www.zhihu.com/*",
+        "https://zhuanlan.zhihu.com/*"
+      ],
+      "js": [
+        "lib.js",
+        "core.js",
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://zhida.zhihu.com/*"],
-      "js": ["lib.js", "core.js", "zhida.js"],
-      "css": ["content.css", "zhida.css"],
+      "matches": [
+        "https://zhida.zhihu.com/*"
+      ],
+      "js": [
+        "lib.js",
+        "core.js",
+        "zhida.js"
+      ],
+      "css": [
+        "content.css",
+        "zhida.css"
+      ],
       "run_at": "document_idle"
     }
   ],

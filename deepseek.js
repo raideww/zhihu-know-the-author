@@ -5,14 +5,18 @@ const KTA_DS = (() => {
 
 作者类型只能是：普通用户、专业人士、商家或品牌、疑似机构、无法判断。
 
-判断依据：认证信息、个人简介、联系方式（微信、VX、QQ、电话）、商品卡片、外链、在多个回答中反复推荐同一品牌或机构、话题是否高度集中、是否只讲优点不讲缺点。
+判断依据：认证信息、个人简介、联系方式（微信、VX、QQ、电话、"咨询""合作""带货"）、商品卡片、外链、在多个回答或文章中反复推荐同一品牌或机构、话题是否高度集中。
+当前回答（current_answer）优先：如果当前回答里有商品卡片、多个购物外链，或引导加微信、关注公众号，即使历史记录里没有这些，也要作为直接的商业信号写进理由。
 有专业背景本身不算商业利益。证据不足时选"无法判断"。
 
+badge_fit：只有当 author.verification 里有职业认证（如医师、律师、注册会计师）时才填写，判断该认证领域与 current_answer.question 是否一致："对口"、"跨领域"或"无法判断"；没有认证或没有当前问题时填 null。
+
 以 json 格式输出：
-{"type":"作者类型","confidence":"low|medium|high","why":"一句话，不超过40字，引用具体数据","signals":["依据1","依据2"]}`;
+{"type":"作者类型","confidence":"low|medium|high","why":"一句话，不超过40字，引用具体数据","signals":["依据1","依据2"],"badge_fit":null}`;
 
   const TYPES = ["普通用户", "专业人士", "商家或品牌", "疑似机构", "无法判断"];
   const CONFIDENCE = ["low", "medium", "high"];
+  const BADGE_FIT = ["对口", "跨领域", "无法判断"];
   // As of 2026-12-01 /models lists deepseek-flash and deepseek-v4-pro; deepseek-chat hung for 40 s.
   const DEFAULT_MODEL = "deepseek-flash";
   const TIMEOUT_MS = 25000;
@@ -51,9 +55,16 @@ const KTA_DS = (() => {
           ]
         })
       });
-      if (!res.ok) throw new Error(`DeepSeek ${res.status}`);
+      if (!res.ok) {
+        const e = new Error(`DeepSeek ${res.status}`);
+        // 401 bad key, 402 no balance, 429 rate limit
+        e.code = res.status === 401 || res.status === 402 ? "dskey" : res.status === 429 ? "dsbusy" : "deepseek";
+        throw e;
+      }
       const data = await res.json();
-      return JSON.parse(data.choices[0].message.content);
+      const text = String(data.choices[0].message.content || "").trim()
+        .replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+      return JSON.parse(text);
     } finally {
       clearTimeout(timer);
     }
@@ -65,7 +76,8 @@ const KTA_DS = (() => {
       type: TYPES.includes(r.type) ? r.type : "无法判断",
       confidence: CONFIDENCE.includes(r.confidence) ? r.confidence : "low",
       why: typeof r.why === "string" ? r.why.slice(0, 80) : "",
-      signals: Array.isArray(r.signals) ? r.signals.filter((s) => typeof s === "string").slice(0, 4) : []
+      signals: Array.isArray(r.signals) ? r.signals.filter((s) => typeof s === "string").slice(0, 4) : [],
+      badge_fit: BADGE_FIT.includes(r.badge_fit) ? r.badge_fit : null
     };
   }
 

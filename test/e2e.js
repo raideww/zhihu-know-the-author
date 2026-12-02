@@ -22,7 +22,7 @@ async function main() {
   const rows = [];
   for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(".raw.json"))) {
     const raw = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
-    const payload = KTA.buildPayload({ token: raw.token, profile: raw.profile, history: raw.history, current: null });
+    const payload = KTA.buildPayload({ token: raw.token, profile: raw.profile, history: raw.history, articles: raw.articles || null, current: null });
     const t0 = Date.now();
     let result, err;
     try { result = DS.normalize(await DS.ask(payload, key)); } catch (e) { err = String(e.message || e); }
