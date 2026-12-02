@@ -4,7 +4,8 @@ const TYPES = ["普通用户", "专业人士", "商家或品牌", "疑似机构"
 // Seller and agency are both "promotional": scored as one bucket for you and for the AI.
 const bucket = (x) => (x === "商家或品牌" || x === "疑似机构" ? "promo" : x);
 // Default round: cases where the answer alone misleads a reader, but the author's history does not.
-const TRAPS = ["c02", "c21", "c20", "c10", "c23"];
+// Mixed on purpose: 2 pros, 1 ordinary user, 1 seller, 1 agency, so "always seller" does not win.
+const TRAPS = ["c14", "c25", "c17", "c21", "c23"];
 
 let cases = [], queue = [], total = 0, cur = null, pick = null, checked = false, busy = false, res = null, mode = "traps";
 const score = { n: 0, you: 0, ai: 0 };
@@ -36,14 +37,9 @@ function show(c) {
   drawProg();
   $("topic").textContent = t(c.topic);
   $("level").hidden = true;
-  $("question").textContent = c.answer.question;
   $("ava").textContent = c.author.name.slice(-1);
-  $("aname").textContent = c.author.name;
-  $("abadge").textContent = c.author.badge || "";
-  $("ahead").textContent = c.author.headline || "";
-  $("text").textContent = c.answer.text;
   $("text").classList.remove("open");
-  clamp();
+  fillPost(c);
   $("more").textContent = t("more");
   $("goods").textContent = c.answer.cards ? t("cards_n", { n: c.answer.cards }) : "";
   $("votes").textContent = c.answer.voteup != null ? t("votes", { n: c.answer.voteup }) : "";
@@ -60,6 +56,19 @@ function show(c) {
   $("check").disabled = false;
   $("thinking").hidden = true;
   window.scrollTo(0, 0);
+}
+
+// Post text: the original, or (EN) the recorded English translation. The AI always sees the Chinese original.
+function fillPost(c) {
+  const en = LANG === "en" && c.en;
+  const p = en ? c.en : { question: c.answer.question, badge: c.author.badge, headline: c.author.headline, text: c.answer.text };
+  $("question").textContent = p.question;
+  $("aname").textContent = LANG === "en" ? c.author.name.replace(/^作者/, "Author ") : c.author.name;
+  $("abadge").textContent = p.badge || "";
+  $("ahead").textContent = p.headline || "";
+  $("text").textContent = p.text;
+  $("trnote").hidden = !en;
+  clamp();
 }
 
 // Clamp by real overflow, not by character count; re-run when the width changes (rotation).
@@ -265,6 +274,7 @@ document.addEventListener("langchange", () => {
   if (!cur) return;
   drawProg();
   $("topic").textContent = t(cur.topic);
+  fillPost(cur);
   if (!$("level").hidden) $("level").textContent = t(cur.level);
   document.querySelectorAll(".opt").forEach((b) => { b.textContent = t(b.dataset.type); });
   $("goods").textContent = cur.answer.cards ? t("cards_n", { n: cur.answer.cards }) : "";
@@ -276,7 +286,7 @@ document.addEventListener("langchange", () => {
   if (talk) tour(Number(talk.querySelector(".steps").textContent.split("/")[0]) - 1);
 });
 
-fetch("cases.json").then((r) => r.json()).then((d) => {
+fetch("cases.json?v=4").then((r) => r.json()).then((d) => {
   cases = d;
   start("traps");
   let seen = false;

@@ -17,6 +17,9 @@ const proxyUrl = process.env.KTA_PROXY_URL, proxyToken = process.env.KTA_PROXY_T
 // Verdicts recorded elsewhere (demo/for-amir/record.js), so the token never has to reach this machine.
 const verdicts = process.env.KTA_VERDICTS ? JSON.parse(fs.readFileSync(process.env.KTA_VERDICTS, "utf8")) : null;
 const payloads = {};
+// English translation of each post for judges (display only; the AI always gets the Chinese original).
+const TR = path.join(__dirname, "..", "translations.json");
+const translations = fs.existsSync(TR) ? JSON.parse(fs.readFileSync(TR, "utf8")) : {};
 
 // Same request the jury extension sends (background.js analyzeViaProxy).
 async function viaProxy(payload) {
@@ -95,6 +98,7 @@ async function main() {
       },
       author: { name, headline: cur.author.headline, badge: cur.author.verification },
       current: cur,
+      en: translations[id] || null,
       ai
     });
   }
