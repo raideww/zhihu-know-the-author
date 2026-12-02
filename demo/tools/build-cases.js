@@ -26,6 +26,8 @@ async function viaProxy(payload) {
   return data.result;
 }
 const COMMERCIAL = new Set(["商家或品牌", "疑似机构"]);
+// Same scoring as the site (play.js bucket): "无法判断" is not a "not promoting" answer, so it counts as a miss.
+const agrees = (ai, label) => ai !== "无法判断" && COMMERCIAL.has(ai) === COMMERCIAL.has(label);
 
 // ponytail: blunt mask for contact IDs (WeChat/QQ/handles) in bios, keeps the signal visible.
 // Images and layout attributes are dead weight for the sandbox; cards survive via data-draft-type.
@@ -57,8 +59,10 @@ async function main() {
     const id = "c" + String(i + 1).padStart(2, "0");
     const history = { ...raw.history, data: raw.history.data.map((a) => ({ ...a, content: slim(a.content) })) };
     const payload = KTA.buildPayload({ token: id, profile, history, current: cur });
-    const full = KTA.summarizeHistory(raw.history.data).stats;
-    if (JSON.stringify(full) !== JSON.stringify(KTA.summarizeHistory(history.data).stats)) throw new Error(`${token}: slimming changed stats`);
+    // Same item shape the extension builds (lib.js buildPayload).
+    const asItems = (data) => data.slice(0, 20).map((a) => ({ questionId: a.question && a.question.id, title: (a.question && a.question.title) || "", html: a.content || a.excerpt || "" }));
+    const full = KTA.summarizeHistory(asItems(raw.history.data)).stats;
+    if (JSON.stringify(full) !== JSON.stringify(KTA.summarizeHistory(asItems(history.data)).stats)) throw new Error(`${token}: slimming changed stats`);
 
     payloads[id] = payload;
     // ids are positional: only reuse an old verdict if it still belongs to the same answer.
@@ -71,7 +75,7 @@ async function main() {
       try { ai = DS.normalize(await DS.ask(payload, key)); } catch (e) { console.error(id, "DeepSeek failed:", e.message); }
     }
     const lab = labels[token];
-    const aiOk = ai ? COMMERCIAL.has(ai.type) === COMMERCIAL.has(lab.label) : null;
+    const aiOk = ai ? agrees(ai.type, lab.label) : null;
     console.log(`${lab.level.padEnd(6)} ${token.padEnd(28)} human=${lab.label} ai=${ai ? ai.type : "-"} ${aiOk === null ? "" : aiOk ? "OK" : "MISS"}`);
 
     fs.mkdirSync(path.join(path.dirname(OUT), "api"), { recursive: true });
@@ -111,7 +115,7 @@ async function main() {
     console.log(`zip: ${(fs.statSync(zip).size / 1024).toFixed(0)} KB`);
   }
   const judged = cases.filter((c) => c.ai);
-  const ok = judged.filter((c) => COMMERCIAL.has(c.ai.type) === COMMERCIAL.has(c.label)).length;
+  const ok = judged.filter((c) => agrees(c.ai.type, c.label)).length;
   console.log(`\n${cases.length} cases, ${(fs.statSync(OUT).size / 1024).toFixed(0)} KB; AI agrees with human (commercial vs not) on ${ok}/${judged.length}`);
 }
 

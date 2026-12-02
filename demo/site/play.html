@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Know the Author · 试玩</title>
+<title data-zh="Know the Author · 试玩" data-en="Know the Author · Play">Know the Author · 试玩</title>
+<link rel="icon" href="img/hello.webp">
 <link rel="stylesheet" href="ext/content.css">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -16,6 +17,7 @@
 </div></header>
 
 <main class="wrap" id="game">
+  <div class="prog"><span id="prog"></span><button id="finish" data-i18n="finish"></button></div>
   <article class="card" id="answer">
     <div class="chips"><span class="chip" id="topic"></span><span class="chip" id="level" hidden></span></div>
     <h2 class="q" id="question"></h2>
@@ -34,6 +36,7 @@
 
   <section class="card pick" id="pick">
     <h3 data-i18n="q_pick"></h3>
+    <p class="small" data-i18n="promo_hint" style="margin:-6px 0 10px"></p>
     <div class="opts" id="opts"></div>
   </section>
 
@@ -45,9 +48,10 @@
     </div>
     <div class="verdict" id="verdict">
       <div class="vrow" id="vrow"></div>
-      <div class="why"><b data-i18n="truth"></b><span id="truth"></span><br><b data-i18n="evidence"></b><span id="why"></span></div>
+      <div class="why"><b data-i18n="truth"></b><span id="truth"></span><br><b data-i18n="ai_said"></b><span id="aisaid"></span><br><b data-i18n="evidence"></b><span id="why"></span></div>
       <div class="small" data-i18n="bucket_note"></div>
-      <button class="next" id="next" data-i18n="next"></button>
+      <div class="strip" id="strip"></div>
+      <button class="next" id="next"></button>
     </div>
   </section>
 </main>
@@ -58,7 +62,9 @@
     <h2 id="doneTitle"></h2>
     <div class="big"><span data-i18n="you"></span> <span id="dYou"></span> · AI <span id="dAi"></span></div>
     <p data-i18n="done_text"></p>
-    <button class="next" id="again" data-i18n="restart"></button>
+    <p id="dAll" class="small"></p>
+    <button class="next" id="again" data-i18n="play_traps"></button>
+    <button class="next alt" id="all" data-i18n="play_all"></button>
   </section>
 </main>
 

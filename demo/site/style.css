@@ -35,7 +35,7 @@ h2.q { font-size: 18px; margin: 0 0 12px; line-height: 1.5; }
 
 .text { white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: hidden; position: relative; }
 .text.open { max-height: none; }
-.text:not(.open)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 60px; background: linear-gradient(transparent, #fff); }
+.text.clamped:not(.open)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 60px; background: linear-gradient(transparent, #fff); }
 .more { border: 0; background: none; color: var(--blue); padding: 4px 0; font-size: 14px; }
 .meta { display: flex; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 13px; margin-top: 6px; }
 .goods { color: #e07b00; }
@@ -47,6 +47,20 @@ h2.q { font-size: 18px; margin: 0 0 12px; line-height: 1.5; }
 .opt:disabled { cursor: default; opacity: .55; }
 .opt.chosen { opacity: 1; border-color: var(--blue); color: var(--blue); background: #f0f6ff; }
 .opt.truth { opacity: 1; border-color: var(--ok); color: var(--ok); }
+.opt { position: relative; }
+.opt.aipick::after { content: "AI"; position: absolute; top: -8px; right: 6px; background: #444; color: #fff; font-size: 11px; line-height: 16px; padding: 0 5px; border-radius: 3px; }
+.card { scroll-margin-top: 64px; }
+.prog { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.prog button { border: 0; background: none; color: var(--muted); text-decoration: underline; padding: 4px 0; font-size: 13px; }
+.next.alt { background: #fff; color: var(--blue); border: 1px solid var(--blue); }
+.strip { margin-top: 12px; }
+.strip-h { font-weight: 600; font-size: 14px; }
+.cells { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin: 8px 0; }
+.cell { aspect-ratio: 1; border: 0; border-radius: 3px; padding: 0; font-size: 11px; color: #fff; background: #e6e6e6; min-width: 0; }
+.cell.cards { background: #e07b00; } .cell.contact { background: #d23c3c; } .cell.links { background: #7a4fd6; } .cell.brand { background: #e0a100; } .cell.none { background: #e6e6e6; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: #444; }
+.legend i.cell { display: inline-block; width: 10px; height: 10px; vertical-align: -1px; margin-right: 4px; }
+.cellinfo { min-height: 1.7em; margin-top: 4px; }
 
 .reveal { display: none; }
 .reveal.on { display: block; }
@@ -74,6 +88,7 @@ h2.q { font-size: 18px; margin: 0 0 12px; line-height: 1.5; }
   position: fixed; z-index: 100; left: 50%; bottom: 16px; transform: translateX(-50%);
   width: min(560px, calc(100% - 32px)); display: flex; align-items: flex-end; gap: 6px;
 }
+.tour-talk.up { top: 64px; bottom: auto; }
 .tour-talk img { width: 110px; flex: none; }
 .bubble { background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: 0 4px 18px rgba(0,0,0,.25); flex: 1; position: relative; margin-bottom: 30px; }
 .bubble::before { content: ""; position: absolute; left: -8px; bottom: 18px; border: 8px solid transparent; border-right-color: #fff; border-left: 0; }
@@ -89,4 +104,8 @@ h2.q { font-size: 18px; margin: 0 0 12px; line-height: 1.5; }
   .top-in { gap: 10px; }
   .score { font-size: 12px; }
   .tour-talk img { width: 80px; }
+  .cells { grid-template-columns: repeat(10, 1fr); }
+  .pill { white-space: nowrap; min-height: 44px; padding: 0 14px; }
+  .top button.nav { min-height: 44px; }
+  .prog button { min-height: 44px; }
 }

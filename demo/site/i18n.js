@@ -4,6 +4,15 @@ const I18N = {
     nav_home: "首页", nav_play: "试玩", nav_guide: "教程", lang_btn: "EN",
     you: "你", ai: "AI",
     q_pick: "你觉得这位作者是？",
+    prog: "第 {i} / {n} 题", finish: "结束并看结果", see_result: "看结果 ›",
+    promo_hint: "商家和机构都算推广账号，选哪个都算猜中「在推广」。",
+    ai_said: "AI 判断：", "无法判断": "无法判断",
+    strip_title: "AI 看到的：作者最近 {n} 条回答",
+    strip_sub: "每格一条回答，带颜色的是推广信号。点格子看是哪道题。",
+    strip_empty: "这位作者没有公开的历史回答。",
+    f_cards: "商品卡片", f_contact: "联系方式", f_links: "外部链接", f_brand: "反复出现「{name}」", f_none: "最近的回答里没有推广信号。",
+    done_partial: "你答了 {n} 题", done_traps: "5 道陷阱题完成", play_traps: "再玩 5 道陷阱题", play_all: "挑战全部 26 个案例",
+    done_ai: "在全部 {n} 个案例上，AI 判断「是否在推广」对了 {ok} 个（{pct}%），具体类型对了 {exact} 个。",
     "普通用户": "普通用户", "专业人士": "专业人士", "商家或品牌": "商家或品牌", "疑似机构": "疑似机构",
     check: "查看作者背景",
     card_note: "下面是插件的真实输出：与插件同一份代码，作者数据为录制。",
@@ -20,13 +29,22 @@ const I18N = {
     tour1: "你好，我是刘看山！这是知乎上一条真实的回答。",
     tour2: "这是作者。名字打了码，简介和认证保留原样。",
     tour3: "先凭直觉猜：这位作者是普通用户、专业人士，还是在推广？",
-    tour4: "猜完点「查看作者背景」，看看 AI 从作者最近 20 条回答里发现了什么。有些题专门设了陷阱，祝你好运！",
+    tour4: "选好后会出现「查看作者背景」按钮，点它，看看 AI 从作者最近 20 条回答里发现了什么。有些题专门设了陷阱，祝你好运！",
     load_err: "加载失败，请刷新页面"
   },
   en: {
     nav_home: "Home", nav_play: "Play", nav_guide: "Guide", lang_btn: "中文",
     you: "You", ai: "AI",
     q_pick: "Who do you think wrote this?",
+    prog: "Case {i} of {n}", finish: "Finish and see results", see_result: "See results ›",
+    promo_hint: "Seller and agency both count as promoting: either one counts as a correct 'promoting' guess.",
+    ai_said: "AI said: ", "无法判断": "Can't tell",
+    strip_title: "What the AI saw: the author's last {n} answers",
+    strip_sub: "One square per answer; coloured ones carry promo signals. Tap a square to see the question.",
+    strip_empty: "This author has no public past answers.",
+    f_cards: "Product cards", f_contact: "Contacts", f_links: "External links", f_brand: "Keeps naming '{name}'", f_none: "No promo signals in recent answers.",
+    done_partial: "You answered {n}", done_traps: "5 trap cases done", play_traps: "Play the 5 traps again", play_all: "Try all 26 cases",
+    done_ai: "Across all {n} cases the AI got 'promoting or not' right on {ok} ({pct}%), and the exact type on {exact}.",
     "普通用户": "Ordinary user", "专业人士": "Professional", "商家或品牌": "Seller / brand", "疑似机构": "Likely an agency",
     check: "Check the author",
     card_note: "Below is the extension's real output: same code as the extension, recorded author data. The card UI is in Chinese.",
@@ -43,7 +61,7 @@ const I18N = {
     tour1: "Hi, I'm Liu Kanshan! This is a real answer from Zhihu.",
     tour2: "This is the author. The name is masked; bio and verification are as on Zhihu.",
     tour3: "Trust your gut: ordinary user, professional, or someone promoting?",
-    tour4: "Then press 'Check the author' and see what the AI found in their last 20 answers. Some cases are traps. Good luck!",
+    tour4: "Once you pick, a 'Check the author' button appears. Press it to see what the AI found in their last 20 answers. Some cases are traps. Good luck!",
     load_err: "Failed to load, please refresh"
   }
 };
@@ -63,12 +81,18 @@ function t(key, vars) {
 function applyLang() {
   document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
-  document.querySelectorAll("[data-zh]").forEach((el) => { el.textContent = el.dataset[LANG] || el.dataset.zh; });
+  document.querySelectorAll("[data-zh]").forEach((el) => {
+    const v = el.dataset[LANG] || el.dataset.zh;
+    if (el.tagName === "META") el.setAttribute("content", v); else el.textContent = v;
+  });
+  document.querySelectorAll("[data-zh-alt]").forEach((el) => { el.alt = el.dataset[LANG + "Alt"] || el.dataset.zhAlt; });
 }
 
 function setLang(l) {
   LANG = l;
   try { localStorage.setItem("kta-lang", l); } catch {}
+  const u = new URL(location.href); // ?lang would win on reload over the toggle
+  if (u.searchParams.has("lang")) { u.searchParams.delete("lang"); history.replaceState(null, "", u); }
   applyLang();
   document.dispatchEvent(new Event("langchange"));
 }

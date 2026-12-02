@@ -31,19 +31,27 @@ const Sandbox = (() => {
   }
 
   const core = createKtaCore(fetchRaw);
+  let seq = 0; // bumps on every new case/attempt: a late answer for an old one is dropped
   return {
     core,
-    play(c) { active = c; },
-    async analyze(c, box) {
+    play(c) { active = c; seq++; },
+    // true = verdict shown, false = error card shown (retry calls `retry`), null = superseded.
+    async analyze(c, box, retry) {
       active = c;
+      const my = ++seq;
       core.renderLoading(box, "…");
       try {
-        const entry = await core.analyzeAuthor(c.id, c.current, { onStep: (s) => core.renderLoading(box, s) });
+        // force: every round replays the real flow (pause + no "缓存" badge), even on a second playthrough.
+        const entry = await core.analyzeAuthor(c.id, c.current, { force: true, onStep: (s) => { if (my === seq) core.renderLoading(box, s); } });
+        if (my !== seq) return null;
         core.renderResult(box, c.id, entry);
         const a = box.querySelector(".kta-foot a"); // real profile link: names are masked here
         if (a) a.remove();
+        return true;
       } catch (e) {
-        core.renderError(box, e.code || "deepseek", () => this.analyze(c, box));
+        if (my !== seq) return null;
+        core.renderError(box, e.code || "deepseek", retry);
+        return false;
       }
     }
   };
