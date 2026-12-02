@@ -144,7 +144,7 @@ function createKtaCore(fetchRaw) {
       h("div", { class: "kta-card" },
         h("div", { class: "kta-head" },
           h("span", { class: `kta-type ${TYPE_CLASS[r.type] || "kta-t-unknown"}` }, r.type),
-          h("span", { class: "kta-conf" }, `可信度：${CONF[r.confidence] || "低"}`),
+          h("span", { class: "kta-conf" }, `判断把握：${CONF[r.confidence] || "低"}`),
           entry.cached ? h("span", { class: "kta-cached" }, "缓存") : null
         ),
         r.why ? h("div", { class: "kta-why" }, r.why) : null,

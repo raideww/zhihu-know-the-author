@@ -3,7 +3,6 @@
 /* global KTA, createKtaCore */
 
 (() => {
-  const MARK = "data-kta";
   const core = createKtaCore(async (url) => {
     const res = await fetch(url, { credentials: "include" });
     return { status: res.status, contentType: res.headers.get("content-type") || "", body: await res.text() };
@@ -23,10 +22,11 @@
     return m ? decodeURIComponent(m[1]) : null;
   }
 
+  // Real product cards only. Do not match RichText-MCNLinkCardContainer or [class*="MCNLinkCard"]:
+  // those are empty wrappers and inflated the count (field test T5).
   const CARD_SELECTOR = [
-    ".MCNLinkCard", ".RichText-MCNLinkCardContainer", ".RichText-ADLinkCardContainer",
     '[data-draft-type="mcn-link-card"]', '[data-draft-type="ad-link-card"]',
-    "[data-mcn-id]", '[class*="GoodsCard"]', '[class*="MCNLinkCard"]'
+    ".CPSCommonCard", ".GoodsRecommendCard", '[class*="GoodsCard"]'
   ].join(",");
 
   function collectFacts(el) {
@@ -40,7 +40,7 @@
       (el.closest('[itemtype*="Question"]')?.querySelector('meta[itemprop="name"]') || {}).content ||
       z.title || "";
 
-    const cards = rich ? rich.querySelectorAll(CARD_SELECTOR) : [];
+    const cards = rich ? [...rich.querySelectorAll(CARD_SELECTOR)].filter((c) => !c.querySelector(CARD_SELECTOR)) : []; // innermost only, no nested double count
     const cardTitles = [...new Set([...cards].map((c) => KTA.short(c.innerText, 30)).filter(Boolean))].slice(0, 5);
     const domains = new Set();
     if (rich) {
@@ -88,8 +88,8 @@
   }
 
   function attach(answerEl) {
-    if (answerEl.hasAttribute(MARK)) return;
-    answerEl.setAttribute(MARK, "1");
+    // Zhihu re-renders the first answer after scrolling and drops our node, so check for it, not for a mark.
+    if (answerEl.querySelector(".kta-wrap")) return;
     const wrap = h("div", { class: "kta-wrap" });
     const box = h("div", { class: "kta-box" });
     const btn = h("button", { class: "kta-btn", type: "button" }, "查看作者背景");
@@ -110,7 +110,7 @@
 
   function scan() {
     if (!isTargetPage()) return;
-    document.querySelectorAll(".AnswerItem:not([" + MARK + "])").forEach(attach);
+    document.querySelectorAll(".AnswerItem").forEach(attach);
   }
 
   let scheduled = false;
