@@ -3,7 +3,8 @@
 // Not a general relay: the system prompt, model and limits are fixed here.
 //
 // env:  DEEPSEEK_KEY (required), KTA_TOKEN (required), DEEPSEEK_MODEL, DAILY_LIMIT (default 300)
-// Request:  POST /  {"payload": {...}}   header X-KTA-Token: <KTA_TOKEN>
+// Request:  POST /  {"payload": {...}, "reasoning"?: "low"|"medium"}   header X-KTA-Token: <KTA_TOKEN>
+//           POST /  {"task": "translate", "ai": {type, why, signals}}  (demo tools: English for a verdict)
 // Response: {"ok": true, "result": {...}} or {"ok": false, "error": "..."}
 
 const KTA_PROXY = (() => {
@@ -34,14 +35,37 @@ const KTA_PROXY = (() => {
 
     const body = req.body || "";
     if (body.length > MAX_BODY) return out(413, { ok: false, error: "too_large" });
-    let payload;
-    try { payload = JSON.parse(body).payload; } catch { return out(400, { ok: false, error: "bad_json" }); }
+    let req2;
+    try { req2 = JSON.parse(body) || {}; } catch { return out(400, { ok: false, error: "bad_json" }); }
+    const model = env.DEEPSEEK_MODEL || DS.DEFAULT_MODEL;
+
+    // Second fixed task for the demo tools: translate a recorded verdict's why / signals to English.
+    // Short strings only, fixed prompt: still not a general relay.
+    if (req2.task === "translate") {
+      const ai = req2.ai;
+      const okStr = (s) => typeof s === "string" && s.length <= 200;
+      if (!ai || !okStr(ai.why) || !Array.isArray(ai.signals) || ai.signals.length > 4 || !ai.signals.every(okStr)) {
+        return out(400, { ok: false, error: "bad_payload" });
+      }
+      if (overLimit(env)) return out(429, { ok: false, error: "limit" });
+      used++;
+      try {
+        return out(200, { ok: true, result: await DS.translateVerdict({ type: String(ai.type || ""), why: ai.why, signals: ai.signals }, env.DEEPSEEK_KEY, model) });
+      } catch (e) {
+        console.error("deepseek translate", e && e.message);
+        return out(502, { ok: false, error: (e && e.code) || "deepseek" });
+      }
+    }
+
+    const payload = req2.payload;
     if (!payload || typeof payload !== "object" || !payload.author) return out(400, { ok: false, error: "bad_payload" });
+    // Optional, for prompt evaluation; the extension never sends it. "high" is not offered (cost, latency).
+    const reasoningEffort = ["low", "medium"].includes(req2.reasoning) ? req2.reasoning : "low";
 
     if (overLimit(env)) return out(429, { ok: false, error: "limit" });
     used++;
     try {
-      const raw = await DS.ask(payload, env.DEEPSEEK_KEY, env.DEEPSEEK_MODEL || DS.DEFAULT_MODEL);
+      const raw = await DS.ask(payload, env.DEEPSEEK_KEY, model, { reasoningEffort });
       return out(200, { ok: true, result: DS.normalize(raw) });
     } catch (e) {
       console.error("deepseek", e && e.message);
