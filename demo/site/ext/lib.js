@@ -5,13 +5,28 @@ const KTA = (() => {
   const CONTACT_RE = /(微信|威信|薇信|V信|v信|VX|vx|Vx|QQ|qq|扣扣|加我|私信我|公众号)/g;
   const PHONE_RE = /(?<!\d)1[3-9]\d{9}(?!\d)/g;
   const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+  // Author signature / profile only: words like 咨询 or 合作 are too common inside answer text.
+  // Live misses on 2026-12-02: "购机&咨询联系：moyu6860", "合作看简介 alxybz130191",
+  // "朋友→_→sss1042015598", "文章下购机咨询", "新势力优选带货".
+  // Seller words only in a contact context: bare 咨询 / 合作 / 代理 / 商务 also mean jobs and fields
+  // (心理咨询师, 专利代理师, 商务英语, 合作协议) and must not flag professionals.
+  const PROFILE_WORD_RE = new RegExp("(带货|商务合作|购机咨询|招代理|代理商|联系方式|联系[:：]|" +
+    "(?:私信|联系)(?:咨询|合作)|" +
+    "(?:合作|咨询)(?=请|看|联系|私信|加|找|洽谈|微|[vV]|Q|q))", "g");
+  // A bare account ID after ":" or "→" must mix letters and digits (moyu6860, sss1042015598):
+  // plain words and dates ("坐标：Shanghai", "更新于：20231201") are not contacts.
+  const ID_AFTER_RE = /(?:[:：]|→)\s*((?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{6,20})(?![A-Za-z0-9])/g;
 
   // Brand/organisation candidates
   const LATIN_RE = /\b[A-Za-z][A-Za-z0-9&]{2,}\b/g;
   const LATIN_STOP = new Set([
     "the", "and", "for", "you", "app", "pdf", "http", "https", "www", "com", "cn", "html",
     "not", "are", "with", "this", "that", "from", "have", "was", "but", "can", "all", "ok",
-    "zhihu", "gpa", "ielts", "toefl", "gre", "gmat", "sat", "act", "phd", "msc", "mba", "ai", "iphone"
+    "zhihu", "gpa", "ielts", "toefl", "gre", "gmat", "sat", "act", "phd", "msc", "mba", "ai", "iphone",
+    // Technical tokens that topped repeated_names on live laptop / headphone authors (2026-12-02)
+    "pro", "max", "air", "mini", "plus", "ultra", "lite", "neo", "res", "hifi", "enc", "anc", "ldac", "aac",
+    "ram", "ssd", "cpu", "gpu", "npu", "usb", "hdmi", "oled", "lcd", "hdr", "ips", "led", "wifi", "ios",
+    "mac", "type", "dci", "srgb", "rtx", "gtx", "ddr", "ddr5", "rj45", "ipx4", "ipx5", "cad", "fps", "diy", "app"
   ]);
   const ORG_RE = /[一-龥A-Za-z0-9]{2,4}(?:留学|教育|机构|公司|集团|品牌|旗舰店|工作室|中介|学院|咨询|科技|医院|诊所)/g;
 
@@ -19,7 +34,7 @@ const KTA = (() => {
   const TITLE_STOP = new Set([
     "什么", "如何", "怎么", "怎样", "为什么", "是否", "哪些", "哪个", "有没", "没有", "可以", "应该",
     "现在", "一个", "自己", "大家", "知道", "觉得", "看待", "评价", "这个", "那个", "还是", "需要",
-    "么样", "样的", "有什", "有哪", "是什", "吗？", "的人", "怎么样"
+    "么样", "样的", "有什", "有哪", "是什", "的人", "怎么", "么办", "推荐", "哪款", "值得"
   ]);
 
   const ENTITIES = { "&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
@@ -58,6 +73,21 @@ const KTA = (() => {
       emails,
       snippets
     };
+  }
+
+  // Contacts in the author's signature / profile, with seller words and bare IDs.
+  function findProfileContacts(text) {
+    text = String(text || "");
+    const base = findContacts(text);
+    const keywords = new Set(base.keywords);
+    const snippets = base.snippets.slice();
+    for (const re of [PROFILE_WORD_RE, ID_AFTER_RE]) {
+      for (const m of text.matchAll(re)) {
+        keywords.add(re === ID_AFTER_RE ? "账号" : m[1]);
+        if (snippets.length < 3) snippets.push(text.slice(Math.max(0, m.index - 12), m.index + m[0].length + 18).replace(/\s+/g, " "));
+      }
+    }
+    return { ...base, found: base.found || keywords.size > 0, keywords: [...keywords], snippets: [...new Set(snippets)] };
   }
 
   function decodeTarget(href) {
@@ -106,7 +136,9 @@ const KTA = (() => {
     const names = new Set();
     for (const m of text.matchAll(LATIN_RE)) {
       const w = m[0];
-      if (w.length < 3 || LATIN_STOP.has(w.toLowerCase())) continue;
+      const lw = w.toLowerCase();
+      // "RTX40", "Ultra5", "Pro14", "DDR5": spec words with a number, not brands
+      if (w.length < 3 || LATIN_STOP.has(lw) || LATIN_STOP.has(lw.replace(/\d+[a-z]?$/, ""))) continue;
       // Keep words that look like names: capitalised or all caps
       if (/^[A-Z]/.test(w)) names.add(w);
     }
@@ -152,6 +184,7 @@ const KTA = (() => {
 
       const title = short(it.title, 60);
       answers.push({
+        kind: it.kind || "回答",
         q: title,
         text: short(text, Math.max(80, 280 - title.length)),
         cards: scan.cards,
@@ -192,9 +225,25 @@ const KTA = (() => {
     "mcn_company", "business", "employments", "answer_count", "follower_count", "voteup_count"
   ].join(",");
 
+  // Paths are relative to https://www.zhihu.com; core.js adds the host. From zhuanlan.zhihu.com pages
+  // the same calls work cross-origin with cookies (checked live 2026-12-02, status 200).
+  const API = "/api/v4";
+
+  function profileUrl(token) {
+    return `${API}/members/${encodeURIComponent(token)}?include=${PROFILE_INCLUDE}`;
+  }
+
   function historyUrl(token, limit = 20) {
     const include = "data[*].content,question.title,question.id,created_time";
-    return `/api/v4/members/${encodeURIComponent(token)}/answers?include=${encodeURIComponent(include)}` +
+    return `${API}/members/${encodeURIComponent(token)}/answers?include=${encodeURIComponent(include)}` +
+      `&offset=0&limit=${limit}&sort_by=created`;
+  }
+
+  // Articles (专栏). Agency authors such as the UNILINK consultant write mostly articles:
+  // 20 / 20 of his latest articles mention UNILINK (live check 2026-12-02).
+  function articlesUrl(token, limit = 10) {
+    const include = "data[*].content,title,created";
+    return `${API}/members/${encodeURIComponent(token)}/articles?include=${encodeURIComponent(include)}` +
       `&offset=0&limit=${limit}&sort_by=created`;
   }
 
@@ -207,7 +256,8 @@ const KTA = (() => {
   function normalizeProfile(u, token) {
     if (!u) return { url_token: token };
     const v2 = u.badgeV2 || u.badge_v2 || {};
-    const badges = [].concat(u.badge || [], v2.detailBadges || v2.detail_badges || []);
+    // Professional licences live in detail_badges; put them first so the slice below keeps them.
+    const badges = [].concat(v2.detailBadges || v2.detail_badges || [], u.badge || []);
     const employments = (u.employments || []).map((e) =>
       [e.company && e.company.name, e.job && e.job.name].filter(Boolean).join(" ")).filter(Boolean);
     return {
@@ -215,7 +265,7 @@ const KTA = (() => {
       name: u.name || "",
       headline: short(u.headline, 120),
       description: short(htmlToText(u.description), 300),
-      verification: [...new Set(badges.map((b) => b.description || b.title).filter(Boolean))].slice(0, 3),
+      verification: [...new Set(badges.map((b) => b.description || b.title).filter(Boolean))].slice(0, 5),
       is_org: !!pick(u, "is_org", "isOrg"),
       org_verify_status: pick(u, "org_verify_status", "orgVerifyStatus"),
       is_advertiser: !!pick(u, "is_advertiser", "isAdvertiser"),
@@ -227,21 +277,39 @@ const KTA = (() => {
     };
   }
 
-  /** profile: raw member object; history: raw /answers response; current: page facts or null */
-  function buildPayload({ token, profile, history, current }) {
+  /**
+   * profile: raw member object; history: raw /answers response; articles: raw /articles response or null;
+   * current: page facts or null. The 20 most recent items of both kinds are summarised together.
+   */
+  function buildPayload({ token, profile, history, articles, current }) {
     const author = normalizeProfile(profile, token);
     // The API sometimes returns more than `limit` items (seen: 37–39 for limit=20)
-    const items = ((history && history.data) || []).slice(0, 20).map((a) => ({
+    const ans = ((history && history.data) || []).slice(0, 20).map((a) => ({
+      kind: "回答",
       questionId: a.question && a.question.id,
       title: (a.question && a.question.title) || "",
-      html: a.content || a.excerpt || ""
+      html: a.content || a.excerpt || "",
+      t: a.created_time || 0
     }));
+    const arts = ((articles && articles.data) || []).slice(0, 20).map((a) => ({
+      kind: "文章",
+      questionId: `p${a.id}`,
+      title: a.title || "",
+      html: a.content || a.excerpt || "",
+      t: a.created || 0
+    }));
+    const items = ans.concat(arts).sort((a, b) => b.t - a.t).slice(0, 20);
     const { stats, answers } = summarizeHistory(items);
-    const pc = findContacts(`${author.headline || ""}\n${author.description || ""}`);
+    const pc = findProfileContacts(`${author.headline || ""}\n${author.description || ""}`);
     return {
       author: { ...author, contacts_in_profile: pc.found ? pc.snippets : [] },
       current_answer: current || null,
-      history_stats: { ...stats, answers_total_on_profile: (history && history.paging && history.paging.totals) ?? null },
+      history_stats: {
+        ...stats,
+        articles_in_sample: items.filter((i) => i.kind === "文章").length,
+        answers_total_on_profile: (history && history.paging && history.paging.totals) ?? null,
+        articles_total_on_profile: (articles && articles.paging && articles.paging.totals) ?? null
+      },
       recent_answers: answers
     };
   }
@@ -277,7 +345,7 @@ const KTA = (() => {
       const card = cards[cite.card_idx];
       const label = card && (card.labels || []).find((l) => l.type === "author");
       const u = label && label.data;
-      const badges = (u && u.badge_info && u.badge_info.detail_badges) || [];
+      const badges = (u && u.badge_info && u.badge_info.detail_badges) || [];  // licences only, so no reorder needed
       return {
         cite_id: id,
         source: card ? {
@@ -290,7 +358,7 @@ const KTA = (() => {
           token: u.url_token || u.id,
           name: u.name || "",
           headline: short(u.headline, 100),
-          verification: [...new Set(badges.map((b) => b.description || b.title).filter(Boolean))].slice(0, 3),
+          verification: [...new Set(badges.map((b) => b.description || b.title).filter(Boolean))].slice(0, 5),
           metrics: u.author_metrics || "",
           user_type: u.user_type || ""
         } : null
@@ -302,10 +370,13 @@ const KTA = (() => {
   function zhidaFacts(cit) {
     const src = cit.source || {};
     const text = [src.snippet, src.abstract].filter(Boolean).join("\n");
-    const contacts = findContacts(text + "\n" + ((cit.author && cit.author.headline) || ""));
+    const contacts = findContacts(text);
+    const sign = findProfileContacts((cit.author && cit.author.headline) || "");
     const m = String(src.url).match(/\/answer\/(\d+)/);
+    const p = String(src.url).match(/zhuanlan\.zhihu\.com\/p\/(\d+)/);
     return {
-      answer_id: m ? m[1] : null,
+      kind: p ? "文章" : "回答",
+      answer_id: m ? m[1] : (p ? `p${p[1]}` : null),
       question: short(src.title, 100),
       text: short(text, 1500),
       author: {
@@ -317,14 +388,16 @@ const KTA = (() => {
       product_cards: [],
       external_links: [],
       contacts: { keywords: contacts.keywords, phones: contacts.phones, emails: contacts.emails, snippets: contacts.snippets },
+      contacts_in_signature: sign.found ? sign.snippets : [],
+      card_count: 0,
       cited_by_zhida: true
     };
   }
 
   return {
-    htmlToText, short, findContacts, scanHtml, extractNames, titleTerms, summarizeHistory,
-    domainOf, isExternalDomain, decodeTarget, PROFILE_INCLUDE, historyUrl, normalizeProfile, buildPayload,
-    zhidaAnswerMessages, zhidaCitations, zhidaFacts
+    htmlToText, short, findContacts, findProfileContacts, scanHtml, extractNames, titleTerms, summarizeHistory,
+    domainOf, isExternalDomain, decodeTarget, PROFILE_INCLUDE, profileUrl, historyUrl, articlesUrl,
+    normalizeProfile, buildPayload, zhidaAnswerMessages, zhidaCitations, zhidaFacts
   };
 })();
 

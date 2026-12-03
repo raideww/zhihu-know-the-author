@@ -286,7 +286,7 @@ document.addEventListener("langchange", () => {
   if (talk) tour(Number(talk.querySelector(".steps").textContent.split("/")[0]) - 1);
 });
 
-fetch("cases.json?v=5").then((r) => r.json()).then((d) => {
+fetch("cases.json?v=6").then((r) => r.json()).then((d) => {
   cases = d;
   start("traps");
   let seen = false;

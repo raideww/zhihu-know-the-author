@@ -15,7 +15,11 @@ function createKtaCore(fetchRaw) {
     deepseek: "分析失败，请重试",
     zhihu: "读取作者资料失败，请重试",
     nokey: "还没有设置 DeepSeek API Key",
-    anon: "匿名回答，无法查看作者背景"
+    anon: "匿名回答，无法查看作者背景",
+    unsupported: "知乎不允许插件读取这类数据",
+    dskey: "DeepSeek Key 无效或余额不足",
+    dsbusy: "DeepSeek 繁忙，请稍后重试",
+    dstimeout: "DeepSeek 超时，请重试"
   };
 
   class KtaError extends Error {
@@ -28,7 +32,8 @@ function createKtaCore(fetchRaw) {
   let chain = Promise.resolve();
   let lastAt = 0;
 
-  function zhihuFetchJson(path) {
+  // optional: a 403 means "not available" for this call only and never blocks other requests
+  function zhihuFetchJson(path, { optional = false } = {}) {
     const run = async () => {
       const { ktaBlockUntil = 0 } = await chrome.storage.local.get("ktaBlockUntil");
       if (Date.now() < ktaBlockUntil) throw new KtaError("blocked");
@@ -37,6 +42,9 @@ function createKtaCore(fetchRaw) {
       lastAt = Date.now();
       const res = await fetchRaw(ZHIHU + path);
       if (res.status === 403) {
+        // 10003 "请升级客户端" = a signed endpoint (e.g. /api/v4/articles/{id}), not a rate limit:
+        // do not stop all requests for 15 minutes.
+        if (optional || /"code"\s*:\s*10003/.test(String(res.body || ""))) throw new KtaError("unsupported", path);
         await chrome.storage.local.set({ ktaBlockUntil: Date.now() + BLOCK_MS });
         throw new KtaError("blocked");
       }
@@ -48,10 +56,10 @@ function createKtaCore(fetchRaw) {
     return p;
   }
 
-  // ---------- Profile and history ----------
+  // ---------- Profile, answers, articles ----------
   async function fetchProfile(token) {
     try {
-      return await zhihuFetchJson(`/api/v4/members/${encodeURIComponent(token)}?include=${KTA.PROFILE_INCLUDE}`);
+      return await zhihuFetchJson(KTA.profileUrl(token));
     } catch (e) {
       if (e.code === "blocked") throw e;
       // Fallback: profile page initialData
@@ -62,43 +70,93 @@ function createKtaCore(fetchRaw) {
     }
   }
 
-  function fetchHistory(token) {
-    return zhihuFetchJson(KTA.historyUrl(token, HISTORY_LIMIT));
+  // Articles are optional: any failure gives { articles: null, failed: true }, never the 15-minute block
+  // (unless an earlier request already set it).
+  async function fetchArticles(token) {
+    try {
+      return { articles: await zhihuFetchJson(KTA.articlesUrl(token, 10), { optional: true }), failed: false };
+    } catch (e) {
+      if (e.code === "blocked") throw e;
+      return { articles: null, failed: true };
+    }
   }
 
   // ---------- Analysis for one author ----------
-  const pendingPayload = new Map(); // token -> payload, so DeepSeek retry does not refetch Zhihu
+  // Caches, 24 h:
+  //   kta:data:{token}          author data (profile + answers + articles), shared by all pages
+  //   kta:v:{token}:{context}   AI verdict for one answer / article ("profile" without page context)
+  //   kta:last:{token}          the latest verdict, for showing a known author at once (Zhida panel)
+  // A verdict made without page context is reused only when the current answer has no seller signals.
+  // Data whose articles request failed is not stored: it is kept in memory for a few minutes so a
+  // DeepSeek retry does not refetch Zhihu, and a forced retry fetches it again.
+  const PARTIAL_TTL = 10 * 60 * 1000;
+  const partialData = new Map(); // token -> { ts, base }
+  const inFlight = new Map();    // verdict key -> promise: re-renders and double clicks share one request
 
-  async function getCached(token) {
-    const key = `kta:author:${token}`;
+  async function getStored(key) {
     const v = (await chrome.storage.local.get(key))[key];
     return v && Date.now() - v.ts < CACHE_TTL ? v : null;
   }
 
-  async function buildPayload(token, current, onStep) {
-    if (pendingPayload.has(token)) return pendingPayload.get(token);
+  const getCached = (token) => getStored(`kta:last:${token}`);
+
+  function hasSignals(c) {
+    return !!c && ((c.card_count || 0) > 0 || (c.product_cards || []).length > 0 ||
+      (c.external_links || []).length > 0 || ((c.contacts && c.contacts.keywords) || []).length > 0 ||
+      (c.contacts_in_signature || []).length > 0);
+  }
+
+  async function authorData(token, onStep, force) {
+    const stored = await getStored(`kta:data:${token}`);
+    if (stored) return stored.base;
+    const partial = partialData.get(token);
+    if (partial && !force && Date.now() - partial.ts < PARTIAL_TTL) return partial.base;
     onStep && onStep("读取作者资料…");
     const profile = await fetchProfile(token);
     onStep && onStep("读取最近回答…");
-    const history = await fetchHistory(token);
-    const payload = KTA.buildPayload({ token, profile, history, current });
-    pendingPayload.set(token, payload);
-    return payload;
+    const history = await zhihuFetchJson(KTA.historyUrl(token, HISTORY_LIMIT));
+    onStep && onStep("读取最近文章…");
+    const { articles, failed } = await fetchArticles(token);
+    const base = KTA.buildPayload({ token, profile, history, articles, current: null });
+    if (failed) {
+      partialData.set(token, { ts: Date.now(), base });
+    } else {
+      partialData.delete(token);
+      await chrome.storage.local.set({ [`kta:data:${token}`]: { ts: Date.now(), base } });
+    }
+    return base;
+  }
+
+  // Short stable id for page context without an answer / article id (e.g. some Zhida citations)
+  function contextId(c) {
+    const s = `${c.question || ""}\n${c.text || ""}`;
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
+    return `h${(h >>> 0).toString(36)}`;
   }
 
   async function analyzeAuthor(token, current, { onStep, force } = {}) {
+    const key = `kta:v:${token}:${current ? (current.answer_id || contextId(current)) : "profile"}`;
     if (!force) {
-      const hit = await getCached(token);
+      const hit = (await getStored(key)) || (!hasSignals(current) && (await getStored(`kta:v:${token}:profile`)));
       if (hit) return { ...hit, cached: true };
+      if (inFlight.has(key)) return inFlight.get(key);
     }
-    const payload = await buildPayload(token, current, onStep);
-    onStep && onStep(`AI 分析中… ${statsLine(payload.history_stats)}`);
-    const resp = await chrome.runtime.sendMessage({ type: "kta:analyze", payload });
-    if (!resp || !resp.ok) throw new KtaError((resp && resp.error) || "deepseek", resp && resp.detail);
-    const entry = { ts: Date.now(), result: resp.result, stats: payload.history_stats, name: payload.author.name };
-    await chrome.storage.local.set({ [`kta:author:${token}`]: entry });
-    pendingPayload.delete(token);
-    return entry;
+    const p = (async () => {
+      const base = await authorData(token, onStep, force);
+      const payload = { ...base, current_answer: current || null };
+      onStep && onStep(`AI 分析中… ${statsLine(payload.history_stats)}`);
+      const resp = await chrome.runtime.sendMessage({ type: "kta:analyze", payload });
+      if (!resp || !resp.ok) throw new KtaError((resp && resp.error) || "deepseek", resp && resp.detail);
+      const entry = {
+        ts: Date.now(), result: resp.result, stats: payload.history_stats, name: payload.author.name,
+        verification: payload.author.verification, path: payload.author.is_org ? "org" : "people"
+      };
+      await chrome.storage.local.set({ [key]: entry, [`kta:last:${token}`]: entry });
+      return entry;
+    })();
+    inFlight.set(key, p);
+    try { return await p; } finally { if (inFlight.get(key) === p) inFlight.delete(key); }
   }
 
   // ---------- Card ----------
@@ -129,7 +187,7 @@ function createKtaCore(fetchRaw) {
   // Model-free numbers, shown while DeepSeek is thinking and under the result.
   function statsLine(s) {
     if (!s || s.total == null) return "";
-    const meta = [`最近 ${s.total} 条回答`];
+    const meta = [s.articles_in_sample ? `最近 ${s.total} 条回答和文章（文章 ${s.articles_in_sample} 篇）` : `最近 ${s.total} 条回答`];
     if (s.with_product_cards) meta.push(`${s.with_product_cards} 条带商品卡片`);
     if (s.with_contacts) meta.push(`${s.with_contacts} 条留联系方式`);
     if (s.with_external_links) meta.push(`${s.with_external_links} 条带外链`);
@@ -145,13 +203,18 @@ function createKtaCore(fetchRaw) {
         h("div", { class: "kta-head" },
           h("span", { class: `kta-type ${TYPE_CLASS[r.type] || "kta-t-unknown"}` }, r.type),
           h("span", { class: "kta-conf" }, `判断把握：${CONF[r.confidence] || "低"}`),
-          entry.cached ? h("span", { class: "kta-cached" }, "缓存") : null
+          entry.cached ? h("span", { class: "kta-cached" }, "缓存") : null,
+          // Only when the author has a verification. AI judgement, to be validated on test 02 cases.
+          r.badge_fit && entry.verification && entry.verification.length
+            ? h("span", { class: `kta-fit ${r.badge_fit === "跨领域" ? "kta-fit-off" : ""}`, title: entry.verification.join("；") },
+              `认证与问题：${r.badge_fit}`)
+            : null
         ),
         r.why ? h("div", { class: "kta-why" }, r.why) : null,
         r.signals.length ? h("ul", { class: "kta-signals" }, r.signals.map((x) => h("li", {}, x))) : null,
         h("div", { class: "kta-foot" },
           meta ? h("span", {}, meta) : null,
-          h("a", { href: `${ZHIHU}/people/${encodeURIComponent(token)}`, target: "_blank", rel: "noopener" }, "作者主页 ›")
+          h("a", { href: `${ZHIHU}/${entry.path || "people"}/${encodeURIComponent(token)}`, target: "_blank", rel: "noopener" }, "作者主页 ›")
         )
       )
     );

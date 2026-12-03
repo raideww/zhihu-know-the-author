@@ -20,13 +20,17 @@ const Sandbox = (() => {
 
   // Same contract as the extension's fetchRaw: absolute zhihu.com URL in, {status, contentType, body} out.
   async function fetchRaw(url) {
-    const m = url.match(/\/api\/v4\/members\/([^/?]+)(\/answers)?/);
+    const m = url.match(/\/api\/v4\/members\/([^/?]+)(?:\/(answers|articles))?/);
     if (!m) return { status: 404, contentType: "text/plain", body: "" };
     const id = decodeURIComponent(m[1]);
     api[id] = api[id] || fetch(`api/${id}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
     try {
       const d = await api[id];
-      return { status: 200, contentType: "application/json", body: JSON.stringify(m[2] ? d.history : d.profile) };
+      // Recorded cases have no articles yet: an empty list, like an author who writes none.
+      const body = m[2] === "answers" ? d.history
+        : m[2] === "articles" ? (d.articles || { data: [], paging: { totals: 0 } })
+        : d.profile;
+      return { status: 200, contentType: "application/json", body: JSON.stringify(body) };
     } catch { delete api[id]; return { status: 500, contentType: "text/plain", body: "" }; }
   }
 
