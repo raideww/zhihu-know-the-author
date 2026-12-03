@@ -21,6 +21,13 @@ const reply = (content, status = 200) => async () => ({
     await assert.rejects(DS.ask({}, "k"), (e) => e.code === code);
   }
   assert.ok(DS.SYSTEM_PROMPT.includes("current_answer"));
+  // The model is offered four types; "无法判断" is only normalize()'s marker for a broken reply
+  assert.ok(DS.SYSTEM_PROMPT.includes("类型只能是：普通用户、专业人士、商家或品牌、疑似机构。不要选其他类型。"));
+  assert.ok(!DS.SYSTEM_PROMPT.split("badge_fit")[0].includes("无法判断"));
+  assert.ok(DS.SYSTEM_PROMPT.includes("新用户，回答较少"));
+  assert.ok(DS.SYSTEM_PROMPT.includes("confidence 的标准"));
+  assert.ok(DS.SYSTEM_PROMPT.includes("数据互相矛盾时"));
+  assert.strictEqual(DS.normalize({ type: "不知道" }).type, "无法判断");
   // A licensed professional with paid consulting in their own field is not a seller
   assert.ok(DS.SYSTEM_PROMPT.includes("例外（优先于上面三条）"));
   assert.ok(DS.SYSTEM_PROMPT.includes('理由里必须写"提供付费咨询"'));
