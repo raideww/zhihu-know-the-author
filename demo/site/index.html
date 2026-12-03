@@ -6,7 +6,7 @@
 <title data-zh="Know the Author · 看清答主是谁" data-en="Know the Author · See who wrote the answer">Know the Author · 看清答主是谁</title>
 <meta name="description" content="Know the Author：知乎浏览器插件，AI 读取答主最近 20 条回答，判断他是普通用户、专业人士，还是在带货。" data-zh="Know the Author：知乎浏览器插件，AI 读取答主最近 20 条回答，判断他是普通用户、专业人士，还是在带货。" data-en="Know the Author: a Zhihu browser extension. The AI reads an author's last 20 answers and tells you if they are an ordinary user, a professional, or selling something.">
 <link rel="icon" href="img/hello.webp">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <style>
   .wrap.wide, .top-in.wide { max-width: 1080px; }
   .hero h1 { word-break: keep-all; }
@@ -26,6 +26,9 @@
   .btn { border-radius: 6px; padding: 0 22px; min-height: 48px; display: inline-flex; align-items: center; font-size: 16px; border: 1px solid var(--blue); }
   .btn.main { background: var(--blue); color: #fff; font-weight: 600; padding: 0 26px; }
   .btn.alt { background: #fff; color: var(--blue); }
+  .dl { text-align: center; margin: 8px 0 22px; }
+  .dl .small { margin-top: 8px; }
+  .btn.big { min-height: 60px; padding: 0 40px; font-size: 19px; box-shadow: 0 4px 14px rgba(5,109,232,.3); }
   .hint { color: var(--muted); font-size: 14px; max-width: 34em; text-wrap: pretty; }
   h2.sec { font-size: 20px; margin: 40px 0 12px; }
   .steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
@@ -40,7 +43,7 @@
 </head>
 <body>
 <header class="top"><div class="top-in wide">
-  <a class="logo" href="index.html">Know the Author</a>
+  <a class="logo" href="index.html">Know the Author<small>看清答主</small></a>
   <a class="nav" href="play.html" data-i18n="nav_play"></a>
   <a class="nav" href="#install" data-zh="下载" data-en="Download"></a>
   <button class="pill" id="lang" data-i18n="lang_btn"></button>
@@ -93,10 +96,11 @@
 
   <h2 class="sec" id="install" data-zh="安装插件" data-en="Install the extension"></h2>
   <div class="card">
-    <p style="margin-top:0"><a class="btn main" href="know-the-author.zip" download data-zh="下载 know-the-author.zip" data-en="Download know-the-author.zip"></a></p>
+    <div class="dl"><a class="btn main big" href="know-the-author.zip" download data-zh="⬇ 下载插件 know-the-author.zip" data-en="⬇ Download know-the-author.zip"></a>
+      <div class="small" data-zh="Chrome、Edge、360 浏览器、QQ 浏览器等 Chromium 内核浏览器通用" data-en="Works in Chrome, Edge, 360 Browser, QQ Browser and other Chromium browsers"></div></div>
     <ol class="inst">
       <li data-zh="解压 zip，得到文件夹 know-the-author-jury。" data-en="Unzip it; you get a know-the-author-jury folder."></li>
-      <li><span data-zh="Chrome 打开 " data-en="In Chrome open "></span><code>chrome://extensions</code><span data-zh="（Edge：" data-en=" (Edge: "></span><code>edge://extensions</code><span data-zh="），打开右上角「开发者模式」。" data-en="), turn on Developer mode."></span></li>
+      <li><span data-zh="打开浏览器的扩展管理页，并打开「开发者模式」：Chrome 输入 " data-en="Open the browser's extensions page and turn on Developer mode. Chrome: "></span><code>chrome://extensions</code><span data-zh="，Edge 输入 " data-en=", Edge: "></span><code>edge://extensions</code><span data-zh="；360 浏览器、QQ 浏览器在菜单里进入「扩展管理 / 应用中心」。" data-en="; 360 Browser and QQ Browser: open Extensions / App Center from the menu."></span></li>
       <li data-zh="点「加载已解压的扩展程序」，选择文件夹 know-the-author-jury。" data-en="Click 'Load unpacked' and pick the know-the-author-jury folder."></li>
       <li data-zh="打开任意知乎问题页，在回答下点「查看作者背景」。无需 API Key：评审版通过我们的服务器调用 DeepSeek。" data-en="Open any Zhihu question and click 'Check the author' under an answer. No API key needed: the jury build calls DeepSeek through our server."></li>
     </ol>
