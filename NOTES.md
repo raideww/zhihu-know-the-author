@@ -6,7 +6,7 @@ Agreed 2026-12-03. Change only by agreement; every change here is a commit every
 
 | Who | Area | Files |
 |---|---|---|
-| **Tarlan** | UI/UX: how the card, landing and demo game look and read | `content.css`, `zhida.css`, `options.html`, `demo/site/style.css`, `demo/site/index.html`, `demo/site/play.html`, `demo/site/img/` |
+| **Tarlan** | UI/UX: how the card, landing and demo game look and read | `content.css`, `zhida.css`, `options.html`, `demo/site/style.css`, `demo/site/index.html`, `demo/site/play.html`, `demo/site/img/`, `design/` |
 | **Amir + Ilya** | Engineering, logic, concept: what the card says and why | `core.js`, `lib.js`, `deepseek.js`, `background.js`, `options.js`, `manifest.json`, `proxy/`, `test/`, logic in `content.js` / `zhida.js`, `demo/site/*.js`, `demo/site/ext/` (synced copy of the extension), `demo/tools/`, `docs/` |
 
 **Amir + Ilya split** (proposed by Ilya 03.12, Amir to confirm in PR):
