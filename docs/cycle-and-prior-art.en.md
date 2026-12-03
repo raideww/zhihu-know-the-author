@@ -77,3 +77,7 @@ Rungs: 1 = our data, 2 = primary source, 3 = practitioner with numbers, 4 = cons
 4. **Per-question count:** Recount 04 by question so we can say "≥1 interested source in every question", or keep the overall 12/18?
 5. **Three demo cases from different domains:** which ones?
 6. **Who does what** before 05.12, and who records the pitch.
+7. **Demo game score pill (`play.js`, Ilya's file):**
+   - Picking "Likely an agency" when the answer is "Seller / brand" shows a green "You got it".
+   - That is correct by the rule (both count as promoting), but it looks like a bug.
+   - Keep the scoring and change the pill to "Promoting ✓ · exact type ✗"?
