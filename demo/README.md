@@ -42,3 +42,13 @@ npx wrangler pages deploy demo/site --project-name know-the-author --branch main
 ```
 The Pages project is in Tarlan's Cloudflare account: ask him to add you as a member, or deploy to your own account
 under a new project name (you get `<name>.pages.dev`).
+
+## Score the prompt / add English to verdicts
+Both tools go through the Cloudflare Worker (set `KTA_PROXY_URL` + `KTA_PROXY_TOKEN`, or `proxyUrl` / `proxyToken`
+in `config.local.json`), or use `DEEPSEEK_API_KEY` directly. Through the Worker they use the prompt that is deployed
+there, so redeploy `proxy/dist/worker.js` first.
+```bash
+node demo/tools/eval-prompt.js low      # 26 cases: agreement with human labels, fixed / broken vs recorded, median time
+node demo/tools/eval-prompt.js medium   # same with more reasoning, to compare
+node demo/tools/translate-verdicts.js   # English why / signals for recorded verdicts that have none
+```

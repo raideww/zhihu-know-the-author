@@ -14,6 +14,8 @@ Files: `handler.js` holds the logic for both platforms; `worker.js` is the Cloud
 
 - The DeepSeek key is never in the extension or the repo.
 - The proxy only classifies authors: the system prompt, model and output format are fixed on the server, so it is useless as a general chat relay.
+- Besides classifying, it has one more fixed task for the demo tools: `{"task": "translate", "ai": {type, why, signals}}` translates a recorded verdict to English (short strings only, fixed prompt). `{"payload", "reasoning": "medium"}` is accepted for prompt evaluation; the extension always uses `low`.
+- The prompt is bundled into the Worker: after changing `deepseek.js`, rebuild and paste `proxy/dist/worker.js` again, or the Worker keeps the old prompt.
 - `KTA_TOKEN` is in the jury zip, so a juror who digs can find it. It only unlocks this proxy, which is capped by `DAILY_LIMIT` and by the DeepSeek balance. Change the token or delete the function after judging.
 
 ## Deploy on Cloudflare

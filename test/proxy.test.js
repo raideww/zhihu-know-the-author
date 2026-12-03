@@ -34,8 +34,27 @@ const good = JSON.stringify({ payload: { author: { url_token: "x" } } });
   assert.strictEqual(sent.auth, "Bearer sk-test");
   assert.strictEqual(sent.body.messages[0].role, "system", "prompt is set on the server");
 
+  assert.strictEqual(sent.body.reasoning_effort, "low", "extension default");
+
   assert.strictEqual((await call("POST", good, "secret", true)).status, 200, "base64 body");
   assert.strictEqual((await call("POST", good, "secret")).status, 429, "daily limit");
+
+  // Translate task and reasoning option (fresh instance: the daily counter above is used up)
+  delete require.cache[require.resolve("../proxy/index.js")];
+  delete require.cache[require.resolve("../proxy/handler.js")];
+  process.env.DAILY_LIMIT = "10";
+  const h2 = require("../proxy/index.js").handler;
+  const call2 = async (body) => { const r = await h2(ev("POST", JSON.stringify(body), "secret")); return { status: r.statusCode, ...JSON.parse(r.body) }; };
+  await call2({ payload: { author: {} }, reasoning: "medium" });
+  assert.strictEqual(sent.body.reasoning_effort, "medium");
+  await call2({ payload: { author: {} }, reasoning: "high" });
+  assert.strictEqual(sent.body.reasoning_effort, "low", "high is not offered");
+  const tr = await call2({ task: "translate", ai: { type: "普通用户", why: "测试", signals: ["a"] } });
+  assert.strictEqual(tr.status, 200);
+  assert.ok(sent.body.messages[0].content.startsWith("把知乎"), "fixed translation prompt");
+  assert.ok("why_en" in tr.result && Array.isArray(tr.result.signals_en));
+  assert.strictEqual((await call2({ task: "translate", ai: { why: "x".repeat(500), signals: [] } })).status, 400, "long text refused");
+  assert.strictEqual((await call2({ task: "translate", ai: { why: "x", signals: "no" } })).status, 400);
   console.log("proxy tests passed");
 })().catch((e) => { console.error(e); process.exit(1); });
 
