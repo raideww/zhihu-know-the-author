@@ -39,6 +39,8 @@
     .side .opt { padding: 12px 8px; }
     /* Same line as the hint in the guess card: no need to repeat it in the verdict. */
     #verdict [data-i18n="bucket_note"] { display: none; }
+    /* Tour on the answer: talk from the empty right column instead of over the card's bottom. */
+    body:has(#answer.tour-on) .tour-talk, body:has(#author.tour-on) .tour-talk { left: auto; right: max(16px, calc((100vw - 1180px) / 2)); top: auto; bottom: 24px; transform: none; width: 400px; }
   }
 </style>
 </head>
