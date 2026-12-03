@@ -77,6 +77,6 @@ The verdicts recorded on the demo site are now those of this run of the current 
 
 ## Next
 
-- Redeploy the proxy after merging (`proxy/build-worker.sh`), or the jury build keeps the old prompt and the old `max_tokens`.
+- Redeploy the proxy after merging (`proxy/build.sh`, then upload the zip to Alibaba Cloud FC), or the jury build keeps the old prompt and the old `max_tokens`.
 - Redeploy the demo site, or it keeps the old verdicts.
 - Check the new-user rule on accounts with very few answers.

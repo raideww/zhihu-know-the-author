@@ -1,4 +1,4 @@
-// How the demo tools reach DeepSeek: through the Cloudflare Worker proxy (like the jury build), or
+// How the demo tools reach DeepSeek: through the proxy on Alibaba Cloud FC (like the jury build), or
 // directly with a key if one is set. The proxy needs the build from this branch (task "translate",
 // "reasoning"); an older deployment answers translate with 400 bad_payload.
 //

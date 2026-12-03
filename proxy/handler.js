@@ -1,4 +1,4 @@
-// Platform-independent proxy logic, shared by proxy/worker.js (Cloudflare) and proxy/index.js (Alibaba Cloud FC).
+// Proxy logic, wrapped for Alibaba Cloud FC by proxy/index.js.
 // The DeepSeek key stays on the server; the extension sends only the author payload.
 // Not a general relay: the system prompt, model and limits are fixed here.
 //
@@ -28,6 +28,8 @@ const KTA_PROXY = (() => {
   /** req: { method, headers (lower-case keys), body (string) } -> { status, body (object) } */
   async function handle(req, env, DS) {
     const out = (status, body) => ({ status, body });
+    // Secrets pasted into a console often carry a trailing newline or space (pbcopy < file keeps the newline).
+    env = { ...env, DEEPSEEK_KEY: String(env.DEEPSEEK_KEY || "").trim(), KTA_TOKEN: String(env.KTA_TOKEN || "").trim() };
     if (req.method === "GET") return out(200, { ok: true, service: "know-the-author" });
     if (req.method !== "POST") return out(405, { ok: false, error: "method" });
     if (!env.DEEPSEEK_KEY || !env.KTA_TOKEN) return out(500, { ok: false, error: "not_configured" });

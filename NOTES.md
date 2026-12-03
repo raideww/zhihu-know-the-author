@@ -19,6 +19,8 @@ Agreed 2026-12-03. Change only by agreement; every change here is a commit every
 
 A change in someone else's file goes in as a PR with a one-line note to the owner.
 
+**Proxy (03.12):** the only DeepSeek proxy is Alibaba Cloud FC in Hong Kong (`proxy/`, Amir's account); the Cloudflare Worker is retired because `*.workers.dev` is blocked in mainland China. URL and `KTA_TOKEN` go in your git-ignored `config.local.json`; ask Amir privately for the token. After a prompt change Amir re-uploads `proxy/dist/kta-proxy.zip`.
+
 ## The seam (contract between UI and logic)
 
 The card's HTML is built in `content.js` and `zhida.js`, so this is the shared zone.

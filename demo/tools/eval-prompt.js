@@ -7,7 +7,7 @@
 // cases.json?v= cache key in play.js. Refused if any case failed, or if fewer cases agree with the
 // human labels than the recorded verdicts did, unless --force.
 //
-// Through the proxy, this scores the prompt DEPLOYED on the Worker, not the local deepseek.js.
+// Through the proxy, this scores the prompt DEPLOYED on the proxy (Alibaba Cloud FC), not the local deepseek.js.
 //
 // Agreement = same bucket as the human label (seller and agency are one "promotional" bucket).
 const fs = require("fs");

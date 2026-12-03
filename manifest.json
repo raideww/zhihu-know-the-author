@@ -10,8 +10,7 @@
     "https://www.zhihu.com/*",
     "https://zhuanlan.zhihu.com/*",
     "https://api.deepseek.com/*",
-    "https://*.fcapp.run/*",
-    "https://*.workers.dev/*"
+    "https://*.fcapp.run/*"
   ],
   "background": {
     "service_worker": "background.js"
