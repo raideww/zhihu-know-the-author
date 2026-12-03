@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>知作者 mockup</title>
+<style>
+:root{--blue:#1772f6;--blue-d:#0f5fd6;--ink:#121212;--muted:#5e6675;--line:#ebebeb;--bg:#f6f6f6;--card:#fff;
+  --biz:#a65300;--pro:#0f5fd6;--normal:#2f7a3e;--org:#c0362c;--unknown:#646a73}
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#fff}
+a{color:var(--blue)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 40px}
+nav{display:flex;align-items:center;justify-content:space-between;height:64px;border-bottom:1px solid var(--line)}
+.logo{font-weight:700;font-size:18px;display:flex;gap:8px;align-items:center}
+.logo i{width:24px;height:24px;border-radius:6px;background:var(--blue);display:inline-block}
+nav .links{display:flex;gap:28px;font-size:15px;color:var(--muted)}
+.hero{display:grid;grid-template-columns:1fr 1.05fr;gap:56px;align-items:center;padding:72px 0 80px}
+h1{font-size:44px;line-height:1.25;letter-spacing:-.5px;max-width:12em}
+.sub{margin-top:20px;font-size:18px;color:var(--muted);max-width:28em}
+.cta{margin-top:36px;display:flex;gap:24px;align-items:center}
+.btn{background:var(--blue);color:#fff;text-decoration:none;font-weight:600;padding:14px 28px;border-radius:8px;font-size:17px}
+.cta a.txt{font-size:15px;text-decoration:none}
+/* zhihu snippet */
+.zh{background:var(--bg);border-radius:16px;padding:28px}
+.ans{background:var(--card);border-radius:8px;padding:20px 22px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.au{display:flex;gap:10px;align-items:center}
+.av{width:36px;height:36px;border-radius:50%;background:#d9c7b0}
+.au b{font-size:15px}.au small{display:block;color:var(--muted);font-size:13px}
+.ans p{margin-top:12px;font-size:15px;color:#333}
+.goods{margin-top:10px;display:flex;gap:10px;border:1px solid var(--line);border-radius:6px;padding:8px;font-size:13px;color:var(--muted)}
+.goods i{width:40px;height:40px;background:#eee;border-radius:4px}
+/* the card */
+.kta{margin-top:14px;border:1px solid #e3e6ec;border-left:4px solid var(--biz);border-radius:8px;padding:16px 18px;background:#fff;box-shadow:0 6px 24px rgba(18,18,18,.08)}
+.kta-head{display:flex;align-items:center;justify-content:space-between}
+.badge{display:inline-flex;gap:6px;align-items:center;background:var(--biz);color:#fff;font-size:14px;font-weight:600;padding:4px 10px;border-radius:4px}
+.conf{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.bar{width:72px;height:4px;background:#eee;border-radius:2px;overflow:hidden}.bar i{display:block;height:100%;background:var(--biz)}
+.verdict{margin-top:12px;font-size:18px;font-weight:600;line-height:1.45}
+.why{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:14px}
+.why summary{color:var(--muted);font-weight:600;list-style:none}
+.why ul{margin-top:6px;padding-left:18px;color:#333}.why li{margin:3px 0}
+.foot{margin-top:10px;font-size:12px;color:var(--muted)}
+/* proof */
+.proof{display:flex;gap:64px;padding:48px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stat b{display:block;font-size:40px;line-height:1.1}.stat span{color:var(--muted);font-size:15px}
+.proof p{margin-left:auto;max-width:24em;color:var(--muted);font-size:15px;align-self:center}
+h2{font-size:26px;margin-bottom:28px}
+section.how{padding:72px 0}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+.step .n{font-size:14px;font-weight:700;color:var(--blue)}
+.step h3{font-size:18px;margin:6px 0 12px}
+.mini{border:1px solid var(--line);border-radius:8px;padding:14px;background:var(--bg);font-size:13px;color:var(--muted);height:96px}
+.mini .sk{height:8px;background:#e2e4e8;border-radius:4px;margin:6px 0}
+.mini .b{display:inline-block;color:#fff;border-radius:3px;padding:1px 8px;font-size:12px;font-weight:600}
+.types{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+section.install{padding:56px 0 72px;background:var(--bg)}
+.install ol{padding-left:22px;font-size:16px}.install li{margin:8px 0}
+footer{padding:28px 0;font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><div class="logo"><i></i>知作者</div><div class="links"><span>怎么工作</span><span>试玩</span><span>安装</span></div></nav>
+
+<div class="hero">
+  <div>
+    <h1>在知乎给你建议的人，<br>到底是谁？</h1>
+    <p class="sub">打开任何回答，插件会看作者的历史，告诉你他是普通用户、专业人士，还是在卖货。</p>
+    <div class="cta"><a class="btn" href="#">马上试玩（无需安装）</a><a class="txt" href="#">下载插件 →</a></div>
+  </div>
+
+  <div class="zh">
+    <div class="ans">
+      <div class="au"><span class="av"></span><div><b>小鹿爱护肤</b><small>护肤博主，12 万关注</small></div></div>
+      <p>敏感肌真的别乱试！我自己用了三年，最后只留下这一瓶，温和不刺激，学生党也买得起……</p>
+      <div class="goods"><i></i><div>某品牌修护精华 30ml<br>¥ 129 去购买 ›</div></div>
+    </div>
+
+    <div class="kta">
+      <div class="kta-head">
+        <span class="badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>
+          商家或品牌
+        </span>
+        <span class="conf">把握 82% <span class="bar"><i style="width:82%"></i></span></span>
+      </div>
+      <div class="verdict">这位作者大概率在卖货：20 条回答里 16 条带货</div>
+      <details class="why" open>
+        <summary>为什么这么判断</summary>
+        <ul>
+          <li>16 / 20 条回答挂了同一品牌的商品卡</li>
+          <li>简介里留了微信号和“合作私信”</li>
+          <li>回答几乎都在推荐同一类产品</li>
+        </ul>
+      </details>
+      <div class="foot">由 AI 根据公开信息判断，可能出错</div>
+    </div>
+  </div>
+</div>
+
+<div class="proof">
+  <div class="stat"><b>26</b><span>个真实知乎案例</span></div>
+  <div class="stat"><b>23</b><span>个 AI 判对</span></div>
+  <p>我们用真实作者测过，每个判断都附上理由，你自己决定信不信。</p>
+</div>
+
+<section class="how">
+  <h2>怎么工作</h2>
+  <div class="steps">
+    <div class="step"><div class="n">1</div><h3>打开一条回答</h3>
+      <div class="mini"><div class="sk" style="width:40%"></div><div class="sk"></div><div class="sk" style="width:80%"></div></div></div>
+    <div class="step"><div class="n">2</div><h3>插件读作者的公开历史</h3>
+      <div class="mini">回答、简介、商品卡、联系方式……<div class="sk" style="width:60%;background:#cfe0fb"></div></div></div>
+    <div class="step"><div class="n">3</div><h3>卡片告诉你他是谁</h3>
+      <div class="mini"><div class="types">
+        <span class="b" style="background:var(--normal)">普通用户</span>
+        <span class="b" style="background:var(--pro)">专业人士</span>
+        <span class="b" style="background:var(--biz)">商家或品牌</span>
+        <span class="b" style="background:var(--org)">疑似机构</span>
+        <span class="b" style="background:var(--unknown)">无法判断</span>
+      </div></div></div>
+  </div>
+</section>
+</div>
+
+<section class="install"><div class="wrap">
+  <h2>安装只要一分钟</h2>
+  <ol><li>下载插件压缩包并解压</li><li>打开 chrome://extensions，开启“开发者模式”</li><li>点“加载已解压的扩展程序”，选中文件夹，刷新知乎</li></ol>
+</div></section>
+
+<div class="wrap"><footer>团队 Hollows，知乎黑客松 2026</footer></div>
+</body>
+</html>
