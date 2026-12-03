@@ -8,6 +8,9 @@
 <link rel="stylesheet" href="ext/content.css?v=8">
 <link rel="stylesheet" href="style.css?v=8">
 <style>
+  #verdict { margin-top: 0; border-top: 0; padding-top: 16px; }
+  #next { display: none; }
+  #verdict.on ~ #next { display: block; }
   /* Laptop: answer on the left, guess + AI card on the right, so both fit without scrolling. */
   @media (min-width: 1100px) {
     .top-in, #game, .foot { max-width: 1180px; }
@@ -15,7 +18,10 @@
     #game .prog { grid-column: 1 / -1; }
     #answer { margin: 0; }
     #answer .text { max-height: max(220px, calc(100vh - 420px)); font-size: 16px; }
-    .side { position: sticky; top: 68px; max-height: calc(100vh - 84px); overflow-y: auto; scrollbar-width: thin; padding-bottom: 4px; }
+    /* Right column: guess, then the verdict, then the AI card; "Next" stays pinned at the bottom, so it never needs a scroll. */
+    .side { position: sticky; top: 68px; max-height: calc(100vh - 124px); overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; }
+    .side .pick { order: 1; } .side #verdict { order: 2; } .side .reveal { order: 3; }
+    .side #next { order: 4; position: sticky; bottom: 0; margin: 0; padding: 12px; font-size: 16px; font-weight: 600; box-shadow: 0 -10px 14px var(--bg); }
     .side:has(.tour-on) { z-index: 95; }
     .side .pick { border-left: 4px solid var(--blue); }
     .side .opts { grid-template-columns: 1fr 1fr; }
@@ -63,14 +69,15 @@
       <p class="note" data-i18n="card_note" style="margin-top:8px"></p>
       <div class="ktahold"><div class="kta-box" id="box"></div><img id="thinking" src="img/pc.webp" alt="" hidden></div>
     </div>
-    <div class="verdict" id="verdict">
+  </section>
+
+  <section class="card verdict" id="verdict">
       <div class="vrow" id="vrow"></div>
       <div class="why"><b data-i18n="truth"></b><span id="truth"></span><br><b data-i18n="ai_said"></b><span id="aisaid"></span><br><b data-i18n="evidence"></b><span id="why"></span></div>
       <div class="small" data-i18n="bucket_note"></div>
       <div class="strip" id="strip"></div>
-      <button class="next" id="next"></button>
-    </div>
   </section>
+  <button class="next" id="next"></button>
   </aside>
 </main>
 
