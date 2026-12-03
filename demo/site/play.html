@@ -12,6 +12,12 @@
   #next { display: none; }
   /* The layout rules below set display on #game/#end; without this they beat the hidden attribute and the game stays under the results. */
   [hidden] { display: none !important; }
+  /* The main action after a guess: full-width primary button, not the small extension-style one. */
+  #check { display: block; width: 100%; margin: 0; padding: 12px; font-size: 16px; font-weight: 600; color: #fff; background: var(--blue); border: 0; border-radius: 6px; cursor: pointer; }
+  #check:hover:not(:disabled) { filter: brightness(.92); }
+  #check:disabled { opacity: .6; cursor: default; }
+  /* Once the verdict is out, the check button and its note have done their job: drop them so the AI card moves up. */
+  .side:has(#verdict.on) #check, .side:has(#verdict.on) .reveal .note { display: none; }
   /* Results are their own screen: centred in the first view, nothing else on the page. */
   #end { min-height: calc(100vh - 160px); display: flex; align-items: center; justify-content: center; }
   #end .done { width: 100%; max-width: 560px; margin: 0; }
@@ -31,6 +37,8 @@
     .side .pick { border-left: 4px solid var(--blue); }
     .side .opts { grid-template-columns: 1fr 1fr; }
     .side .opt { padding: 12px 8px; }
+    /* Same line as the hint in the guess card: no need to repeat it in the verdict. */
+    #verdict [data-i18n="bucket_note"] { display: none; }
   }
 </style>
 </head>
@@ -98,7 +106,7 @@
   </section>
 </main>
 
-<footer class="foot">团队 Hollows · Tarlan &amp; Amir 制作 / Built by Tarlan &amp; Amir<br>刘看山形象版权归知乎所有，本站仅用于知乎黑客松 S3 参赛演示 / 刘看山 is Zhihu's mascot, used here only for the Zhihu Hackathon S3 demo</footer>
+<footer class="foot">团队 Hollows · Tarlan、Amir、Ilya 制作 / Built by Tarlan, Amir &amp; Ilya<br>刘看山形象版权归知乎所有，本站仅用于知乎黑客松 S3 参赛演示 / 刘看山 is Zhihu's mascot, used here only for the Zhihu Hackathon S3 demo</footer>
 
 <script src="i18n.js?v=7"></script>
 <script src="ext/lib.js?v=7"></script>
