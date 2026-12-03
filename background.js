@@ -28,12 +28,15 @@ async function analyzeViaProxy(payload, url, token) {
     const data = await res.json().catch(() => null);
     if (!data || !data.ok) {
       console.warn("[know-the-author] proxy error:", res.status, data && data.error);
-      return { ok: false, error: "deepseek", detail: `proxy ${res.status} ${(data && data.error) || ""}` };
+      const err = data && data.error;
+      // "limit" = the proxy's daily cap; dskey / dsbusy / dstimeout come from DeepSeek behind the proxy
+      const code = err === "limit" ? "dsbusy" : ["dskey", "dsbusy", "dstimeout"].includes(err) ? err : "deepseek";
+      return { ok: false, error: code, detail: `proxy ${res.status} ${err || ""}` };
     }
     return { ok: true, result: KTA_DS.normalize(data.result) };
   } catch (e) {
     console.warn("[know-the-author] proxy error:", e);
-    return { ok: false, error: "deepseek", detail: String((e && e.message) || e) };
+    return { ok: false, error: e && e.name === "AbortError" ? "dstimeout" : "deepseek", detail: String((e && e.message) || e) };
   } finally {
     clearTimeout(timer);
   }
@@ -53,7 +56,8 @@ async function analyze(payload) {
     return { ok: true, result: KTA_DS.normalize(raw) };
   } catch (e) {
     console.warn("[know-the-author] DeepSeek error:", e);
-    return { ok: false, error: "deepseek", detail: String((e && e.message) || e) };
+    const code = (e && e.code) || (e && e.name === "AbortError" ? "dstimeout" : "deepseek");
+    return { ok: false, error: code, detail: String((e && e.message) || e) };
   }
 }
 
@@ -72,6 +76,18 @@ async function zhihuFetch(url) {
     return { status: 0, contentType: "", body: "" };
   }
 }
+
+// Cache entries are only ignored once older than 24 h (core.js); remove them so verdicts saved per answer
+// do not fill chrome.storage.local (about 10 MB). Old kta:author:* keys from 0.2 go too.
+const CACHE_TTL = 24 * 3600 * 1000;
+async function pruneCache() {
+  const all = await chrome.storage.local.get(null);
+  const old = Object.keys(all).filter((k) => k.startsWith("kta:author:") ||
+    (/^kta:(v|data|last):/.test(k) && !(all[k] && Date.now() - all[k].ts < CACHE_TTL)));
+  if (old.length) await chrome.storage.local.remove(old);
+}
+chrome.runtime.onStartup.addListener(pruneCache);
+chrome.runtime.onInstalled.addListener(pruneCache);
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id) return false;

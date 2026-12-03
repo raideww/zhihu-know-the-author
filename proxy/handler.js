@@ -45,7 +45,9 @@ const KTA_PROXY = (() => {
       return out(200, { ok: true, result: DS.normalize(raw) });
     } catch (e) {
       console.error("deepseek", e && e.message);
-      return out(502, { ok: false, error: "deepseek" });
+      // dskey / dsbusy / dstimeout let the card say what went wrong; anything else stays "deepseek"
+      const code = (e && e.code) || (e && e.name === "AbortError" ? "dstimeout" : "deepseek");
+      return out(502, { ok: false, error: code });
     }
   }
 

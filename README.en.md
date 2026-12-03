@@ -71,6 +71,7 @@ Rule: write the threshold and "what we do if it fails" first, then run the test.
 |---|---|---|
 | `/api/v4/members/{token}` | author profile, badges (`badge_v2`), organisation flag | extension |
 | `/api/v4/members/{token}/answers` | the author's last 20 answers | extension |
+| `/api/v4/members/{token}/articles` | the author's last 10 articles (columns) | extension |
 | DeepSeek `chat/completions` | author type and reason | extension |
 | `/api/v4/search_v3` | authors and badges in search results | validation |
 | `/api/v4/questions/{id}/answers` | author, badge and follower count per answer | validation |

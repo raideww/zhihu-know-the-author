@@ -20,7 +20,7 @@ $("save").addEventListener("click", async () => {
 function toToken(line) {
   const s = line.trim();
   if (!s) return null;
-  const m = s.match(/zhihu\.com\/people\/([^/?#\s]+)/);
+  const m = s.match(/zhihu\.com\/(?:people|org)\/([^/?#\s]+)/);
   return m ? decodeURIComponent(m[1]) : s.replace(/^@/, "");
 }
 
@@ -32,7 +32,7 @@ $("savePrefetch").addEventListener("click", async () => {
 
 $("clearCache").addEventListener("click", async () => {
   const all = await chrome.storage.local.get(null);
-  const keys = Object.keys(all).filter((k) => k.startsWith("kta:author:") || k === "ktaBlockUntil");
+  const keys = Object.keys(all).filter((k) => k.startsWith("kta:") || k === "ktaBlockUntil");
   await chrome.storage.local.remove(keys);
   status(`已清空 ${keys.length} 条缓存。`);
 });

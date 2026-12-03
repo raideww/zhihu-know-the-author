@@ -17,8 +17,9 @@
   function authorToken(el) {
     const meta = el.querySelector('.AuthorInfo meta[itemprop="url"]');
     const href = (meta && meta.content) ||
-      (el.querySelector('.AuthorInfo a[href*="/people/"], a.UserLink-link[href*="/people/"]') || {}).href || "";
-    const m = href.match(/\/people\/([^/?#]+)/);
+      (el.querySelector('.AuthorInfo a[href*="/people/"], .AuthorInfo a[href*="/org/"], a.UserLink-link[href*="/people/"], a.UserLink-link[href*="/org/"]') || {}).href || "";
+    // Brand and agency accounts live under /org/, not /people/
+    const m = href.match(/\/(?:people|org)\/([^/?#]+)/);
     return m ? decodeURIComponent(m[1]) : null;
   }
 
@@ -31,12 +32,14 @@
 
   function collectFacts(el) {
     const z = zop(el);
-    const rich = el.querySelector(".RichContent-inner .RichText, .RichText");
+    const rich = el.querySelector(".RichContent-inner .RichText, .Post-RichText, .RichText");
     const text = rich ? rich.innerText : "";
     const headline = (el.querySelector(".AuthorInfo-badgeText") || {}).innerText || "";
-    const badge = (el.querySelector(".AuthorInfo-badge") || {}).innerText || "";
+    // .AuthorInfo-badgeText sits inside .AuthorInfo-badge, so the badge text usually repeats the headline
+    let badge = (el.querySelector(".AuthorInfo-badge") || {}).innerText || "";
+    if (badge.trim() === headline.trim()) badge = "";
     const question =
-      (document.querySelector(".QuestionHeader-title") || {}).innerText ||
+      (document.querySelector(".QuestionHeader-title, .Post-Title") || {}).innerText ||
       (el.closest('[itemtype*="Question"]')?.querySelector('meta[itemprop="name"]') || {}).content ||
       z.title || "";
 
@@ -50,10 +53,13 @@
         if (KTA.isExternalDomain(d)) domains.add(d);
       }
     }
-    const contacts = KTA.findContacts(text + "\n" + headline);
+    const contacts = KTA.findContacts(text);
+    const sign = KTA.findProfileContacts(headline);
+    const articleId = (location.hostname === "zhuanlan.zhihu.com" && (location.pathname.match(/^\/p\/(\d+)/) || [])[1]) || null;
 
     return {
-      answer_id: z.itemId || null,
+      kind: articleId ? "文章" : "回答",
+      answer_id: z.itemId || (articleId ? `p${articleId}` : null),
       question: KTA.short(question, 100),
       text: KTA.short(text, 1500),
       author: {
@@ -64,7 +70,9 @@
       },
       product_cards: cardTitles.length ? cardTitles : (cards.length ? [`${cards.length} 张`] : []),
       external_links: [...domains].slice(0, 5),
-      contacts: { keywords: contacts.keywords, phones: contacts.phones, emails: contacts.emails, snippets: contacts.snippets }
+      contacts: { keywords: contacts.keywords, phones: contacts.phones, emails: contacts.emails, snippets: contacts.snippets },
+      contacts_in_signature: sign.found ? sign.snippets : [],
+      card_count: cards.length
     };
   }
 
@@ -83,8 +91,21 @@
   }
 
   // ---------- Buttons under every answer, including lazy-loaded ones ----------
+  const isArticlePage = () => location.hostname === "zhuanlan.zhihu.com" && /^\/p\/\d+/.test(location.pathname);
+
   function isTargetPage() {
-    return location.pathname.startsWith("/question/");
+    return location.pathname.startsWith("/question/") || isArticlePage();
+  }
+
+  // Facts visible on the page, shown at once with no request and no AI.
+  // Only facts that are present: no chip does not mean "clean" (the author may sell in other answers).
+  function pageChips(answerEl) {
+    const f = collectFacts(answerEl);
+    const chips = [];
+    if (f.card_count) chips.push(`本${f.kind}有 ${f.card_count} 张商品卡片`);
+    if (f.contacts_in_signature.length) chips.push("签名含联系方式或合作信息");
+    else if (f.contacts.keywords.length) chips.push(`正文含「${f.contacts.keywords[0]}」`);
+    return chips.map((t) => h("span", { class: "kta-chip", title: "来自页面，未经 AI 判断" }, t));
   }
 
   function attach(answerEl) {
@@ -102,7 +123,7 @@
       box.hidden = false;
       onClick(answerEl, box);
     });
-    wrap.append(btn, box);
+    wrap.append(btn, ...pageChips(answerEl), box);
     const anchor = answerEl.querySelector(".ContentItem-actions");
     if (anchor) anchor.after(wrap);
     else answerEl.append(wrap);
@@ -111,6 +132,7 @@
   function scan() {
     if (!isTargetPage()) return;
     document.querySelectorAll(".AnswerItem").forEach(attach);
+    if (isArticlePage()) document.querySelectorAll(".Post-Main").forEach(attach);
   }
 
   let scheduled = false;

@@ -270,6 +270,7 @@ $("again").onclick = () => start("traps");
 $("all").onclick = () => start("all");
 $("guide").onclick = () => tour(0);
 document.addEventListener("langchange", () => {
+  Sandbox.setLang(LANG);
   if (!$("end").hidden) end();
   if (!cur) return;
   drawProg();
@@ -286,7 +287,7 @@ document.addEventListener("langchange", () => {
   if (talk) tour(Number(talk.querySelector(".steps").textContent.split("/")[0]) - 1);
 });
 
-fetch("cases.json?v=5").then((r) => r.json()).then((d) => {
+fetch("cases.json?v=7").then((r) => r.json()).then((d) => {
   cases = d;
   start("traps");
   let seen = false;

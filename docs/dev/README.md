@@ -35,6 +35,9 @@ Default model: `deepseek-flash` with `reasoning_effort: "low"` and `max_tokens: 
 
 - Profile: `/api/v4/members/{token}?include=...`; on failure, `js-initialData` from `/people/{token}`.
 - History: `/api/v4/members/{token}/answers?include=data[*].content,question.title,...&limit=20&sort_by=created`. The API sometimes returns more than 20; the payload is cut to 20.
+- Articles: `/api/v4/members/{token}/articles?include=data[*].content,title,created&limit=10`. Answers and articles are merged by date and the 20 newest are sent to the model.
+- All URLs are absolute (`https://www.zhihu.com/api/v4/...`), so the same calls work from `zhuanlan.zhihu.com` article pages (checked 2026-12-02).
+- A 403 with code 10003 ("请升级客户端", signed endpoint such as `/api/v4/articles/{id}`) is reported as not supported and does not trigger the 15-minute block.
 - Both requests use the tab's cookies, no `x-zse` signature. On 2026-12-01 both returned 200.
 
 ## Zhida
@@ -57,7 +60,7 @@ The jury gets a zip whose `config.local.json` points to a DeepSeek proxy (Cloudf
 
 - Zhihu queue: at most 1 request per 1.5 s.
 - After a 403, Zhihu requests stop for 15 minutes (`ktaBlockUntil` in storage, shared across tabs).
-- Results per author are cached for 24 hours (`kta:author:{token}`).
+- Author data (profile + answers + articles) is cached for 24 hours in `kta:data:{token}`; the AI verdict in `kta:v:{token}:{answer or article id}`. A verdict made without page context (`:profile`, e.g. prefetch) is reused only when the current answer has no seller signals; page context without an id gets a hash key (`:h…`). If the articles request fails (any 403 there never triggers the block), the data is not cached and a forced retry fetches it again. Expired `kta:` keys are removed when the browser starts.
 - After a DeepSeek error, "重试" retries without refetching Zhihu.
 - Demo prefetch: paste profile links on the options page, then open any Zhihu page; the cache fills in the background.
 
@@ -65,6 +68,7 @@ The jury gets a zip whose `config.local.json` points to a DeepSeek proxy (Cloudf
 
 ```bash
 node test/lib.test.js
+node test/deepseek.test.js
 ```
 
 Checks the counting on a synthetic UNILINK-style history (14 of 20 answers promotional).
