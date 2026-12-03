@@ -8,8 +8,6 @@
 
 [Live demo](https://know-the-author.pages.dev) · Video (coming soon) · [Product overview](docs/idea.en.md) · [MVP test](docs/mvp-test.en.md) · [Validation](docs/validation/README.en.md)
 
-<!-- TODO(assets): assets/before-after.png — left: original page; right: with the extension -->
-
 **Track:** AI × Knowledge & Exploration · **Team:** Hollows
 
 ---
@@ -83,10 +81,12 @@ The extension sends requests with the user's logged-in Zhihu account (on Zhida, 
 ## Limitations
 
 - Small samples: 6 questions and 3 searches for medicine and law; 20 shopping questions with 1 deep dive.
-- No field test on real user decisions yet.
+- The field test covers only 29 authors; no test on real user decisions yet.
+- Professionals who sell their own courses or services may be labelled as promotion (1 / 18 ordinary users misjudged in the field test); the card always shows its signals and a profile link so users can check.
+- We use the Zhihu web app's internal APIs (including Zhida's non-public one); a real launch needs authorised Zhihu Open Platform APIs.
 - The MVP takes 2–16 s per author (median 6.7 s), mostly model reasoning; the same author is cached for 24 hours.
 - We cannot verify a certificate itself, only what Zhihu publicly shows.
-- "Right field" and "stake" are AI judgements whose accuracy is not tested yet; we do not present them as findings until it passes.
+- "Right field" is not built yet; the "stake" judgement is tested on only 46 authors (17 + 29); larger accuracy tests are in [Validation](docs/validation/README.en.md).
 
 ## Team
 
@@ -95,8 +95,6 @@ The extension sends requests with the user's logged-in Zhihu account (on Zhida, 
 | Amir | Product and MVP |
 | Tarlan | Validation and repository |
 | Ilya | — |
-
-<!-- TODO: roles to be confirmed by the team -->
 
 ## License
 
