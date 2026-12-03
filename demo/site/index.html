@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-zh="Know the Author · 看清答主是谁" data-en="Know the Author · See who wrote the answer">Know the Author · 看清答主是谁</title>
+<meta name="description" content="Know the Author：知乎浏览器插件，AI 读取答主最近 20 条回答，判断他是普通用户、专业人士，还是在带货。" data-zh="Know the Author：知乎浏览器插件，AI 读取答主最近 20 条回答，判断他是普通用户、专业人士，还是在带货。" data-en="Know the Author: a Zhihu browser extension. The AI reads an author's last 20 answers and tells you if they are an ordinary user, a professional, or selling something.">
+<link rel="icon" href="img/hello.webp">
+<link rel="stylesheet" href="style.css?v=5">
+<style>
+  .hero { text-align: center; padding: 36px 0 8px; }
+  .shot { margin: 22px auto 4px; max-width: 560px; }
+  .shot img { width: 100%; border-radius: 6px; box-shadow: 0 2px 12px rgba(18,18,18,.15); display: block; }
+  .shot figcaption { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .hero h1 { font-size: 30px; line-height: 1.35; margin: 8px 0 10px; }
+  .hero p { color: #444; max-width: 560px; margin: 0 auto; }
+  .cta { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 22px 0 8px; }
+  .btn { border-radius: 6px; padding: 10px 22px; font-size: 16px; border: 1px solid var(--blue); }
+  .btn.main { background: var(--blue); color: #fff; }
+  .btn.alt { background: #fff; color: var(--blue); }
+  .hint { color: var(--muted); font-size: 13px; text-align: center; }
+  h2.sec { font-size: 20px; margin: 28px 0 12px; }
+  .steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .step b { display: block; color: var(--blue); font-size: 22px; }
+  .types { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  ol.inst { margin: 0; padding-left: 20px; }
+  ol.inst li { margin-bottom: 6px; }
+  code { background: var(--bg); border-radius: 3px; padding: 0 5px; }
+  @media (max-width: 620px) { .steps3 { grid-template-columns: 1fr; } .hero h1 { font-size: 24px; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="logo" href="index.html">Know the Author</a>
+  <a class="nav" href="play.html" data-i18n="nav_play"></a>
+  <a class="nav" href="#install" data-zh="下载" data-en="Download"></a>
+  <button class="pill" id="lang" data-i18n="lang_btn"></button>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1 data-zh="在知乎给你建议的人，到底是谁？" data-en="Who is really giving you advice on Zhihu?"></h1>
+    <p data-zh="Know the Author 是一个浏览器插件。在回答下点一下，AI 读取答主最近 20 条回答，告诉你他是普通用户、专业人士，还是在带货。"
+       data-en="Know the Author is a browser extension. One click under an answer and the AI reads the author's last 20 answers, then tells you whether they are an ordinary user, a professional, or selling something."></p>
+    <div class="cta">
+      <a class="btn main" href="play.html" data-zh="马上试玩（无需安装）" data-en="Try it now (no install)"></a>
+      <a class="btn alt" href="#install" data-zh="下载插件" data-en="Download the extension"></a>
+    </div>
+    <div class="hint" data-zh="试玩：5 道最容易看走眼的知乎真实回答，你先猜，再看 AI 的判断。玩完可以挑战全部 26 个案例。" data-en="Play: 5 real Zhihu answers that fool most readers. Guess first, then see the AI's call. Then try all 26 cases."></div>
+    <figure class="shot"><img src="img/on-zhihu.jpg" alt="知乎回答下的插件卡片：疑似机构，最近 20 条回答中 19 条带商品卡" data-zh-alt="知乎回答下的插件卡片：疑似机构，最近 20 条回答中 19 条带商品卡" data-en-alt="The extension card under a Zhihu answer: likely an agency, 19 of the last 20 answers carry product cards">
+      <figcaption data-zh="插件在知乎上的真实效果（作者名已打码）" data-en="The extension on a real Zhihu page (names blurred)"></figcaption></figure>
+  </section>
+
+  <h2 class="sec" data-zh="问题" data-en="The problem"></h2>
+  <div class="card">
+    <p style="margin:0" data-zh="只看一条回答，很难分辨作者身份。我们收集的案例里，有人看起来是自学英语的学生，最近 20 条回答里却有 18 条在推同一个网站；也有人是认证的复旦博士，看着可信，简介却写着「合作+V」，回答里送课程名额。"
+       data-en="One answer rarely shows who the author is. In our cases, one 'self-taught student' pushes the same website in 18 of their last 20 answers, while a verified Fudan PhD looks trustworthy, yet the bio says 'collab, add WeChat' and the answer hands out course slots."></p>
+  </div>
+
+  <h2 class="sec" data-zh="怎么工作" data-en="How it works"></h2>
+  <div class="steps3">
+    <div class="card step"><b>1</b><span data-zh="在知乎回答下（或知乎直答引用的作者旁）点「查看作者背景」。" data-en="Click 'Check the author' under any Zhihu answer, or next to an author cited by Zhida."></span></div>
+    <div class="card step"><b>2</b><span data-zh="插件读取作者资料和最近 20 条回答，用代码统计商品卡片、联系方式、外链和反复出现的品牌。" data-en="The extension reads the profile and last 20 answers, and counts product cards, contacts, links and repeated brands in code."></span></div>
+    <div class="card step"><b>3</b><span data-zh="DeepSeek 根据这些证据给出作者类型和一句带数字的理由。" data-en="DeepSeek turns that evidence into an author type and a one-line reason with numbers."></span></div>
+  </div>
+  <div class="card">
+    <div class="small" data-zh="作者类型" data-en="Author types"></div>
+    <div class="types">
+      <span style="color:#fff;border-radius:4px;padding:1px 8px;background:#5b8c5a" data-zh="普通用户" data-en="Ordinary user">普通用户</span>
+      <span style="color:#fff;border-radius:4px;padding:1px 8px;background:#1772f6" data-zh="专业人士" data-en="Professional">专业人士</span>
+      <span style="color:#fff;border-radius:4px;padding:1px 8px;background:#e07b00" data-zh="商家或品牌" data-en="Seller / brand">商家或品牌</span>
+      <span style="color:#fff;border-radius:4px;padding:1px 8px;background:#d23c3c" data-zh="疑似机构" data-en="Likely an agency">疑似机构</span>
+    </div>
+  </div>
+
+  <h2 class="sec" id="install" data-zh="安装插件" data-en="Install the extension"></h2>
+  <div class="card">
+    <p style="margin-top:0"><a class="btn main" style="display:inline-block" href="know-the-author.zip" download data-zh="下载 know-the-author.zip" data-en="Download know-the-author.zip"></a></p>
+    <ol class="inst">
+      <li data-zh="解压 zip，得到文件夹 know-the-author-jury。" data-en="Unzip it; you get a know-the-author-jury folder."></li>
+      <li><span data-zh="Chrome 打开 " data-en="In Chrome open "></span><code>chrome://extensions</code><span data-zh="（Edge：" data-en=" (Edge: "></span><code>edge://extensions</code><span data-zh="），打开右上角「开发者模式」。" data-en="), turn on Developer mode."></span></li>
+      <li data-zh="点「加载已解压的扩展程序」，选择文件夹 know-the-author-jury。" data-en="Click 'Load unpacked' and pick the know-the-author-jury folder."></li>
+      <li data-zh="打开任意知乎问题页，在回答下点「查看作者背景」。无需 API Key：评审版通过我们的服务器调用 DeepSeek。" data-en="Open any Zhihu question and click 'Check the author' under an answer. No API key needed: the jury build calls DeepSeek through our server."></li>
+    </ol>
+    <p class="small" data-zh="打不开插件？试玩页运行的是同一份插件代码，AI 结论由同一服务器提前生成。" data-en="Trouble installing? The Play page runs the same extension code; its AI verdicts were produced by the same server."></p>
+  </div>
+
+  <h2 class="sec" data-zh="关于我们" data-en="About us"></h2>
+  <div class="card">
+    <p style="margin:0" data-zh="知乎黑客松 S3 参赛作品。团队：Tarlan、Ilya。代码开源：" data-en="Built for the Zhihu Hackathon S3 by Tarlan and Ilya. Open source: "></p>
+    <a href="https://github.com/raideww/zhihu-know-the-author" target="_blank" rel="noopener">github.com/raideww/zhihu-know-the-author</a>
+  </div>
+</main>
+
+<footer class="foot">团队 Hollows · Tarlan &amp; Amir 制作 / Built by Tarlan &amp; Amir<br>刘看山形象版权归知乎所有，本站仅用于知乎黑客松 S3 参赛演示 / 刘看山 is Zhihu's mascot, used here only for the Zhihu Hackathon S3 demo</footer>
+<script src="i18n.js?v=5"></script>
+</body>
+</html>

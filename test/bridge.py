@@ -21,8 +21,12 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path
 os.makedirs(OUT, exist_ok=True)
 
 RECV = b"""<!doctype html><meta charset="utf-8"><title>kta bridge</title><pre id=o>...</pre><script>
-const items = JSON.parse(decodeURIComponent(location.hash.slice(1)) || "[]");
-fetch("/save", {method: "POST", body: JSON.stringify(items)})
+// "#gz:<base64 gzip JSON>" for big batches, else "#<url-encoded JSON>"
+const h = location.hash.slice(1);
+const load = h.startsWith("gz:")
+  ? new Response(new Blob([Uint8Array.from(atob(h.slice(3)), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).text()
+  : Promise.resolve(decodeURIComponent(h) || "[]");
+load.then(t => fetch("/save", {method: "POST", body: t}))
   .then(r => r.text()).then(t => { document.getElementById("o").textContent = t; history.replaceState(null, "", "/recv"); });
 </script>"""
 

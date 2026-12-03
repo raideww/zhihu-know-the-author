@@ -6,7 +6,7 @@
 
 **中文** · [English](README.en.md)
 
-在线 Demo（即将上线） · 演示视频（即将上线） · [产品说明](docs/idea.md) · [MVP 测试](docs/mvp-test.md) · [验证数据](docs/validation/)
+[在线 Demo](https://know-the-author.pages.dev) · 演示视频（即将上线） · [产品说明](docs/idea.md) · [MVP 测试](docs/mvp-test.md) · [验证数据](docs/validation/)
 
 <!-- TODO(assets): assets/before-after.png —— 左：原页面；右：加上插件的作者信息 -->
 
