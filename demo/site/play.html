@@ -6,15 +6,16 @@
 <title data-zh="Know the Author · 试玩" data-en="Know the Author · Play">Know the Author · 试玩</title>
 <link rel="icon" href="img/hello.webp">
 <link rel="stylesheet" href="ext/content.css?v=8">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <style>
   #verdict { margin-top: 0; border-top: 0; padding-top: 16px; }
   #next { display: none; }
   /* The layout rules below set display on #game/#end; without this they beat the hidden attribute and the game stays under the results. */
   [hidden] { display: none !important; }
   /* The main action after a guess: full-width primary button, not the small extension-style one. */
-  #check { display: block; width: 100%; margin: 0; padding: 12px; font-size: 16px; font-weight: 600; color: #fff; background: var(--blue); border: 0; border-radius: 6px; cursor: pointer; }
-  #check:hover:not(:disabled) { filter: brightness(.92); }
+  #check { display: block; width: 100%; margin: 0; padding: 12px; font-size: 16px; font-weight: 600; color: #fff; background: var(--grad); box-shadow: var(--glow); border: 0; border-radius: 10px; cursor: pointer; }
+  #check:hover:not(:disabled) { box-shadow: var(--glow-hi); filter: brightness(1.06); transform: translateY(-1px); }
+  #check:disabled { box-shadow: none; }
   #check:disabled { opacity: .6; cursor: default; }
   /* Once the verdict is out, the check button and its note have done their job: drop them so the AI card moves up. */
   .side:has(#verdict.on) #check, .side:has(#verdict.on) .reveal .note { display: none; }
@@ -34,7 +35,7 @@
     .side .pick { order: 1; } .side #verdict { order: 2; } .side .reveal { order: 3; }
     .side #next { order: 4; position: sticky; bottom: 0; margin: 0; padding: 12px; font-size: 16px; font-weight: 600; box-shadow: 0 -10px 14px var(--bg); }
     .side:has(.tour-on) { z-index: 95; }
-    .side .pick { border-left: 4px solid var(--blue); }
+    .side .pick { border-left: 4px solid #4f46e5; }
     .side .opts { grid-template-columns: 1fr 1fr; }
     .side .opt { padding: 12px 8px; }
     /* Same line as the hint in the guess card: no need to repeat it in the verdict. */
