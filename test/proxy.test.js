@@ -8,7 +8,7 @@ global.fetch = async (url, opts) => {
   return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ type: "商家或品牌", confidence: "high", why: "测试", signals: ["a"], why_en: "", signals_en: [], badge_fit: null }) } }] }) };
 };
 process.env.DEEPSEEK_KEY = "sk-test";
-process.env.KTA_TOKEN = "secret";
+process.env.KTA_TOKEN = "secret\n"; // trailing newline, as pasted from pbcopy
 process.env.DAILY_LIMIT = "2";
 const { handler } = require("../proxy/index.js");
 

@@ -4,7 +4,9 @@ The extension normally calls DeepSeek with the user's own key. For the jury we s
 
 Deployed on **Cloudflare Workers** (2026-12-02): `https://kta-proxy.amir-khairullin.workers.dev/`. Checked from outside China: health check 200, wrong token 401, a real analysis in 3.8 s.
 
-`*.workers.dev` is blocked in mainland China. For a jury in the mainland, attach your own domain (managed in Cloudflare DNS) to the Worker, or deploy the same code on Alibaba Cloud Function Compute in Hong Kong (below).
+`*.workers.dev` is blocked in mainland China, so the jury build uses **Alibaba Cloud FC in Hong Kong** (deployed 2026-12-03): `https://kta-proxy-vpcnoxdgeo.cn-hongkong.fcapp.run/`, function `kta-proxy`, Node.js 20, Amir's account. Checked: health 200 from HK / JP / SG / US / DE (check-host.net), wrong token 401, a real analysis in 4-7 s. Mainland China itself was not probed.
+
+Some networks filter `*.fcapp.run` by name: TCP connects but the TLS handshake hangs (seen from Amir's network on 2026-12-03). To test from such a network, call the IP with the host header: `curl -k https://<IP>/ -H "Host: kta-proxy-vpcnoxdgeo.cn-hongkong.fcapp.run"` (`dig +short <host>` gives the IP).
 
 Files: `handler.js` holds the logic for both platforms; `worker.js` is the Cloudflare wrapper; `index.js` is the Alibaba Cloud FC wrapper.
 
@@ -53,7 +55,7 @@ You need an Alibaba Cloud account with real-name verification (实名认证).
 
 3. Open the [FC console](https://fc.console.aliyun.com), pick region **中国香港**, then **函数 → 创建函数 → 事件函数**:
    - 函数名称: `kta-proxy`
-   - 运行环境: **Node.js 20**
+   - 运行环境: **Node.js 20** (the console defaults to Node.js 16, which has no global `fetch`)
    - 代码上传方式: **通过 ZIP 包上传代码**, choose `proxy/dist/kta-proxy.zip`
    - 请求处理程序 (handler): `index.handler`
    - 规格: the smallest is fine (e.g. 0.35 vCPU / 512 MB)
@@ -65,11 +67,15 @@ You need an Alibaba Cloud account with real-name verification (实名认证).
 
 4. Add a trigger: **触发器 → 创建触发器 → HTTP 触发器**
    - 认证方式: **无需认证** (the proxy checks `KTA_TOKEN` itself)
-   - 请求方式: **GET, POST**
+   - 请求方式: **GET, POST** (remove PUT and DELETE)
 
    Copy the public URL, it looks like `https://kta-proxy-xxxxxx.cn-hongkong.fcapp.run`.
 
-5. Limit instances so `DAILY_LIMIT` is a real cap: in the function's **弹性配置**, set the instance limit (实例数上限) to **1**.
+5. Optional: limit instances so `DAILY_LIMIT` is a real cap: in the function's **弹性配置**, set the instance limit (实例数上限). Each instance takes one request at a time, so a limit of 1 makes parallel requests from several jurors fail; the deployed function has no limit and relies on the jury key's balance.
+
+Secrets are trimmed by `handler.js`, so a trailing newline from `pbcopy < file` does no harm.
+
+To update the code (for example after a prompt change in `deepseek.js`): `proxy/build.sh`, then in the function's **代码 (Code)** tab use **上传代码 → 上传 ZIP 包 (Upload Code → Upload ZIP Package)** and **保存并部署 (Save and Deploy)**.
 
 Console labels change from time to time; if one is missing, look for the closest equivalent.
 
