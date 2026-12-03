@@ -151,7 +151,7 @@
   .about { padding: 32px; gap: 40px; } .about h3 { font-size: 30px; } .about p { font-size: 17px; line-height: 1.6; }
   .slide .foot { margin: 28px auto 0; padding: 0 16px; }
   .dots { display: none; position: fixed; right: 22px; top: 50%; transform: translateY(-50%); z-index: 30; gap: 14px; }
-  html.pager .dots { display: grid; }
+  html.pager .dots { display: grid; } html.pager body { touch-action: pan-x pinch-zoom; }
   .dots button { width: 11px; height: 11px; padding: 0; border-radius: 50%; border: 2px solid rgba(23,114,246,.6); background: #fff; cursor: pointer; transition: transform .25s, background .25s; }
   .dots button.on { background: var(--grad); border-color: transparent; transform: scale(1.45); }
   @media (max-height: 760px) { .slide:not(.hero) { padding: 20px 0; } .problem p { font-size: 16px; line-height: 1.55; } .problem h3 { font-size: 24px; } .step b { font-size: 52px; } .inst { font-size: 15px; } .inst li { margin-bottom: 6px; } .slide .card { padding: 20px 24px; } }
@@ -292,13 +292,25 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
     scrollTo({ top: topOf(cur), behavior: reduce || instant ? "auto" : "smooth" });
   }
   function sync() { root.classList.toggle("pager", on()); if (performance.now() - t0 < 1000) return; if (on()) { cur = slides.reduce((a, s, i) => Math.abs(topOf(i) - scrollY) < Math.abs(topOf(a) - scrollY) ? i : a, 0); mark(); } }
+  // Wheel/trackpad: sum deltas of one gesture, fire once at a small threshold, then ignore the inertia tail until events pause.
+  let acc = 0, prev = 0, locked = false;
   addEventListener("wheel", (e) => {
     if (!on() || e.ctrlKey) return;
     e.preventDefault();
-    const now = performance.now(), idle = now - tl; tl = now;
-    if (now - t0 < 750 || idle < 70 || Math.abs(e.deltaY) < 4) return;
-    go(cur + Math.sign(e.deltaY));
+    const now = performance.now();
+    if (now - prev > 100 && now - t0 > 600) { acc = 0; locked = false; }
+    prev = now;
+    if (locked) return;
+    acc += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    if (Math.abs(acc) >= 20) { locked = true; go(cur + Math.sign(acc)); acc = 0; }
   }, { passive: false });
+  let ty = null;
+  addEventListener("touchstart", (e) => { ty = on() ? e.touches[0].clientY : null; }, { passive: true });
+  addEventListener("touchend", (e) => {
+    if (ty === null) return;
+    const d = ty - e.changedTouches[0].clientY; ty = null;
+    if (Math.abs(d) > 50 && performance.now() - t0 > 500) go(cur + Math.sign(d));
+  }, { passive: true });
   addEventListener("keydown", (e) => {
     if (!on() || e.altKey || e.ctrlKey || e.metaKey || !/^(BODY|HTML)$/.test(document.activeElement.tagName)) return;
     const k = { ArrowDown: 1, PageDown: 1, " ": e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[e.key];
