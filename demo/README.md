@@ -50,5 +50,6 @@ there, so redeploy `proxy/dist/worker.js` first.
 ```bash
 node demo/tools/eval-prompt.js low      # 26 cases: agreement with human labels, fixed / broken vs recorded, median time
 node demo/tools/eval-prompt.js medium   # same with more reasoning, to compare
+node demo/tools/eval-prompt.js low --write   # also save the new verdicts into site/cases.json (refused if any case failed or the score drops)
 node demo/tools/translate-verdicts.js   # English why / signals for recorded verdicts that have none
 ```

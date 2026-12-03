@@ -1,7 +1,11 @@
 // Scores the current deepseek.js prompt on the 26 demo cases, using the same payload the demo sandbox
 // builds (site/api/cXX.json + the recorded page facts). Writes nothing to the site.
 //
-//   node demo/tools/eval-prompt.js [low|medium] [--out file.json]
+//   node demo/tools/eval-prompt.js [low|medium] [--out file.json] [--write [--force]]
+//
+// --write saves the new verdicts into site/cases.json (the ones the demo shows) and bumps the
+// cases.json?v= cache key in play.js. Refused if any case failed, or if fewer cases agree with the
+// human labels than the recorded verdicts did, unless --force.
 //
 // Through the proxy, this scores the prompt DEPLOYED on the Worker, not the local deepseek.js.
 //
@@ -16,6 +20,8 @@ const SITE = path.join(__dirname, "..", "site");
 const effort = ["low", "medium"].includes(process.argv[2]) ? process.argv[2] : "low";
 const outIdx = process.argv.indexOf("--out");
 const out = outIdx > 0 ? process.argv[outIdx + 1] : null;
+const write = process.argv.includes("--write");
+const force = process.argv.includes("--force");
 const bucket = (x) => (x === "商家或品牌" || x === "疑似机构" ? "promo" : x);
 
 async function main() {
@@ -54,6 +60,34 @@ async function main() {
   const leaks = rows.filter((r) => r.ai && /[a-z]+_[a-z_]+/.test([r.ai.why, ...r.ai.signals].join(" ")));
   console.log(`field names in why/signals: ${leaks.map((r) => r.id).join(", ") || "none"}`);
   if (out) fs.writeFileSync(out, JSON.stringify(rows, null, 1));
+  if (write) writeVerdicts(cases, rows, ok, okBefore);
+}
+
+function writeVerdicts(cases, rows, ok, okBefore) {
+  const failed = rows.filter((r) => !r.ai).map((r) => r.id);
+  if (failed.length) {
+    console.error(`\n--write refused: no verdict for ${failed.join(", ")} (a demo with mixed old and new verdicts would mislead). Run again.`);
+    process.exitCode = 1;
+    return;
+  }
+  if (ok < okBefore && !force) {
+    console.error(`\n--write refused: ${ok}/${rows.length} agree, recorded verdicts had ${okBefore}. Add --force to write anyway.`);
+    process.exitCode = 1;
+    return;
+  }
+  const byId = new Map(rows.map((r) => [r.id, r.ai]));
+  for (const c of cases) c.ai = byId.get(c.id);
+  fs.writeFileSync(path.join(SITE, "cases.json"), JSON.stringify(cases));
+
+  // Only the cases.json cache key in play.js: play.html / index.html belong to the UI side (NOTES.md).
+  const playPath = path.join(SITE, "play.js");
+  const play = fs.readFileSync(playPath, "utf8");
+  const m = play.match(/cases\.json\?v=(\d+)/);
+  if (m) fs.writeFileSync(playPath, play.replace(m[0], `cases.json?v=${Number(m[1]) + 1}`));
+
+  const noEn = rows.filter((r) => !r.ai.why_en || r.ai.signals_en.length !== r.ai.signals.length).map((r) => r.id);
+  console.log(`\nWrote ${rows.length} verdicts to demo/site/cases.json` + (m ? `, play.js now fetches cases.json?v=${Number(m[1]) + 1}.` : "."));
+  if (noEn.length) console.log(`Missing English text in ${noEn.length} verdicts: run node demo/tools/translate-verdicts.js --all`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
