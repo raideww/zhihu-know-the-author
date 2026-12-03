@@ -293,16 +293,17 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
   }
   function sync() { root.classList.toggle("pager", on()); if (performance.now() - t0 < 1000) return; if (on()) { cur = slides.reduce((a, s, i) => Math.abs(topOf(i) - scrollY) < Math.abs(topOf(a) - scrollY) ? i : a, 0); mark(); } }
   // Wheel/trackpad: sum deltas of one gesture, fire once at a small threshold, then ignore the inertia tail until events pause.
-  let acc = 0, prev = 0, locked = false;
+  let acc = 0, prev = 0, last = 0, locked = false;
   addEventListener("wheel", (e) => {
     if (!on() || e.ctrlKey) return;
     e.preventDefault();
-    const now = performance.now();
-    if (now - prev > 100 && now - t0 > 600) { acc = 0; locked = false; }
-    prev = now;
+    const now = performance.now(), dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY, a = Math.abs(dy);
+    // new swipe = pause in events, a reversed direction, or a delta surge after the inertia tail decayed
+    if (now - t0 > 450 && (now - prev > 80 || Math.sign(dy) !== Math.sign(acc || dy) || (a > last * 1.4 + 3 && a >= 6))) { acc = 0; locked = false; }
+    prev = now; last = a;
     if (locked) return;
-    acc += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
-    if (Math.abs(acc) >= 20) { locked = true; go(cur + Math.sign(acc)); acc = 0; }
+    acc += dy;
+    if (Math.abs(acc) >= 20) { locked = true; go(cur + Math.sign(acc)); acc = dy; }
   }, { passive: false });
   let ty = null;
   addEventListener("touchstart", (e) => { ty = on() ? e.touches[0].clientY : null; }, { passive: true });
