@@ -54,7 +54,7 @@ Checked 2026-12-02. Zhida is only available when logged in.
 
 ## Jury build without a key
 
-The jury gets a zip whose `config.local.json` points to a DeepSeek proxy (Cloudflare Worker; Alibaba Cloud FC as an alternative for mainland China) instead of holding a key. See [proxy/README.md](../../proxy/README.md).
+The jury gets a zip whose `config.local.json` points to a DeepSeek proxy (Alibaba Cloud FC in Hong Kong, reachable from mainland China) instead of holding a key. See [proxy/README.md](../../proxy/README.md).
 
 ## Limits and cache
 

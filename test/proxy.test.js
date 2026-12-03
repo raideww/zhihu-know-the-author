@@ -58,30 +58,3 @@ const good = JSON.stringify({ payload: { author: { url_token: "x" } } });
   console.log("proxy tests passed");
 })().catch((e) => { console.error(e); process.exit(1); });
 
-// Same checks against the Cloudflare Worker bundle (proxy/dist/worker.js, built by proxy/build-worker.sh).
-(async () => {
-  await new Promise((r) => setTimeout(r, 50)); // let the FC tests above finish first
-  const { execSync } = require("node:child_process");
-  const path = require("node:path");
-  const { pathToFileURL } = require("node:url");
-  const fs = require("node:fs");
-  execSync(path.join(__dirname, "../proxy/build-worker.sh"));
-  const built = path.join(__dirname, "../proxy/dist/worker.js");
-  const tmp = built.replace(/\.js$/, ".test.mjs");
-  fs.copyFileSync(built, tmp);
-  const worker = (await import(pathToFileURL(tmp).href)).default;
-  fs.unlinkSync(tmp);
-  const env = { DEEPSEEK_KEY: "sk-test", KTA_TOKEN: "secret", DAILY_LIMIT: "5" };
-  const req = (method, body, token) => new Request("https://kta.example.workers.dev/", {
-    method, body, headers: token ? { "X-KTA-Token": token, "Content-Type": "application/json" } : {}
-  });
-  const call = async (...a) => { const r = await worker.fetch(req(...a), env); return { status: r.status, ...(await r.json()) }; };
-  assert.strictEqual((await call("GET")).status, 200);
-  assert.strictEqual((await call("POST", good)).status, 401);
-  assert.strictEqual((await call("POST", good, "secre7")).status, 401);
-  const r = await call("POST", good, "secret");
-  assert.strictEqual(r.status, 200);
-  assert.strictEqual(r.result.type, "商家或品牌");
-  assert.strictEqual(sent.auth, "Bearer sk-test");
-  console.log("worker tests passed");
-})().catch((e) => { console.error(e); process.exit(1); });

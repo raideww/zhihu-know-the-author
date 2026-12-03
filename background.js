@@ -13,7 +13,7 @@ async function localConfig() {
   }
 }
 
-// Proxy (proxy/index.js on Alibaba Cloud FC, or proxy/worker.js on Cloudflare) for builds shared without a DeepSeek key:
+// Proxy (proxy/index.js on Alibaba Cloud FC, Hong Kong) for builds shared without a DeepSeek key:
 // config.local.json = {"proxyUrl": "https://....fcapp.run/", "proxyToken": "..."}
 async function analyzeViaProxy(payload, url, token) {
   const ctrl = new AbortController();

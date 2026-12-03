@@ -1,4 +1,4 @@
-// Platform-independent proxy logic, shared by proxy/worker.js (Cloudflare) and proxy/index.js (Alibaba Cloud FC).
+// Proxy logic, wrapped for Alibaba Cloud FC by proxy/index.js.
 // The DeepSeek key stays on the server; the extension sends only the author payload.
 // Not a general relay: the system prompt, model and limits are fixed here.
 //

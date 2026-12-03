@@ -42,9 +42,9 @@ The Pages project is in Tarlan's Cloudflare account: ask him to add you as a mem
 under a new project name (you get `<name>.pages.dev`).
 
 ## Score the prompt / add English to verdicts
-Both tools go through the Cloudflare Worker (set `KTA_PROXY_URL` + `KTA_PROXY_TOKEN`, or `proxyUrl` / `proxyToken`
-in `config.local.json`), or use `DEEPSEEK_API_KEY` directly. Through the Worker they use the prompt that is deployed
-there, so redeploy `proxy/dist/worker.js` first.
+Both tools go through the proxy on Alibaba Cloud FC (set `KTA_PROXY_URL` + `KTA_PROXY_TOKEN`, or `proxyUrl` / `proxyToken`
+in `config.local.json`), or use `DEEPSEEK_API_KEY` directly. Through the proxy they use the prompt that is deployed
+there, so upload a fresh `proxy/dist/kta-proxy.zip` first (see `proxy/README.md`).
 ```bash
 node demo/tools/eval-prompt.js low      # 26 cases: agreement with human labels, fixed / broken vs recorded, median time
 node demo/tools/eval-prompt.js medium   # same with more reasoning, to compare
