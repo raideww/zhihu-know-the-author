@@ -3,10 +3,26 @@
 /* global KTA */
 
 // fetchRaw(url) -> Promise<{ status, contentType, body }>, url is absolute https://www.zhihu.com/...
-function createKtaCore(fetchRaw) {
+// lang: "zh" (extension) or "en" (demo site toggle); only the card's own words change, Zhihu data stays as is.
+function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
+  let lang = initialLang;
+  const EN = {
+    "读取作者资料…": "Reading the author's profile…",
+    "读取最近回答…": "Reading recent answers…",
+    "读取最近文章…": "Reading recent articles…",
+    "AI 分析中…": "AI is analysing…",
+    "普通用户": "Ordinary user", "专业人士": "Professional", "商家或品牌": "Seller or brand",
+    "疑似机构": "Likely an agency", "无法判断": "Can't tell",
+    "判断把握": "Confidence", "低": "low", "中": "medium", "高": "high",
+    "缓存": "cached", "作者主页 ›": "Author profile ›", "认证与问题": "Credential vs question",
+    "对口": "matches", "跨领域": "different field",
+    "未翻译": "AI explanation in Chinese only (recorded before English output)"
+  };
+  const L = (zh) => (lang === "en" && EN[zh]) || zh;
+
   const ZHIHU = "https://www.zhihu.com";
   const CACHE_TTL = 24 * 3600 * 1000;
-  const ZHIHU_GAP_MS = 1500;
+  const ZHIHU_GAP_MS = gapMs ?? 1500; // the demo site replays recorded data and uses a shorter gap
   const BLOCK_MS = 15 * 60 * 1000;
   const HISTORY_LIMIT = 20;
 
@@ -111,11 +127,11 @@ function createKtaCore(fetchRaw) {
     if (stored) return stored.base;
     const partial = partialData.get(token);
     if (partial && !force && Date.now() - partial.ts < PARTIAL_TTL) return partial.base;
-    onStep && onStep("读取作者资料…");
+    onStep && onStep(L("读取作者资料…"));
     const profile = await fetchProfile(token);
-    onStep && onStep("读取最近回答…");
+    onStep && onStep(L("读取最近回答…"));
     const history = await zhihuFetchJson(KTA.historyUrl(token, HISTORY_LIMIT));
-    onStep && onStep("读取最近文章…");
+    onStep && onStep(L("读取最近文章…"));
     const { articles, failed } = await fetchArticles(token);
     const base = KTA.buildPayload({ token, profile, history, articles, current: null });
     if (failed) {
@@ -145,7 +161,7 @@ function createKtaCore(fetchRaw) {
     const p = (async () => {
       const base = await authorData(token, onStep, force);
       const payload = { ...base, current_answer: current || null };
-      onStep && onStep(`AI 分析中… ${statsLine(payload.history_stats)}`);
+      onStep && onStep(`${L("AI 分析中…")} ${statsLine(payload.history_stats)}`);
       const resp = await chrome.runtime.sendMessage({ type: "kta:analyze", payload });
       if (!resp || !resp.ok) throw new KtaError((resp && resp.error) || "deepseek", resp && resp.detail);
       const entry = {
@@ -187,34 +203,48 @@ function createKtaCore(fetchRaw) {
   // Model-free numbers, shown while DeepSeek is thinking and under the result.
   function statsLine(s) {
     if (!s || s.total == null) return "";
+    const top = s.repeated_names && s.repeated_names[0];
+    if (lang === "en") {
+      const meta = [s.articles_in_sample ? `last ${s.total} answers and articles (${s.articles_in_sample} articles)` : `last ${s.total} answers`];
+      if (s.with_product_cards) meta.push(`${s.with_product_cards} with product cards`);
+      if (s.with_contacts) meta.push(`${s.with_contacts} with contacts`);
+      if (s.with_external_links) meta.push(`${s.with_external_links} with outside links`);
+      if (top) meta.push(`"${top.name}" in ${top.count}`);
+      return meta.join(" · ");
+    }
     const meta = [s.articles_in_sample ? `最近 ${s.total} 条回答和文章（文章 ${s.articles_in_sample} 篇）` : `最近 ${s.total} 条回答`];
     if (s.with_product_cards) meta.push(`${s.with_product_cards} 条带商品卡片`);
     if (s.with_contacts) meta.push(`${s.with_contacts} 条留联系方式`);
     if (s.with_external_links) meta.push(`${s.with_external_links} 条带外链`);
-    if (s.repeated_names && s.repeated_names[0]) meta.push(`「${s.repeated_names[0].name}」出现在 ${s.repeated_names[0].count} 条中`);
+    if (top) meta.push(`「${top.name}」出现在 ${top.count} 条中`);
     return meta.join(" · ");
   }
 
   function renderResult(box, token, entry) {
     const r = entry.result;
     const meta = statsLine(entry.stats);
+    // English card: the model's own English copy (why_en / signals_en); older verdicts only have Chinese
+    const en = lang === "en" && r.why_en;
+    const why = en ? r.why_en : r.why;
+    const signals = en && r.signals_en && r.signals_en.length ? r.signals_en : r.signals;
     box.replaceChildren(
       h("div", { class: "kta-card" },
         h("div", { class: "kta-head" },
-          h("span", { class: `kta-type ${TYPE_CLASS[r.type] || "kta-t-unknown"}` }, r.type),
-          h("span", { class: "kta-conf" }, `判断把握：${CONF[r.confidence] || "低"}`),
-          entry.cached ? h("span", { class: "kta-cached" }, "缓存") : null,
+          h("span", { class: `kta-type ${TYPE_CLASS[r.type] || "kta-t-unknown"}` }, L(r.type)),
+          h("span", { class: "kta-conf" }, `${L("判断把握")}${lang === "en" ? ": " : "："}${L(CONF[r.confidence] || "低")}`),
+          entry.cached ? h("span", { class: "kta-cached" }, L("缓存")) : null,
           // Only when the author has a verification. AI judgement, to be validated on test 02 cases.
           r.badge_fit && entry.verification && entry.verification.length
             ? h("span", { class: `kta-fit ${r.badge_fit === "跨领域" ? "kta-fit-off" : ""}`, title: entry.verification.join("；") },
-              `认证与问题：${r.badge_fit}`)
+              `${L("认证与问题")}${lang === "en" ? ": " : "："}${L(r.badge_fit)}`)
             : null
         ),
-        r.why ? h("div", { class: "kta-why" }, r.why) : null,
-        r.signals.length ? h("ul", { class: "kta-signals" }, r.signals.map((x) => h("li", {}, x))) : null,
+        why ? h("div", { class: "kta-why" }, why) : null,
+        signals.length ? h("ul", { class: "kta-signals" }, signals.map((x) => h("li", {}, x))) : null,
+        lang === "en" && !en && r.why ? h("div", { class: "kta-note" }, L("未翻译")) : null,
         h("div", { class: "kta-foot" },
           meta ? h("span", {}, meta) : null,
-          h("a", { href: `${ZHIHU}/${entry.path || "people"}/${encodeURIComponent(token)}`, target: "_blank", rel: "noopener" }, "作者主页 ›")
+          h("a", { href: `${ZHIHU}/${entry.path || "people"}/${encodeURIComponent(token)}`, target: "_blank", rel: "noopener" }, L("作者主页 ›"))
         )
       )
     );
@@ -232,6 +262,7 @@ function createKtaCore(fetchRaw) {
   }
 
   return {
+    setLang: (l) => { lang = l === "en" ? "en" : "zh"; },
     MSG, KtaError, TYPE_CLASS, h, getCached, analyzeAuthor, statsLine,
     renderLoading, renderResult, renderError
   };

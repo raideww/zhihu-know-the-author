@@ -21,5 +21,11 @@ const reply = (content, status = 200) => async () => ({
     await assert.rejects(DS.ask({}, "k"), (e) => e.code === code);
   }
   assert.ok(DS.SYSTEM_PROMPT.includes("current_answer"));
+  // Plain words for readers, English copy for the demo
+  assert.ok(DS.SYSTEM_PROMPT.includes("不要出现数据里的字段名"));
+  const en = DS.normalize({ type: "专业人士", why: "中文", signals: ["a"], why_en: "English", signals_en: ["b"] });
+  assert.strictEqual(en.why_en, "English");
+  assert.deepStrictEqual(en.signals_en, ["b"]);
+  assert.strictEqual(DS.normalize({ type: "专业人士" }).why_en, "");
   console.log("deepseek tests passed");
 })();

@@ -1,5 +1,5 @@
 // Runs the extension's core.js on recorded data: no Zhihu login, no DeepSeek key.
-/* global createKtaCore */
+/* global createKtaCore, LANG */
 const Sandbox = (() => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const store = {};
@@ -34,11 +34,22 @@ const Sandbox = (() => {
     } catch { delete api[id]; return { status: 500, contentType: "text/plain", body: "" }; }
   }
 
-  const core = createKtaCore(fetchRaw);
+  const core = createKtaCore(fetchRaw, { lang: typeof LANG === "string" ? LANG : "zh", gapMs: 700 });
+  let shown = null; // { c, box, entry }: the card on screen, redrawn when the language changes
+
+  function draw(c, box, entry) {
+    core.renderResult(box, c.id, entry);
+    const a = box.querySelector(".kta-foot a"); // real profile link: names are masked here
+    if (a) a.remove();
+  }
   let seq = 0; // bumps on every new case/attempt: a late answer for an old one is dropped
   return {
     core,
-    play(c) { active = c; seq++; },
+    play(c) { active = c; seq++; shown = null; },
+    setLang(l) {
+      core.setLang(l);
+      if (shown && shown.box.isConnected && shown.box.childElementCount) draw(shown.c, shown.box, shown.entry);
+    },
     // true = verdict shown, false = error card shown (retry calls `retry`), null = superseded.
     async analyze(c, box, retry) {
       active = c;
@@ -48,9 +59,8 @@ const Sandbox = (() => {
         // force: every round replays the real flow (pause + no "缓存" badge), even on a second playthrough.
         const entry = await core.analyzeAuthor(c.id, c.current, { force: true, onStep: (s) => { if (my === seq) core.renderLoading(box, s); } });
         if (my !== seq) return null;
-        core.renderResult(box, c.id, entry);
-        const a = box.querySelector(".kta-foot a"); // real profile link: names are masked here
-        if (a) a.remove();
+        shown = { c, box, entry };
+        draw(c, box, entry);
         return true;
       } catch (e) {
         if (my !== seq) return null;

@@ -5,7 +5,7 @@ const assert = require("node:assert");
 let sent = null;
 global.fetch = async (url, opts) => {
   sent = { url, auth: opts.headers.Authorization, body: JSON.parse(opts.body) };
-  return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ type: "商家或品牌", confidence: "high", why: "测试", signals: ["a"], badge_fit: null }) } }] }) };
+  return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ type: "商家或品牌", confidence: "high", why: "测试", signals: ["a"], why_en: "", signals_en: [], badge_fit: null }) } }] }) };
 };
 process.env.DEEPSEEK_KEY = "sk-test";
 process.env.KTA_TOKEN = "secret";
@@ -29,7 +29,7 @@ const good = JSON.stringify({ payload: { author: { url_token: "x" } } });
 
   const r = await call("POST", good, "secret");
   assert.strictEqual(r.status, 200);
-  assert.deepStrictEqual(r.result, { type: "商家或品牌", confidence: "high", why: "测试", signals: ["a"], badge_fit: null });
+  assert.deepStrictEqual(r.result, { type: "商家或品牌", confidence: "high", why: "测试", signals: ["a"], why_en: "", signals_en: [], badge_fit: null });
   assert.strictEqual(sent.url, "https://api.deepseek.com/chat/completions");
   assert.strictEqual(sent.auth, "Bearer sk-test");
   assert.strictEqual(sent.body.messages[0].role, "system", "prompt is set on the server");
