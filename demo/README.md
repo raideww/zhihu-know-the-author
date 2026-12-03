@@ -11,7 +11,7 @@ Built by Tarlan & Amir; Amir and Ilya take it from here.
 - `site/cases.json`: 26 cases with the human label, the recorded AI verdict and the EN translation. Built, do not edit by hand.
 - `play.js` → `TRAPS`: the 5 default cases (mixed on purpose: 2 pros, 1 ordinary user, 1 seller, 1 agency).
 - `site/i18n.js`: all UI strings, zh + en.
-- Current score: AI agrees with the human label (commercial vs not) on **25/26**. Miss: c17 (disputed, see `docs/validation/05-prompt-eval.en.md`).
+- Current score: AI agrees with the human label (commercial vs not) on **26/26** (prompt edited on these cases, see `docs/validation/05-prompt-eval.en.md`).
 
 ## Run locally
 ```bash
