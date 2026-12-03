@@ -5,7 +5,7 @@ const TYPES = ["普通用户", "专业人士", "商家或品牌", "疑似机构"
 const bucket = (x) => (x === "商家或品牌" || x === "疑似机构" ? "promo" : x);
 // Default round: cases where the answer alone misleads a reader, but the author's history does not.
 // Mixed on purpose: 2 pros, 1 ordinary user, 1 seller, 1 agency, so "always seller" does not win.
-const TRAPS = ["c14", "c25", "c17", "c21", "c23"];
+const TRAPS = ["c24", "c25", "c17", "c21", "c23"];
 
 let cases = [], queue = [], total = 0, cur = null, pick = null, checked = false, busy = false, res = null, mode = "traps";
 const score = { n: 0, you: 0, ai: 0 };
@@ -286,7 +286,7 @@ document.addEventListener("langchange", () => {
   if (talk) tour(Number(talk.querySelector(".steps").textContent.split("/")[0]) - 1);
 });
 
-fetch("cases.json?v=4").then((r) => r.json()).then((d) => {
+fetch("cases.json?v=5").then((r) => r.json()).then((d) => {
   cases = d;
   start("traps");
   let seen = false;
