@@ -7,6 +7,21 @@
 <link rel="icon" href="img/hello.webp">
 <link rel="stylesheet" href="ext/content.css?v=8">
 <link rel="stylesheet" href="style.css?v=8">
+<style>
+  /* Laptop: answer on the left, guess + AI card on the right, so both fit without scrolling. */
+  @media (min-width: 1100px) {
+    .top-in, #game, .foot { max-width: 1180px; }
+    #game { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 0 20px; align-items: start; }
+    #game .prog { grid-column: 1 / -1; }
+    #answer { margin: 0; }
+    #answer .text { max-height: max(220px, calc(100vh - 420px)); font-size: 16px; }
+    .side { position: sticky; top: 68px; max-height: calc(100vh - 84px); overflow-y: auto; scrollbar-width: thin; padding-bottom: 4px; }
+    .side:has(.tour-on) { z-index: 95; }
+    .side .pick { border-left: 4px solid var(--blue); }
+    .side .opts { grid-template-columns: 1fr 1fr; }
+    .side .opt { padding: 12px 8px; }
+  }
+</style>
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -35,6 +50,7 @@
     <div class="meta"><span class="goods" id="goods"></span><span id="votes"></span></div>
   </article>
 
+  <aside class="side">
   <section class="card pick" id="pick">
     <h3 data-i18n="q_pick"></h3>
     <p class="small" data-i18n="promo_hint" style="margin:-6px 0 10px"></p>
@@ -55,6 +71,7 @@
       <button class="next" id="next"></button>
     </div>
   </section>
+  </aside>
 </main>
 
 <main class="wrap" id="end" hidden>
