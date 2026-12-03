@@ -2,8 +2,6 @@
 
 [中文](idea.md) · **English** · [Back to home](../README.en.md)
 
-<!-- Amir: first draft based on the MVP spec and the current code; edit to match the final plan -->
-
 ## In one line
 
 When reading advice on Zhihu, one click shows **who is saying it**: an ordinary user, a professional, or a business or organisation that sells something, plus the evidence.
@@ -15,13 +13,14 @@ When reading advice on Zhihu, one click shows **who is saying it**: an ordinary 
 
 ## What the MVP does now
 
-<!-- TODO(assets): screenshot of the card -->
-
 1. Under every answer on a Zhihu question page (including answers loaded while scrolling), the extension adds a "查看作者背景" (check the author) button.
 2. On click, it reads the author's profile (badges, bio, organisation flag) and last 20 answers.
 3. Code counts first: how many answers have product cards, contacts (WeChat / QQ / phone / e-mail) or external links, which brand or organisation names repeat, how concentrated the topics are.
 4. DeepSeek gets these numbers and returns the author type, confidence and one-line reason, e.g. "17 of 20 answers link the same form, UNILINK mentioned 17 times".
 5. The card shows the type, the reason, 2–4 signals and a link to the profile. The same author is served from cache for 24 hours.
+6. In Zhihu Zhida, every cited author gets a "背景" (background) tag next to their name, and all cited authors are listed under the answer; a click runs the same analysis.
+
+Try it on 26 real cases in the [live demo](https://know-the-author.pages.dev/play); the verdicts come from the same code as the extension.
 
 ## Role of AI
 
@@ -31,10 +30,13 @@ Code does the counting. AI does one job: put badges, bio and counts together, de
 
 - Zhihu already has badges and product cards, but on the answer page users cannot see what the author usually does. The extension condenses the author's public history into one line.
 - No single score and no hidden answers: only facts that can be checked, with a link to the author's profile.
+- **Not against promotion, against hidden promotion.** Openly commercial accounts and answers with product cards show as usual; the extension only makes identity visible. What gets caught is the ad posing as a "former student" or "self-learner", which drags down trust in every answer, including honest paid partnerships.
+- Zhida's answers are built from cited answers. When the source authors are visible, Zhida's answers become more trustworthy too.
 
 ## Next steps
 
 1. Certificate fit: does the badge's field match the question's field (a doctor answering a legal question, etc.).
-2. Show the same facts next to search results and Zhida's source list.
+2. Show the same facts next to search results.
 3. A summary for a whole thread, e.g. "19 of 35 answers have product cards".
-4. Accuracy and user tests; thresholds are in [Validation](validation/README.en.md).
+4. Move to authorised Zhihu Open Platform APIs (today we use the web app's internal APIs).
+5. Larger accuracy and user tests; thresholds are in [Validation](validation/README.en.md).
