@@ -11,19 +11,6 @@ Agreed 2026-12-03. Change only by agreement; every change here is a commit every
 
 **Amir + Ilya: split your part between you and write it here** (who owns which files). Two people in the same file = conflicts.
 
-### Amir / Ilya split — DRAFT, Ilya to confirm
-
-Proposed from who has worked where so far. Not agreed until Ilya confirms (edit this section, drop "DRAFT").
-
-| Who | Area | Files |
-|---|---|---|
-| **Amir** | AI side: prompt, what the model says, proxy, demo game logic and data | `deepseek.js`, `proxy/`, `demo/tools/`, `demo/site/play.js`, `demo/site/sandbox.js`, `demo/site/i18n.js`, `demo/site/cases.json`, `demo/README.md` |
-| **Ilya** | Extension side: data collection, signals, cache, card logic | `lib.js`, `core.js`, `background.js`, `options.js`, `manifest.json`, logic in `content.js` / `zhida.js`, `test/`, `docs/validation/` |
-
-- `demo/site/ext/` is a copy of Ilya's files: only re-synced (`cp core.js lib.js content.css demo/site/ext/`), never edited by hand. Whoever syncs it says so in the commit.
-- Cross-owner changes (e.g. Amir needs a new field from `core.js`) go through the owner's review or a PR, not a direct edit.
-- `docs/dev/` is shared: each edits the part about their own files.
-
 ## The seam (contract between UI and logic)
 
 The card's HTML is built in `content.js` and `zhida.js`, so this is the shared zone.
