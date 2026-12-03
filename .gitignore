@@ -6,3 +6,9 @@ test/expected.json
 
 # Proxy build output
 proxy/dist/
+demo/cases-raw/
+demo/labels.json
+demo/site/know-the-author.zip
+demo/for-amir/
+demo/for-amir.zip
+.wrangler/
