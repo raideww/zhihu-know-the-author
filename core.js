@@ -231,7 +231,8 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
       h("div", { class: "kta-card" },
         h("div", { class: "kta-head" },
           h("span", { class: `kta-type ${TYPE_CLASS[r.type] || "kta-t-unknown"}` }, L(r.type)),
-          h("span", { class: "kta-conf" }, `${L("判断把握")}${lang === "en" ? ": " : "："}${L(CONF[r.confidence] || "低")}`),
+          h("span", { class: "kta-conf", "data-level": CONF[r.confidence] ? r.confidence : "low" },
+            `${L("判断把握")}${lang === "en" ? ": " : "："}${L(CONF[r.confidence] || "低")}`, h("i", { class: "kta-bar" })),
           entry.cached ? h("span", { class: "kta-cached" }, L("缓存")) : null,
           // Only when the author has a verification. AI judgement, to be validated on test 02 cases.
           r.badge_fit && entry.verification && entry.verification.length
