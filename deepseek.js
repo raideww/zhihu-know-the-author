@@ -83,9 +83,10 @@ why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应�
         body: JSON.stringify({
           model,
           temperature: 0.2,
-          // flash models reason first; reasoning tokens count towards max_tokens
+          // flash models reason first; reasoning tokens count towards max_tokens. With 2000 the reasoning
+          // sometimes used it all and the content came back empty (3 of 26 cases on 2026-12-03).
           reasoning_effort: opts.reasoningEffort || "low",
-          max_tokens: 2000,
+          max_tokens: 4000,
           response_format: { type: "json_object" },
           messages: [
             { role: "system", content: system },
