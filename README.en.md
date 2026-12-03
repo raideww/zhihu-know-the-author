@@ -6,7 +6,7 @@
 
 [中文](README.md) · **English**
 
-Live demo (coming soon) · Video (coming soon) · [Product overview](docs/idea.en.md) · [MVP test](docs/mvp-test.en.md) · [Validation](docs/validation/README.en.md)
+[Live demo](https://know-the-author.pages.dev) · Video (coming soon) · [Product overview](docs/idea.en.md) · [MVP test](docs/mvp-test.en.md) · [Validation](docs/validation/README.en.md)
 
 <!-- TODO(assets): assets/before-after.png — left: original page; right: with the extension -->
 
