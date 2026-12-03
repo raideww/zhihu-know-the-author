@@ -74,6 +74,13 @@
   .about p { margin: 0 0 8px; color: var(--muted); }
   @media (max-width: 720px) { .about { grid-template-columns: 1fr; } }
   @media (prefers-reduced-motion: reduce) { .about img { transform: none; transition: none; } }
+  .problem h3 { margin: 0 0 10px; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+  .problem p { margin: 0; }
+  .cases { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0; }
+  .cases > div { background: rgba(23,114,246,.06); border-left: 3px solid #4f46e5; border-radius: 10px; padding: 14px 16px; }
+  .cases b { display: block; font-size: 26px; font-weight: 800; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 4px; }
+  .cases span { color: var(--muted); }
+  @media (max-width: 720px) { .cases { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -108,9 +115,14 @@
   </div>
 
   <h2 class="sec" data-zh="问题" data-en="The problem"></h2>
-  <div class="card">
-    <p style="margin:0" data-zh="只看一条回答，很难分辨作者身份。我们收集的案例里，有人看起来是自学英语的学生，最近 20 条回答里却有 18 条在推同一个网站；也有人是认证的复旦博士，看着可信，简介却写着「合作+V」，回答里送课程名额。"
-       data-en="One answer rarely shows who the author is. In our cases, one 'self-taught student' pushes the same website in 18 of their last 20 answers, while a verified Fudan PhD looks trustworthy, yet the bio says 'collab, add WeChat' and the answer hands out course slots."></p>
+  <div class="card problem">
+    <h3 data-zh="你在知乎上读到的建议，可能是一条广告" data-en="The advice you read on Zhihu might be an ad"></h3>
+    <p data-zh="选电脑、报课程、买护肤品之前，很多人会先上知乎搜一搜。回答写得真诚、有细节、点赞也多，我们就信了。可写回答的人可能是普通用户，也可能是商家、品牌或代运营机构，单看一条回答根本看不出来。" data-en="Before buying a laptop, signing up for a course or picking a skincare product, many of us search Zhihu first. A sincere, detailed answer with lots of upvotes earns our trust. But the author could be an ordinary user, or a seller, a brand or an agency, and one answer alone won't tell you which."></p>
+    <div class="cases">
+      <div><b>18 / 20</b><span data-zh="一位看起来是自学英语的学生，最近 20 条回答里有 18 条在推同一个网站。" data-en="A 'self-taught English learner' pushed the same website in 18 of their last 20 answers."></span></div>
+      <div><b data-zh="「合作+V」" data-en="“Collab, add WeChat”"></b><span data-zh="一位认证的复旦博士看着可信，简介却写着这句话，回答里在送课程名额。" data-en="A verified Fudan PhD looked trustworthy, but that line sits in their bio and the answer hands out course slots."></span></div>
+    </div>
+    <p data-zh="要看清作者，得点进主页、翻完最近 20 条回答、对比他反复推的品牌。没人有时间这么做，所以插件替你做。" data-en="To see who the author really is, you'd open their profile, read their last 20 answers and compare the brands they keep pushing. Nobody has time for that, so the extension does it for you."></p>
   </div>
 
   <h2 class="sec" data-zh="怎么工作" data-en="How it works"></h2>
