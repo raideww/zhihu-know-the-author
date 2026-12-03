@@ -9,7 +9,15 @@ Agreed 2026-12-03. Change only by agreement; every change here is a commit every
 | **Tarlan** | UI/UX: how the card, landing and demo game look and read | `content.css`, `zhida.css`, `options.html`, `demo/site/style.css`, `demo/site/index.html`, `demo/site/play.html`, `demo/site/img/` |
 | **Amir + Ilya** | Engineering, logic, concept: what the card says and why | `core.js`, `lib.js`, `deepseek.js`, `background.js`, `options.js`, `manifest.json`, `proxy/`, `test/`, logic in `content.js` / `zhida.js`, `demo/site/*.js`, `demo/site/ext/` (synced copy of the extension), `demo/tools/`, `docs/` |
 
-**Amir + Ilya: split your part between you and write it here** (who owns which files). Two people in the same file = conflicts.
+**Amir + Ilya split** (proposed by Ilya 03.12, Amir to confirm in PR):
+
+| Who | Area | Files |
+|---|---|---|
+| **Amir** | Plumbing: how data moves, cache, proxy, jury build, demo engine | `core.js`, `background.js`, `manifest.json`, `options.js`, `proxy/`, logic in `content.js` / `zhida.js`, `demo/site/*.js`, `demo/site/ext/` |
+| **Ilya** | What the AI is told and what counts as a signal; checks on live authors | `deepseek.js` (prompt, output fields), `lib.js` (facts: contacts, cards, brands, history stats), `test/lib.test.js`, `test/deepseek.test.js`, `docs/validation/`, `docs/idea*.md` |
+| **both** | Recording verdicts and cases | `demo/tools/` — Amir runs it, Ilya checks the result (MISS lines, plain words, EN text) |
+
+A change in someone else's file goes in as a PR with a one-line note to the owner.
 
 ## The seam (contract between UI and logic)
 
