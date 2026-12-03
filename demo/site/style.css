@@ -110,3 +110,17 @@ h2.q { font-size: 18px; margin: 0 0 12px; line-height: 1.5; }
   .top button.nav { min-height: 44px; }
   .prog button { min-height: 44px; }
 }
+
+/* Chinese name next to the logo */
+.logo small { font-size: 14px; font-weight: 500; color: #8590a6; margin-left: 8px; }
+@media (max-width: 420px) { .logo small { display: none; } }
+.done .home { display: inline-block; margin-top: 16px; color: var(--muted); font-size: 14px; }
+.done .home:hover { color: var(--blue); }
+/* Motion: smooth anchor jumps, soft fades and hovers */
+html { scroll-behavior: smooth; }
+[id] { scroll-margin-top: 72px; }
+a, button { transition: background-color .2s, color .2s, border-color .2s, box-shadow .2s, transform .2s, filter .2s; }
+.btn:hover, .next:hover { transform: translateY(-1px); }
+main:not([hidden]) { animation: kta-in .35s ease-out both; }
+@keyframes kta-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
