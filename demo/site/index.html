@@ -10,10 +10,10 @@
 <style>
   .wrap.wide, .top-in.wide { max-width: 1080px; }
   .hero h1 { word-break: keep-all; }
-  .hero { display: grid; grid-template-columns: 1fr 1.1fr; gap: 40px; align-items: center; padding: 48px 0 40px; }
+  .hero { display: grid; grid-template-columns: 1fr 1.1fr; gap: 40px; align-items: center; padding: 32px 0 28px; }
   .shot { margin: 0; }
-  .shot img { width: 100%; border-radius: 6px; box-shadow: 0 2px 12px rgba(18,18,18,.15); display: block; }
-  .shot figcaption { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .shot img { width: auto; max-width: 100%; max-height: calc(100vh - 130px); margin-left: auto; border-radius: 6px; box-shadow: 0 2px 12px rgba(18,18,18,.15); display: block; }
+  .shot figcaption { color: var(--muted); font-size: 13px; margin-top: 6px; text-align: right; }
   .hero h1 { font-size: 40px; line-height: 1.25; margin: 0 0 16px; }
   .hero p { color: #333; font-size: 17px; max-width: 30em; margin: 0; }
   .cta { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin: 28px 0 10px; }
@@ -23,11 +23,11 @@
   .stat span { color: var(--muted); font-size: 14px; }
   .proof p { margin: 0 0 0 auto; max-width: 26em; color: var(--muted); font-size: 14px; }
   .t { color: #fff; border-radius: 4px; padding: 1px 8px; }
-  .btn { border-radius: 6px; padding: 10px 22px; font-size: 16px; border: 1px solid var(--blue); }
-  .btn.main { background: var(--blue); color: #fff; font-weight: 600; padding: 12px 26px; }
+  .btn { border-radius: 6px; padding: 0 22px; min-height: 48px; display: inline-flex; align-items: center; font-size: 16px; border: 1px solid var(--blue); }
+  .btn.main { background: var(--blue); color: #fff; font-weight: 600; padding: 0 26px; }
   .btn.alt { background: #fff; color: var(--blue); }
-  .hint { color: var(--muted); font-size: 13px; max-width: 30em; }
-  h2.sec { font-size: 20px; margin: 28px 0 12px; }
+  .hint { color: var(--muted); font-size: 14px; max-width: 34em; text-wrap: pretty; }
+  h2.sec { font-size: 20px; margin: 40px 0 12px; }
   .steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
   .step b { display: block; color: var(--blue); font-size: 22px; }
   .types { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -35,7 +35,7 @@
   ol.inst li { margin-bottom: 6px; }
   code { background: var(--bg); border-radius: 3px; padding: 0 5px; }
   @media (max-width: 820px) { .hero { grid-template-columns: 1fr; padding-top: 28px; } .proof { flex-wrap: wrap; gap: 24px; } .proof p { margin: 0; } }
-  @media (max-width: 620px) { .steps3 { grid-template-columns: 1fr; } .hero h1 { font-size: 28px; } }
+  @media (max-width: 620px) { .steps3 { grid-template-columns: 1fr; } .hero h1 { font-size: 28px; word-break: normal; overflow-wrap: anywhere; } }
 </style>
 </head>
 <body>
@@ -54,7 +54,7 @@
        data-en="Know the Author is a browser extension. One click under an answer and the AI reads the author's last 20 answers, then tells you whether they are an ordinary user, a professional, or selling something."></p>
     <div class="cta">
       <a class="btn main" href="play.html" data-zh="马上试玩（无需安装）" data-en="Try it now (no install)"></a>
-      <a class="txt" href="#install" data-zh="下载插件 →" data-en="Download the extension →"></a>
+      <a class="btn alt" href="#install" data-zh="下载插件 →" data-en="Download the extension →"></a>
     </div>
     <div class="hint" data-zh="试玩：5 道最容易看走眼的知乎真实回答，你先猜，再看 AI 的判断。玩完可以挑战全部 26 个案例。" data-en="Play: 5 real Zhihu answers that fool most readers. Guess first, then see the AI's call. Then try all 26 cases."></div>
     </div>
@@ -93,7 +93,7 @@
 
   <h2 class="sec" id="install" data-zh="安装插件" data-en="Install the extension"></h2>
   <div class="card">
-    <p style="margin-top:0"><a class="btn main" style="display:inline-block" href="know-the-author.zip" download data-zh="下载 know-the-author.zip" data-en="Download know-the-author.zip"></a></p>
+    <p style="margin-top:0"><a class="btn main" href="know-the-author.zip" download data-zh="下载 know-the-author.zip" data-en="Download know-the-author.zip"></a></p>
     <ol class="inst">
       <li data-zh="解压 zip，得到文件夹 know-the-author-jury。" data-en="Unzip it; you get a know-the-author-jury folder."></li>
       <li><span data-zh="Chrome 打开 " data-en="In Chrome open "></span><code>chrome://extensions</code><span data-zh="（Edge：" data-en=" (Edge: "></span><code>edge://extensions</code><span data-zh="），打开右上角「开发者模式」。" data-en="), turn on Developer mode."></span></li>
