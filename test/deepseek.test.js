@@ -21,6 +21,8 @@ const reply = (content, status = 200) => async () => ({
     await assert.rejects(DS.ask({}, "k"), (e) => e.code === code);
   }
   assert.ok(DS.SYSTEM_PROMPT.includes("current_answer"));
+  // A licensed professional with paid consulting in their own field is not a seller
+  assert.ok(DS.SYSTEM_PROMPT.includes("只为自己专业领域提供咨询"));
   // Plain words for readers, English copy for the demo
   assert.ok(DS.SYSTEM_PROMPT.includes("不要出现数据里的字段名"));
   const en = DS.normalize({ type: "专业人士", why: "中文", signals: ["a"], why_en: "English", signals_en: ["b"] });
