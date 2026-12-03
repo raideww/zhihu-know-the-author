@@ -10,7 +10,7 @@ Rule: fix the threshold and "what we do if it fails" first, then run the test. P
 | 02 | [Expert badges: medicine and law](02-expert-badges.en.md) | ✅ done | badges are rare, hidden in search, sometimes off-topic |
 | 03 | [MVP field test: 5 new threads](03-mvp-field-test.en.md) | ✅ done | commercial 8 / 10, ordinary mislabelled 1 / 18, median 7.5 s; lost button and card over-count to fix |
 | 04 | [Live check on Ilya's topics: data layer](04-live-ilya-topics.en.md) | ✅ done (no AI) | commercial 10 / 12 visible on the open page, control 0 / 6; missed signatures, no articles, wrong 403 block, fixed here |
-| 05 | [Prompt evaluation: 26 demo cases](05-prompt-eval.en.md) | ✅ done | agreement 20 → 25 / 26 (two runs); prompt edited on the same cases, needs an independent check |
+| 05 | [Prompt evaluation: 26 cases + 19 live authors](05-prompt-eval.en.md) | ✅ done | cases 20 → 26 / 26 (prompt edited on them); live authors 18 / 19; new-user rule not tested |
 | — | [MVP test: author type](../mvp-test.en.md) | ✅ first round done | commercial 6 / 6 caught, ordinary 0 / 8 mislabelled |
 | — | [Accuracy test](#accuracy-test) | thresholds fixed | — |
 | — | [User test](#user-test) | thresholds fixed | — |
