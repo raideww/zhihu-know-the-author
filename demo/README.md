@@ -28,6 +28,14 @@ node demo/tools/build-cases.js
 Without `KTA_PROXY_URL`/`KTA_PROXY_TOKEN`/`DEEPSEEK_API_KEY` it keeps the recorded AI verdicts and only refreshes labels,
 text and translations (`demo/translations.json`). With them it records fresh verdicts. Never commit tokens.
 
+## After PR #4 (prompt v2)
+- The prompt now asks for plain words (no field names like `with_product_cards`) and an English copy (`why_en`, `signals_en`).
+- Recorded verdicts in `cases.json` are from the old prompt: the card shows them as they were, and in EN mode adds
+  "AI explanation in Chinese only". Re-record once with a key (`DEEPSEEK_API_KEY=... node demo/tools/build-cases.js`)
+  to get both fixes. The 23/26 score may change: check the MISS lines it prints.
+- `site/ext/` is a copy of the extension's `core.js`, `lib.js`, `content.css`. After changing those, copy them again:
+  `cp core.js lib.js content.css demo/site/ext/` and bump `?v=N`.
+
 ## Deploy
 ```bash
 npx wrangler pages deploy demo/site --project-name know-the-author --branch main

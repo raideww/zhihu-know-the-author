@@ -11,8 +11,11 @@ const KTA_DS = (() => {
 
 badge_fit：只有当 author.verification 里有职业认证（如医师、律师、注册会计师）时才填写，判断该认证领域与 current_answer.question 是否一致："对口"、"跨领域"或"无法判断"；没有认证或没有当前问题时填 null。
 
+why 和 signals 是给普通读者看的：用通俗的中文，不要出现数据里的字段名或英文代码（如 with_product_cards、contacts_in_profile、history_stats、headline、top词），而要写成"最近 20 条回答里有 8 条带商品卡片""签名里留了微信"这样的话。
+why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应，同样不用字段名。
+
 以 json 格式输出：
-{"type":"作者类型","confidence":"low|medium|high","why":"一句话，不超过40字，引用具体数据","signals":["依据1","依据2"],"badge_fit":null}`;
+{"type":"作者类型","confidence":"low|medium|high","why":"一句话，不超过40字，引用具体数据","signals":["依据1","依据2"],"why_en":"the same sentence in English","signals_en":["evidence 1","evidence 2"],"badge_fit":null}`;
 
   const TYPES = ["普通用户", "专业人士", "商家或品牌", "疑似机构", "无法判断"];
   const CONFIDENCE = ["low", "medium", "high"];
@@ -77,6 +80,9 @@ badge_fit：只有当 author.verification 里有职业认证（如医师、律�
       confidence: CONFIDENCE.includes(r.confidence) ? r.confidence : "low",
       why: typeof r.why === "string" ? r.why.slice(0, 80) : "",
       signals: Array.isArray(r.signals) ? r.signals.filter((s) => typeof s === "string").slice(0, 4) : [],
+      // English for the demo site and EN UI; older recorded verdicts do not have it
+      why_en: typeof r.why_en === "string" ? r.why_en.slice(0, 200) : "",
+      signals_en: Array.isArray(r.signals_en) ? r.signals_en.filter((s) => typeof s === "string").slice(0, 4) : [],
       badge_fit: BADGE_FIT.includes(r.badge_fit) ? r.badge_fit : null
     };
   }
