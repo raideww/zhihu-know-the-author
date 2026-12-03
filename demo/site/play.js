@@ -3,12 +3,21 @@ const $ = (id) => document.getElementById(id);
 const TYPES = ["普通用户", "专业人士", "商家或品牌", "疑似机构"];
 // Seller and agency are both "promotional": scored as one bucket for you and for the AI.
 const bucket = (x) => (x === "商家或品牌" || x === "疑似机构" ? "promo" : x);
+// true: an AI "无法判断" is neither a hit nor a miss. It shows as "AI wasn't sure", and the AI's
+// score counts only the rounds where it decided. false: it counts as a miss, like any wrong type.
+const CANT_TELL_NEUTRAL = true;
+// true = right, false = wrong, null = AI declined (only with CANT_TELL_NEUTRAL)
+function aiResult(c) {
+  if (!c.ai) return false;
+  if (CANT_TELL_NEUTRAL && c.ai.type === "无法判断") return null;
+  return bucket(c.ai.type) === bucket(c.label);
+}
 // Default round: cases where the answer alone misleads a reader, but the author's history does not.
 // Mixed on purpose: 2 pros, 1 ordinary user, 1 seller, 1 agency, so "always seller" does not win.
 const TRAPS = ["c24", "c25", "c17", "c21", "c23"];
 
 let cases = [], queue = [], total = 0, cur = null, pick = null, checked = false, busy = false, res = null, mode = "traps";
-const score = { n: 0, you: 0, ai: 0 };
+const score = { n: 0, you: 0, ai: 0, aiN: 0 }; // aiN: rounds where the AI decided
 const strips = {}; // case id -> Promise<strip data>
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -24,7 +33,7 @@ function spread(a) {
 
 function drawScore() {
   $("sYou").textContent = `${score.you}/${score.n}`;
-  $("sAi").textContent = `${score.ai}/${score.n}`;
+  $("sAi").textContent = `${score.ai}/${score.aiN}`;
 }
 function drawProg() {
   $("prog").textContent = t("prog", { i: total - queue.length, n: total });
@@ -107,8 +116,9 @@ async function check() {
   }
   checked = true;
   const youOk = bucket(pick) === bucket(c.label);
-  const aiOk = !!c.ai && bucket(c.ai.type) === bucket(c.label);
-  score.n++; score.you += youOk; score.ai += aiOk;
+  const aiOk = aiResult(c);
+  score.n++; score.you += youOk;
+  if (aiOk !== null) { score.aiN++; score.ai += aiOk; }
   drawScore();
   res = { youOk, aiOk };
   document.querySelectorAll(".opt").forEach((b) => {
@@ -125,7 +135,7 @@ async function check() {
 
 function fillVerdict() {
   if (!cur || !res) return;
-  $("vrow").replaceChildren(tag(res.youOk, res.youOk ? "you_right" : "you_wrong"), tag(res.aiOk, res.aiOk ? "ai_right" : "ai_wrong"));
+  $("vrow").replaceChildren(tag(res.youOk, res.youOk ? "you_right" : "you_wrong"), tag(res.aiOk, res.aiOk === null ? "ai_unsure" : res.aiOk ? "ai_right" : "ai_wrong"));
   $("truth").textContent = t(cur.label);
   $("aisaid").textContent = cur.ai ? t(cur.ai.type) : "—";
   $("why").textContent = cur.why[LANG] || cur.why.zh;
@@ -133,7 +143,9 @@ function fillVerdict() {
 
 function tag(ok, key) {
   const s = document.createElement("span");
-  s.className = `tag ${ok ? "ok" : "bad"}`; s.textContent = t(key);
+  s.className = `tag ${ok === null ? "unsure" : ok ? "ok" : "bad"}`; s.textContent = t(key);
+  // .tag.unsure is not in style.css yet (UI side): grey until it is, --unsure lets the UI set it
+  if (ok === null) s.style.background = "var(--unsure, #8a94a6)";
   return s;
 }
 
@@ -214,18 +226,20 @@ function end() {
   const key = score.n < total ? "done_partial" : mode === "traps" ? "done_traps" : "done_title";
   $("doneTitle").textContent = t(key, { n: score.n });
   $("dYou").textContent = `${score.you}/${score.n}`;
-  $("dAi").textContent = `${score.ai}/${score.n}`;
+  $("dAi").textContent = `${score.ai}/${score.aiN}`;
   // Honest baseline across every case, computed from the data, not hardcoded.
-  const judged = cases.filter((c) => c.ai);
-  const ok = judged.filter((c) => bucket(c.ai.type) === bucket(c.label)).length;
+  const judged = cases.filter((c) => c.ai && aiResult(c) !== null);
+  const ok = judged.filter((c) => aiResult(c)).length;
   const exact = judged.filter((c) => c.ai.type === c.label).length;
-  $("dAll").textContent = t("done_ai", { ok, n: judged.length, pct: Math.round((100 * ok) / judged.length), exact });
+  const unsure = cases.filter((c) => c.ai && aiResult(c) === null).length;
+  $("dAll").textContent = t("done_ai", { ok, n: judged.length, pct: Math.round((100 * ok) / judged.length), exact }) +
+    (unsure ? t("done_unsure", { u: unsure }) : "");
   window.scrollTo(0, 0);
 }
 
 function start(m) {
   mode = m;
-  score.n = score.you = score.ai = 0; drawScore();
+  score.n = score.you = score.ai = score.aiN = 0; drawScore();
   const pool = m === "traps" ? TRAPS.map((id) => cases.find((c) => c.id === id)).filter(Boolean) : spread(shuffle(cases.slice()));
   queue = pool.reverse(); // pop() takes from the end
   total = queue.length;
