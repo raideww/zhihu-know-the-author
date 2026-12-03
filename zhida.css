@@ -2,24 +2,25 @@
 .kta-z-tag {
   display: inline-block; vertical-align: middle; margin: 0 4px 0 -2px;
   height: 20px; line-height: 18px; padding: 0 6px; border-radius: 4px;
-  border: 1px dashed #b8bcc4; background: #fff; color: #6b7280;
+  border: 1px dashed #b8bcc4; background: #fff; color: #5e6675;
   font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;
 }
-.kta-z-tag:hover { border-color: #1772f6; color: #1772f6; }
+.kta-z-tag:hover { border-color: #0f5fd6; color: #0f5fd6; }
 /* Same colours as .kta-t-* in content.css; repeated here because .kta-z-tag sets its own background. */
 .kta-z-tag.kta-t-normal, .kta-z-tag.kta-t-pro, .kta-z-tag.kta-t-biz,
 .kta-z-tag.kta-t-org, .kta-z-tag.kta-t-unknown { border: 1px solid transparent; color: #fff; }
-.kta-z-tag.kta-t-normal { background: #5b8c5a; }
-.kta-z-tag.kta-t-pro { background: #1772f6; }
-.kta-z-tag.kta-t-biz { background: #e07b00; }
-.kta-z-tag.kta-t-org { background: #d23c3c; }
-.kta-z-tag.kta-t-unknown { background: #8a8a8a; }
-.kta-z-tag.kta-z-busy { color: #9ca3af; border-style: solid; cursor: default; }
+.kta-z-tag.kta-t-normal { background: #2f7a3e; }
+.kta-z-tag.kta-t-pro { background: #0f5fd6; }
+.kta-z-tag.kta-t-biz { background: #a65300; }
+.kta-z-tag.kta-t-org { background: #c0362c; }
+.kta-z-tag.kta-t-unknown { background: #646a73; }
+.kta-z-tag.kta-z-busy { color: #646a73; border-style: solid; cursor: default; }
 .kta-z-tag.kta-z-err { color: #b00020; border-color: #e8a0a8; }
 
 .kta-z-panel {
   margin: 16px 0 4px; padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 8px;
   background: #fff; color: #1a1a1a; font-size: 14px; line-height: 1.6;
+  box-shadow: 0 1px 3px rgba(18,18,18,.08);
 }
 .kta-z-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .kta-z-title { font-weight: 600; }
@@ -29,8 +30,8 @@
 .kta-z-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .kta-z-line .kta-z-tag { margin: 0; }
 .kta-z-name { font-weight: 600; color: #1a1a1a; text-decoration: none; }
-.kta-z-name:hover { color: #1772f6; }
+.kta-z-name:hover { color: #0f5fd6; }
 .kta-z-headline { color: #555; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.kta-z-meta { color: #888; font-size: 12px; }
+.kta-z-meta { color: #5e6675; font-size: 12px; }
 .kta-z-box { margin-top: 6px; }
 .kta-z-box:empty { display: none; }

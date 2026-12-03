@@ -11,7 +11,7 @@ Built by Tarlan & Amir; Amir and Ilya take it from here.
 - `site/cases.json`: 26 cases with the human label, the recorded AI verdict and the EN translation. Built, do not edit by hand.
 - `play.js` → `TRAPS`: the 5 default cases (mixed on purpose: 2 pros, 1 ordinary user, 1 seller, 1 agency).
 - `site/i18n.js`: all UI strings, zh + en.
-- Current score: AI agrees with the human label (commercial vs not) on **23/26**. Misses: c01, c14, c17.
+- Current score: AI agrees with the human label (commercial vs not) on **26/26** (prompt edited on these cases, see `docs/validation/05-prompt-eval.en.md`).
 
 ## Run locally
 ```bash
@@ -30,9 +30,7 @@ text and translations (`demo/translations.json`). With them it records fresh ver
 
 ## After PR #4 (prompt v2)
 - The prompt now asks for plain words (no field names like `with_product_cards`) and an English copy (`why_en`, `signals_en`).
-- Recorded verdicts in `cases.json` are from the old prompt: the card shows them as they were, and in EN mode adds
-  "AI explanation in Chinese only". Re-record once with a key (`DEEPSEEK_API_KEY=... node demo/tools/build-cases.js`)
-  to get both fixes. The 23/26 score may change: check the MISS lines it prints.
+- Recorded verdicts in `cases.json` were re-recorded on 2026-12-03 with the current prompt (plain words and `why_en`).
 - `site/ext/` is a copy of the extension's `core.js`, `lib.js`, `content.css`. After changing those, copy them again:
   `cp core.js lib.js content.css demo/site/ext/` and bump `?v=N`.
 

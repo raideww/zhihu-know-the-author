@@ -30,6 +30,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
     blocked: "知乎暂时限制了请求，请稍后再试",
     deepseek: "分析失败，请重试",
     zhihu: "读取作者资料失败，请重试",
+    history: "作者历史没有加载出来，请重试",
     nokey: "还没有设置 DeepSeek API Key",
     anon: "匿名回答，无法查看作者背景",
     unsupported: "知乎不允许插件读取这类数据",
@@ -86,6 +87,17 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
     }
   }
 
+  // A failed load must not look like an author with no answers (the prompt calls that a new user)
+  async function fetchHistory(token) {
+    try {
+      const history = await zhihuFetchJson(KTA.historyUrl(token, HISTORY_LIMIT));
+      if (history && Array.isArray(history.data)) return history;
+    } catch (e) {
+      if (e.code === "blocked" || e.code === "unsupported") throw e;
+    }
+    throw new KtaError("history");
+  }
+
   // Articles are optional: any failure gives { articles: null, failed: true }, never the 15-minute block
   // (unless an earlier request already set it).
   async function fetchArticles(token) {
@@ -109,9 +121,12 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
   const partialData = new Map(); // token -> { ts, base }
   const inFlight = new Map();    // verdict key -> promise: re-renders and double clicks share one request
 
+  // "无法判断" = the model's reply was broken (normalize), not a verdict: never shown or reused
+  const FAILED_TYPE = "无法判断";
+
   async function getStored(key) {
     const v = (await chrome.storage.local.get(key))[key];
-    return v && Date.now() - v.ts < CACHE_TTL ? v : null;
+    return v && Date.now() - v.ts < CACHE_TTL && !(v.result && v.result.type === FAILED_TYPE) ? v : null;
   }
 
   const getCached = (token) => getStored(`kta:last:${token}`);
@@ -130,7 +145,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
     onStep && onStep(L("读取作者资料…"));
     const profile = await fetchProfile(token);
     onStep && onStep(L("读取最近回答…"));
-    const history = await zhihuFetchJson(KTA.historyUrl(token, HISTORY_LIMIT));
+    const history = await fetchHistory(token);
     onStep && onStep(L("读取最近文章…"));
     const { articles, failed } = await fetchArticles(token);
     const base = KTA.buildPayload({ token, profile, history, articles, current: null });
@@ -164,6 +179,8 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
       onStep && onStep(`${L("AI 分析中…")} ${statsLine(payload.history_stats)}`);
       const resp = await chrome.runtime.sendMessage({ type: "kta:analyze", payload });
       if (!resp || !resp.ok) throw new KtaError((resp && resp.error) || "deepseek", resp && resp.detail);
+      // Shown as "分析失败，请重试" with a retry button, and not cached
+      if (resp.result.type === FAILED_TYPE) throw new KtaError("deepseek", "no type in reply");
       const entry = {
         ts: Date.now(), result: resp.result, stats: payload.history_stats, name: payload.author.name,
         verification: payload.author.verification, path: payload.author.is_org ? "org" : "people"
@@ -231,7 +248,8 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
       h("div", { class: "kta-card" },
         h("div", { class: "kta-head" },
           h("span", { class: `kta-type ${TYPE_CLASS[r.type] || "kta-t-unknown"}` }, L(r.type)),
-          h("span", { class: "kta-conf" }, `${L("判断把握")}${lang === "en" ? ": " : "："}${L(CONF[r.confidence] || "低")}`),
+          h("span", { class: "kta-conf", "data-level": CONF[r.confidence] ? r.confidence : "low" },
+            `${L("判断把握")}${lang === "en" ? ": " : "："}${L(CONF[r.confidence] || "低")}`, h("i", { class: "kta-bar" })),
           entry.cached ? h("span", { class: "kta-cached" }, L("缓存")) : null,
           // Only when the author has a verification. AI judgement, to be validated on test 02 cases.
           r.badge_fit && entry.verification && entry.verification.length
