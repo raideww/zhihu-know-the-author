@@ -8,8 +8,14 @@ const KTA = (() => {
   // Author signature / profile only: words like 咨询 or 合作 are too common inside answer text.
   // Live misses on 2026-12-02: "购机&咨询联系：moyu6860", "合作看简介 alxybz130191",
   // "朋友→_→sss1042015598", "文章下购机咨询", "新势力优选带货".
-  const PROFILE_WORD_RE = /(咨询|合作|带货|商务|代理|联系[:：])/g;
-  const ID_AFTER_RE = /(?:[:：]|→)\s*([A-Za-z][A-Za-z0-9_-]{5,19}|\d{6,11})(?![A-Za-z0-9])/g;
+  // Seller words only in a contact context: bare 咨询 / 合作 / 代理 / 商务 also mean jobs and fields
+  // (心理咨询师, 专利代理师, 商务英语, 合作协议) and must not flag professionals.
+  const PROFILE_WORD_RE = new RegExp("(带货|商务合作|购机咨询|招代理|代理商|联系方式|联系[:：]|" +
+    "(?:私信|联系)(?:咨询|合作)|" +
+    "(?:合作|咨询)(?=请|看|联系|私信|加|找|洽谈|微|[vV]|Q|q))", "g");
+  // A bare account ID after ":" or "→" must mix letters and digits (moyu6860, sss1042015598):
+  // plain words and dates ("坐标：Shanghai", "更新于：20231201") are not contacts.
+  const ID_AFTER_RE = /(?:[:：]|→)\s*((?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{6,20})(?![A-Za-z0-9])/g;
 
   // Brand/organisation candidates
   const LATIN_RE = /\b[A-Za-z][A-Za-z0-9&]{2,}\b/g;

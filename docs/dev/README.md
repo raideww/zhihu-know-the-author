@@ -60,7 +60,7 @@ The jury gets a zip whose `config.local.json` points to a DeepSeek proxy (Cloudf
 
 - Zhihu queue: at most 1 request per 1.5 s.
 - After a 403, Zhihu requests stop for 15 minutes (`ktaBlockUntil` in storage, shared across tabs).
-- Author data (profile + answers + articles) is cached for 24 hours in `kta:data:{token}`; the AI verdict in `kta:v:{token}:{answer or article id}`. A verdict made without page context (`:profile`, e.g. prefetch) is reused only when the current answer has no seller signals.
+- Author data (profile + answers + articles) is cached for 24 hours in `kta:data:{token}`; the AI verdict in `kta:v:{token}:{answer or article id}`. A verdict made without page context (`:profile`, e.g. prefetch) is reused only when the current answer has no seller signals; page context without an id gets a hash key (`:h…`). If the articles request fails (any 403 there never triggers the block), the data is not cached and a forced retry fetches it again. Expired `kta:` keys are removed when the browser starts.
 - After a DeepSeek error, "重试" retries without refetching Zhihu.
 - Demo prefetch: paste profile links on the options page, then open any Zhihu page; the cache fills in the background.
 

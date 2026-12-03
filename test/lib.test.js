@@ -43,7 +43,10 @@ for (const sig of ["转载回答、文章请私信，购机&咨询联系：moyu6
 // Ordinary signatures from the control authors stay clean
 for (const sig of ["假烧友，华科在读本科生，偏爱古典类文学，喜欢啃书。", "以不好好说话的方式表明不是硅基",
   "抬杠比打幡挣的多 只怼，拒绝商业互捧", "一个会OLG模型的农业经济学博士生", "3D打印机研发专家 知乎的故事，你可以相信标点符号。",
-  "如果回答对你有帮助的话，戳戳你的小手指点个赞哦"]) {
+  "如果回答对你有帮助的话，戳戳你的小手指点个赞哦",
+  // Professions and fields that contain seller words, and plain words / dates after a colon
+  "国家二级心理咨询师", "专利代理师", "商务英语专业在读", "律师，专注合作协议审查", "心理咨询 | 情感",
+  "坐标：Shanghai", "格言：Believe yourself", "更新于：20231201", "擅长领域：Python"]) {
   assert.ok(!KTA.findProfileContacts(sig).found, sig);
 }
 

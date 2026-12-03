@@ -176,7 +176,7 @@
       const meta = [a.metrics, a.verification.join("；"), `被引用 ${cited.get(a.token)} 次`].filter(Boolean).join(" · ");
       panel.append(h("div", { class: "kta-z-row" },
         h("div", { class: "kta-z-line" },
-          h("a", { class: "kta-z-name", href: `https://www.zhihu.com/people/${encodeURIComponent(a.token)}`, target: "_blank", rel: "noopener" }, a.name),
+          h("a", { class: "kta-z-name", href: `https://www.zhihu.com/${a.user_type === "organization" ? "org" : "people"}/${encodeURIComponent(a.token)}`, target: "_blank", rel: "noopener" }, a.name),
           tag,
           a.headline ? h("span", { class: "kta-z-headline" }, a.headline) : null),
         h("div", { class: "kta-z-meta" }, meta),
