@@ -26,6 +26,7 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
 - **CSS classes are the contract.** Card on answers: `kta-wrap kta-box kta-card kta-head kta-type kta-t-{pro,org,biz,normal,unknown} kta-conf kta-signals kta-why kta-foot kta-link kta-btn kta-cached kta-loading kta-spinner kta-error`. Zhida panel: `kta-z-*`. Logic does not rename/remove them without a note here; UI does not invent data the logic does not return.
 - **Card fields** (what logic returns, what UI shows): author type, confidence, signals, "why" explanation, verdict text (plain language, EN + ZH). Adding/removing a field = commit message `card-contract: …` + line here.
 - **Markup changes:** Tarlan may restructure the card's HTML inside `content.js`/`zhida.js` only in the render part, with commit message `ui: card markup …`. Logic changes there → `logic: …`.
+- `card-contract:` **no "can't tell" verdict** (team decision, 03.12): the card shows four types. `result.type === "无法判断"` means a broken model reply: `core.js` shows the error "分析失败，请重试" with 重试 and does not cache it. A failed history load shows "作者历史没有加载出来，请重试". Fewer than 5 answers and no selling signals = 普通用户, confidence at most medium (prompt rule).
 - **Where the card is actually built:** the result card itself (`renderResult`, `renderLoading`, `renderError`) is in `core.js`, shared by `content.js` and `zhida.js`. `content.js` builds the button and page chips, `zhida.js` the panel. So the render part of `core.js` is in the shared zone too.
 
 ### Contract additions not yet merged to main (from PR #4 and PR #8)
@@ -34,7 +35,7 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
 - `card-contract:` fields **`why_en`, `signals_en`**: English copy of `why` / `signals`, used by the demo's EN toggle. Older recorded verdicts may not have them (`demo/tools/translate-verdicts.js` fills them). (PR #4 branch)
 - `card-contract:` classes **`kta-chip`** (page facts next to the button: "本回答有 N 张商品卡片", "签名含联系方式或合作信息"; no AI), **`kta-fit`**, **`kta-fit-off`** (the badge_fit label; `-off` = 跨领域). (PR #4)
 - Demo game, not the card: tag class **`tag unsure`** ("AI wasn't sure", the AI said 无法判断 and it is not scored). Grey via `var(--unsure, #8a94a6)` until `style.css` styles it. (PR #8)
-- PR #8 changes **what the card says** (prompt: selling signals beat a credential; 无法判断 only with < 5 answers), not its fields. Needs to be settled before the 04.12 freeze.
+- PR #8 changes **what the card says** (prompt: selling signals beat a credential; the "无法判断 only with < 5 answers" part is replaced by the decision above), not its fields. Needs to be settled before the 04.12 freeze.
 
 ## Timeline
 
