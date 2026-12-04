@@ -6,7 +6,7 @@
 <title data-zh="Know the Author · 看清答主是谁" data-en="Know the Author · See who wrote the answer">Know the Author · 看清答主是谁</title>
 <meta name="description" content="Know the Author：知乎浏览器插件，AI 读取答主最近 20 条回答，说出这是普通用户、专业人士，还是商家或机构的声音。" data-zh="Know the Author：知乎浏览器插件，AI 读取答主最近 20 条回答，说出这是普通用户、专业人士，还是商家或机构的声音。" data-en="Know the Author: a Zhihu browser extension. The AI reads an author's last 20 answers and tells you whose voice it is: an ordinary user, a professional, a seller or an agency.">
 <link rel="icon" href="img/hello.webp">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <style>
   .wrap.wide, .top-in.wide { max-width: 1080px; }
   .hero h1 { word-break: keep-all; }
@@ -76,7 +76,7 @@
   @media (prefers-reduced-motion: reduce) { .about img { transform: none; transition: none; } }
   .problem h3 { margin: 0 0 10px; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
   .problem p { margin: 0; }
-  .cases { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0; }
+  .cases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 18px 0; }
   .cases > div { background: rgba(23,114,246,.06); border-left: 3px solid #4f46e5; border-radius: 10px; padding: 14px 16px; }
   .cases b { display: block; font-size: 26px; font-weight: 800; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 4px; }
   .cases span { color: var(--muted); }
@@ -194,13 +194,14 @@
   <section class="slide s-l">
   <h2 class="sec" data-zh="问题" data-en="The problem"></h2>
   <div class="card problem">
-    <h3 data-zh="同样真诚的回答，背后可能是完全不同的人" data-en="Equally sincere answers can come from very different people"></h3>
-    <p data-zh="选电脑、报课程、买护肤品之前，很多人会先上知乎搜一搜。回答写得真诚、有细节、点赞也多，我们就信了。可写回答的人可能是有亲身经历的普通用户、懂行的专业人士，也可能是商家、品牌或代运营机构。他们的话都可能有用，但分量不同，单看一条回答根本分不出来。" data-en="Before buying a laptop, signing up for a course or picking a skincare product, many of us search Zhihu first. A sincere, detailed answer with lots of upvotes earns our trust. But the author could be an ordinary user, or a seller, a brand or an agency, and one answer alone won't tell you which."></p>
+    <h3 data-zh="一个问题下几十个回答，你分不清谁在说话" data-en="Dozens of answers under one question, and you can't tell who is speaking"></h3>
+    <p data-zh="膝盖疼、选专业、买电脑，我们都会先上知乎看看。一个问题下有几十个回答：有亲身经历的普通人，有懂行的医生和工程师，也有诊所、商家和中介。每种声音都可能有用，但分量不同。可回答本身不会告诉你作者是谁、平时都在推什么，知乎直答引用的来源也一样。" data-en="Sore knee, choosing a major, buying a laptop: we check Zhihu first. Dozens of answers come from patients, doctors, engineers, clinics, sellers and agencies. Every voice can be useful, but they weigh differently. An answer won't tell you who wrote it or what they usually push, and neither do the sources Zhida cites."></p>
     <div class="cases">
+      <div><b>12 / 18</b><span data-zh="知乎直答引用的 18 位作者里，12 位有商业利益。" data-en="Of 18 authors cited by Zhida, 12 have a commercial interest."></span></div>
       <div><b>18 / 20</b><span data-zh="一位看起来是自学英语的学生，最近 20 条回答里有 18 条在推同一个网站。" data-en="A 'self-taught English learner' pushed the same website in 18 of their last 20 answers."></span></div>
       <div><b data-zh="「合作+V」" data-en="“Collab, add WeChat”"></b><span data-zh="一位认证的复旦博士看着可信，简介却写着这句话，回答里在送课程名额。" data-en="A verified Fudan PhD looked trustworthy, but that line sits in their bio and the answer hands out course slots."></span></div>
     </div>
-    <p data-zh="要看清作者，得点进主页、翻完最近 20 条回答、对比他反复推的品牌。没人有时间这么做，所以插件替你做。" data-en="To see who the author really is, you'd open their profile, read their last 20 answers and compare the brands they keep pushing. Nobody has time for that, so the extension does it for you."></p>
+    <p data-zh="要看清一个作者，得点进主页、翻完最近 20 条回答。一个问题下几十位作者，没人有时间。插件替你做，只告诉你是谁在说，不替你下结论。" data-en="To see who an author is, you'd open their profile and read their last 20 answers. With dozens of authors per question, nobody has time. The extension does it for you and only tells you who is speaking, never what to think."></p>
   </div>
 
   </section>
