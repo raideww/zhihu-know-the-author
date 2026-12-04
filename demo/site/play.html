@@ -6,7 +6,7 @@
 <title data-zh="Know the Author · 试玩" data-en="Know the Author · Play">Know the Author · 试玩</title>
 <link rel="icon" href="img/hello.webp">
 <link rel="stylesheet" href="ext/content.css?v=10">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=13">
 <style>
   #verdict { margin-top: 0; border-top: 0; padding-top: 16px; }
   #next { display: none; }
@@ -34,14 +34,11 @@
     .side { position: sticky; top: 68px; max-height: calc(100vh - 124px); overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; }
     .side .pick { order: 1; } .side #verdict { order: 2; } .side .reveal { order: 3; }
     .side #next { order: 4; position: sticky; bottom: 0; margin: 0; padding: 12px; font-size: 16px; font-weight: 600; box-shadow: 0 -10px 14px var(--bg); }
-    .side:has(.tour-on) { z-index: 95; }
     .side .pick { border-left: 4px solid #4f46e5; }
     .side .opts { grid-template-columns: 1fr 1fr; }
     .side .opt { padding: 12px 8px; }
     /* Same line as the hint in the guess card: no need to repeat it in the verdict. */
     #verdict [data-i18n="bucket_note"] { display: none; }
-    /* Tour on the answer: talk from the empty right column instead of over the card's bottom. */
-    body:has(#answer.tour-on) .tour-talk, body:has(#author.tour-on) .tour-talk { left: auto; right: max(16px, calc((100vw - 1180px) / 2)); top: auto; bottom: 24px; transform: none; width: 400px; }
   }
 </style>
 </head>
@@ -118,6 +115,6 @@
 <script src="ext/lib.js?v=7"></script>
 <script src="ext/core.js?v=12"></script>
 <script src="sandbox.js?v=7"></script>
-<script src="play.js?v=8"></script>
+<script src="play.js?v=9"></script>
 </body>
 </html>
