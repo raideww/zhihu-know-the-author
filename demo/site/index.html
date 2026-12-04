@@ -290,7 +290,7 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
   const mark = () => [...dots.children].forEach((b, i) => b.classList.toggle("on", i === cur));
   function go(i, instant) {
     cur = Math.max(0, Math.min(slides.length - 1, i)); t0 = performance.now(); mark();
-    scrollTo({ top: topOf(cur), behavior: reduce || instant ? "auto" : "smooth" });
+    scrollTo({ top: topOf(cur), behavior: reduce || instant ? "instant" : "smooth" });
   }
   function sync() { root.classList.toggle("pager", on()); if (performance.now() - t0 < 1000) return; if (on()) { cur = slides.reduce((a, s, i) => Math.abs(topOf(i) - scrollY) < Math.abs(topOf(a) - scrollY) ? i : a, 0); mark(); } }
   // Wheel/trackpad: sum deltas of one gesture, fire once at a small threshold, then ignore the inertia tail until events pause.
@@ -323,11 +323,13 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
   document.addEventListener("click", (e) => {
     const a = e.target.closest && e.target.closest('a[href^="#"]');
     const i = a && on() ? slides.indexOf(document.querySelector(a.getAttribute("href"))) : -1;
-    if (i >= 0) { e.preventDefault(); go(i); history.replaceState(null, "", a.getAttribute("href")); }
+    if (i >= 0) { e.preventDefault(); go(i, true); history.replaceState(null, "", a.getAttribute("href")); }
   });
   addEventListener("scroll", () => { clearTimeout(tm); tm = setTimeout(sync, 200); }, { passive: true });
   addEventListener("resize", () => { sync(); if (on()) go(cur, true); });
   sync(); mark();
+  // Opening /#install lands straight on that slide.
+  addEventListener("load", () => { const el = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); const i = el ? slides.indexOf(el) : -1; if (i >= 0 && on()) go(i, true); });
 })();
 </script>
 </body>
