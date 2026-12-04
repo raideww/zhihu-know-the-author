@@ -351,15 +351,17 @@ async function main() {
     assert.deepStrictEqual(order.slice(0, 3), ["q0", "clk", "sus"]);
   }
 
-  // 13. Author data is never stored: only verdicts; memory reuse for a second answer, 重试 (force) reloads
+  // 13. Nothing about authors is stored (no data, no verdicts); memory reuse for a second answer and for the
+  //     same answer (cached), 重试 (force) reloads
   {
     const chrome = makeChrome();
     const z = fakeZhihu(), ds = fakeDeepSeek();
     const core = load(chrome).createKtaCore(z.fetchRaw, { gapMs: 1, analyzeRaw: ds.analyzeRaw });
     const ans = (id) => ({ answer_id: id, card_count: 0, product_cards: [], external_links: [], contacts: { keywords: [] }, contacts_in_signature: [] });
     await core.analyzeAuthor("m1", ans("1"));
-    assert.ok(!Object.keys(chrome.store).some((k) => k.startsWith("kta:data:")), "no author data in storage");
-    assert.ok(Object.keys(chrome.store).some((k) => k.startsWith("kta:v:m1:")), "verdict stored");
+    assert.deepStrictEqual(Object.keys(chrome.store).filter((k) => k.startsWith("kta")), [], "nothing in storage");
+    assert.strictEqual((await core.analyzeAuthor("m1", ans("1"))).cached, true, "same answer: verdict from memory");
+    assert.strictEqual((await core.getCached("m1")).result.type, "普通用户", "latest verdict for the Zhida panel");
     const n = z.log.length;
     await core.analyzeAuthor("m1", ans("2"));
     assert.strictEqual(z.log.length, n, "second answer: data from memory");

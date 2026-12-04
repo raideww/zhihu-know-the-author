@@ -78,14 +78,11 @@ async function zhihuFetch(url) {
   }
 }
 
-// Verdicts are only ignored once older than 24 h (core.js); remove them so verdicts saved per answer
-// do not fill chrome.storage.local (about 10 MB). Author data is no longer stored: old kta:data:* keys go
-// at once, and old kta:author:* keys from 0.2 too.
-const CACHE_TTL = 24 * 3600 * 1000;
+// Nothing about authors is stored any more (core.js keeps it in memory for 10 minutes). Remove what older
+// versions saved: kta:data / kta:v / kta:last / kta:author keys and the old demo prefetch list.
 async function pruneCache() {
   const all = await chrome.storage.local.get(null);
-  const old = Object.keys(all).filter((k) => k.startsWith("kta:author:") || k.startsWith("kta:data:") ||
-    (/^kta:(v|last):/.test(k) && !(all[k] && Date.now() - all[k].ts < CACHE_TTL)));
+  const old = Object.keys(all).filter((k) => k.startsWith("kta:") || k === "ktaPrefetch");
   if (old.length) await chrome.storage.local.remove(old);
 }
 chrome.runtime.onStartup.addListener(pruneCache);
@@ -114,6 +111,12 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onDisconnect.addListener(() => { open = false; });
   const send = (m) => { if (open) port.postMessage(m); };
   port.onMessage.addListener(async (m) => {
+    // Zhida panel: a verdict from the last 10 minutes, if any
+    if (m && m.op === "cached") {
+      send({ ok: true, entry: typeof m.token === "string" ? await research.getCached(m.token) : null });
+      if (open) port.disconnect();
+      return;
+    }
     // 全部分析 on a question page: the question's answer list (more than the page has loaded)
     if (m && m.op === "question") {
       try {

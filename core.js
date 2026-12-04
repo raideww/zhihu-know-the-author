@@ -27,7 +27,6 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   const L = (zh) => (lang === "en" && EN[zh]) || zh;
 
   const ZHIHU = "https://www.zhihu.com";
-  const CACHE_TTL = 24 * 3600 * 1000;
   // The demo site replays recorded data and uses a shorter gap. setZhihuGap: live speed test only
   // (validation 06: the gap is ~3 s of the ~4.6 s per author; a smaller one is unverified and risks a 403).
   let ZHIHU_GAP_MS = gapMs ?? 1500;
@@ -193,26 +192,35 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   }
 
   // ---------- Analysis for one author ----------
-  // Stored, 24 h (verdicts only):
-  //   kta:v:{token}:{context}   AI verdict for one answer / article ("profile" without page context)
-  //   kta:last:{token}          the latest verdict, for showing a known author at once (Zhida panel)
+  // Nothing about authors is written to chrome.storage (team decision 04.12): neither the author data
+  // (profile + answers + articles) nor the AI verdicts. Both stay in the service worker's memory for
+  // 10 minutes and are gone when it stops:
+  //   recentData      token -> author data: a second answer by the same author or a DeepSeek retry
+  //                   does not load Zhihu again; 重试 (force) loads it fresh
+  //   recentVerdicts  "{token}:{context}" -> verdict for one answer / article ("profile" without page
+  //                   context), and "{token}:last" -> the latest one (Zhida panel shows a known author at once)
   // A verdict made without page context is reused only when the current answer has no seller signals.
-  // Author data (profile + answers + articles) is never stored (team decision 04.12). It stays in the
-  // service worker's memory for 10 minutes, so a second answer by the same author or a DeepSeek retry
-  // does not load Zhihu again; 重试 (force) loads it fresh. Gone when the service worker stops.
   const DATA_TTL = 10 * 60 * 1000;
-  const recentData = new Map(); // token -> { ts, base }
+  const recentData = new Map();     // token -> { ts, base }
+  const recentVerdicts = new Map(); // key -> entry (entry.ts = when it was made)
   const inFlight = new Map();    // verdict key -> promise: re-renders and double clicks share one request
 
   // "无法判断" = the model's reply was broken (normalize), not a verdict: never shown or reused
   const FAILED_TYPE = "无法判断";
 
-  async function getStored(key) {
-    const v = (await chrome.storage.local.get(key))[key];
-    return v && Date.now() - v.ts < CACHE_TTL && !(v.result && v.result.type === FAILED_TYPE) ? v : null;
+  function getStored(key) {
+    const v = recentVerdicts.get(key);
+    if (v && Date.now() - v.ts >= DATA_TTL) recentVerdicts.delete(key);
+    return v && Date.now() - v.ts < DATA_TTL && !(v.result && v.result.type === FAILED_TYPE) ? v : null;
   }
 
-  const getCached = (token) => getStored(`kta:last:${token}`);
+  function keepVerdict(key, token, entry) {
+    for (const [k, v] of recentVerdicts) if (Date.now() - v.ts >= DATA_TTL) recentVerdicts.delete(k);
+    recentVerdicts.set(key, entry);
+    recentVerdicts.set(`${token}:last`, entry);
+  }
+
+  const getCached = async (token) => getStored(`${token}:last`);
 
   function hasSignals(c) {
     return !!c && ((c.card_count || 0) > 0 || (c.product_cards || []).length > 0 ||
@@ -325,9 +333,9 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   async function analyzeAuthor(token, current, { onStep, force, priority = "click", hint = null } = {}) {
     const prio = PRIORITY[priority] ?? PRIORITY.click;
     hint = force ? null : cleanHint(hint);
-    const key = `kta:v:${token}:${current ? (current.answer_id || contextId(current)) : "profile"}`;
+    const key = `${token}:${current ? (current.answer_id || contextId(current)) : "profile"}`;
     if (!force) {
-      const hit = (await getStored(key)) || (!hasSignals(current) && (await getStored(`kta:v:${token}:profile`)));
+      const hit = getStored(key) || (!hasSignals(current) && getStored(`${token}:profile`));
       if (hit) return { ...hit, cached: true };
       if (inFlight.has(key)) {
         bump(token, prio);
@@ -351,7 +359,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
         ts: Date.now(), result: resp.result, stats: payload.history_stats, name: payload.author.name,
         verification: payload.author.verification, path: payload.author.is_org ? "org" : "people"
       };
-      await chrome.storage.local.set({ [key]: entry, [`kta:last:${token}`]: entry });
+      keepVerdict(key, token, entry);
       return entry;
     })();
     inFlight.set(key, p);
@@ -453,6 +461,17 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
         if (!settled) reject(new KtaError("deepseek", "service worker disconnected"));
       });
       port.postMessage({ token, current: current || null, force: !!force, priority, hint });
+    });
+  }
+
+  // The service worker's memory, for the Zhida panel: an author checked in the last 10 minutes shows at once
+  function remoteCached(token) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const port = chrome.runtime.connect({ name: "kta:research" });
+      port.onMessage.addListener((m) => { settled = true; resolve((m && m.ok && m.entry) || null); });
+      port.onDisconnect.addListener(() => { if (!settled) resolve(null); });
+      port.postMessage({ op: "cached", token });
     });
   }
 
@@ -563,7 +582,8 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   return {
     setLang: (l) => { lang = l === "en" ? "en" : "zh"; },
     setZhihuGap: (ms) => { ZHIHU_GAP_MS = Math.min(5000, Math.max(300, Number(ms) || 1500)); },
-    MSG, KtaError, TYPE_CLASS, h, getCached, statsLine,
+    MSG, KtaError, TYPE_CLASS, h, statsLine,
+    getCached: remote ? remoteCached : getCached,
     analyzeAuthor: remote ? remoteAnalyze : analyzeAuthor,
     questionAnswers: remote ? remoteQuestion : questionAnswers,
     renderLoading, renderResult, renderError

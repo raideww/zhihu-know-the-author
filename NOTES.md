@@ -89,9 +89,10 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
     author; 重试 does the full check.
   - *Order inside 全部分析:* every author still gets the deep check; answers on screen and authors with signs in the list
     run at priority `batchFirst` and pass clean authors queued earlier. No checks before the click (Amir, 04.12).
-- **Author data is not stored** (Amir, 04.12): no `kta:data:*` keys any more (old ones are removed at browser start).
-  The service worker keeps it in memory for 10 minutes (second answer by the same author, DeepSeek retry). Verdicts
-  (`kta:v`, `kta:last`) stay 24 h.
+- **Nothing about authors is stored** (Amir, 04.12): no author data and no verdicts in `chrome.storage` (keys from older
+  versions, `kta:*` and `ktaPrefetch`, are removed at browser start). Both stay in the service worker's memory for
+  10 minutes (second answer by the same author, DeepSeek retry, the "缓存" label, Zhida panel showing a known author).
+  The options page loses the demo prefetch and 清空缓存 (they only made sense with the 24 h store).
   - Estimate: ~1.7 s per clean author instead of ~4.5–8 s; 155 answers ≈ 4–5 min instead of ~8–20.
 - `card-contract:` new classes **`kta-q-more`** (line "未在本页加载：" with sellers/agencies whose answers are not on the
   page yet) and **`kta-q-link`** (one link per answer, holding a `kta-type kta-t-*` label + name). Minimal styles: Tarlan to restyle.

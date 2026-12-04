@@ -4,7 +4,7 @@
 
 (() => {
   const core = createKtaCore(null, { remote: true });
-  const { h, getCached, analyzeAuthor, renderLoading, renderResult, renderError } = core;
+  const { h, analyzeAuthor, renderLoading, renderResult, renderError } = core;
 
   // ---------- Step 1: facts from the page ----------
   function zop(el) {
@@ -469,25 +469,4 @@
     requestAnimationFrame(() => { scheduled = false; scan(); });
   }).observe(document.body, { childList: true, subtree: true });
   scan();
-
-  // ---------- Demo prefetch ----------
-  // All tokens go to the service worker at once, at the lowest priority: a click on the page goes first.
-  async function runPrefetch() {
-    const { ktaPrefetch = [], deepseekKey } = await chrome.storage.local.get(["ktaPrefetch", "deepseekKey"]);
-    if (!ktaPrefetch.length || !deepseekKey) return;
-    const done = new Set();
-    await Promise.all(ktaPrefetch.map(async (token) => {
-      try {
-        if (!(await getCached(token))) await analyzeAuthor(token, null, { priority: "prefetch" });
-        done.add(token);
-        console.info("[know-the-author] prefetched", token);
-      } catch (e) {
-        console.warn("[know-the-author] prefetch failed", token, e);
-      }
-    }));
-    // One write at the end: parallel jobs must not overwrite each other's removals
-    const { ktaPrefetch: rest = [] } = await chrome.storage.local.get("ktaPrefetch");
-    await chrome.storage.local.set({ ktaPrefetch: rest.filter((t) => !done.has(t)) });
-  }
-  runPrefetch();
 })();
