@@ -29,6 +29,8 @@
 .kta-conf[data-level="medium"] .kta-bar::before { width: 66%; }
 .kta-conf[data-level="high"] .kta-bar::before { width: 100%; }
 .kta-cached { border: 1px solid #ccc; border-radius: 3px; padding: 0 4px; }
+.kta-voice { margin-top: 10px; font-size: 16px; font-weight: 700; line-height: 1.45; letter-spacing: -.01em; }
+.kta-voice + .kta-why { margin-top: 4px; font-size: 14px; font-weight: 400; color: #333; }
 .kta-why { margin-top: 10px; font-size: 16px; font-weight: 600; line-height: 1.5; }
 .kta-signals { margin: 8px 0 0 18px; padding: 0; color: #333; font-size: 13px; list-style: disc; }
 .kta-signals li { margin: 2px 0; }
