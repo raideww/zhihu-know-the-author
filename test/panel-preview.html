@@ -1,0 +1,18 @@
+<!DOCTYPE html><meta charset="utf-8"><title>panel preview</title>
+<!-- Static states of the question bar for design checks (no extension logic). -->
+<script>document.write(`<link rel="stylesheet" href="../content.css?v=${Date.now()}">`)</script>
+<body style="background:#f6f6f6;font-family:-apple-system,'PingFang SC',sans-serif;margin:0;padding:20px">
+<div style="width:690px;margin:0 auto" id="root"></div>
+<script>
+const T = (c, t) => `<span class="kta-type kta-t-${c}">${t}</span>`, C = (t) => `<span class="kta-chip">预判 · ${t}</span>`;
+const L = (x, n) => `<a class="kta-q-link" href="#">${x}${n}</a>`;
+const bar = (facts, btn, dis, res, more) => `<div class="kta-q-bar"><div class="kta-q-line"><span class="kta-q-facts">${facts}</span><button class="kta-btn" ${dis ? "disabled" : ""}>${btn}</button></div>${res ? `<div class="kta-q-result">${res}</div>` : ""}${more ? `<div class="kta-q-more">${more}</div>` : ""}</div>`;
+const names = ["数码小王", "好物推荐官", "留学顾问李老师", "某某教育咨询", "品牌官方旗舰店", "硬件工程师阿杰", "笔记本选购咨询", "测评君", "数码老张", "装机小哥"];
+const chips = ["2 张商品卡片", "机构号", "知乎标注广告主", "签名含联系方式", "2 张商品卡片"];
+const mx = names.map((n, i) => i % 2 ? L(C(chips[i >> 1]), n) : L(T(["biz", "org", "biz", "biz", "biz"][i >> 1], ["商业", "机构", "商业", "商业", "商业"][i >> 1]), n)).join("");
+root.innerHTML =
+  bar("本页已加载 7 个回答（共 92 个） · 3 个带商品卡片 · 3 个作者签名含联系方式", "全部分析（先查 50 位作者）") +
+  bar("本页已加载 7 个回答（共 92 个）", "分析中… 17 / 52", 1) +
+  bar("已读取 92 个回答", "继续分析下 50 位作者（剩 40 个回答）", 0, "已分析 52 位作者 · 独立 31 · 商业 14 · 知乎未允许读取更多回答，只分析了本页已加载的", "<span>未在本页加载：</span>" + L(T("biz", "商业"), "数码小王") + L(C("2 张商品卡片"), "好物推荐官")) +
+  bar("已读取 157 个回答", "已全部分析", 1, "已分析 98 位作者 · 独立 61 · 商业 28 · 知乎中途停止了回答列表，已读取 120 个", "<span>未在本页加载：</span>" + mx + "<span>等 23 个</span>");
+</script>
