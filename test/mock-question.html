@@ -3,9 +3,9 @@
      Run a static server at the repo root (e.g. python3 -m http.server 8766) and open
      http://localhost:8766/test/mock-question.html — the page moves itself to /question/123.
      Fake Zhihu: 0.3 s gap; fake DeepSeek: 1.5–3 s. ?block=1 makes Zhihu answer 403.
-     The page shows 7 answers, the fake question API has 50 in pages of 20 (like Zhihu, which loads ~5 and more
-     on scroll): 全部分析 reads all 50, then analyzes every author; "加载更多" puts the rest on the page, where
-     their cards appear at once.
+     The page shows 7 answers, the fake question API has 92 in pages of 20 (like Zhihu, which loads ~5 and more
+     on scroll): 全部分析 reads all 92, then checks 50 authors (sellers first), the next click the rest;
+     "加载更多" puts the rest on the page, where the cards of checked answers appear at once.
      ?noapi=1: the answer list answers 403 (anti-crawl), only the loaded answers are analyzed.
      ?stopat=2: the second list page answers 403, the first 20 are kept. -->
 <html lang="zh">
@@ -48,7 +48,7 @@
     ["agency2", "选购指南", "某某数码工作室", "我们团队测了 30 款……", 0, "疑似机构"],
     ["normal3", "路人乙", "", "用了两年没毛病。", 0, "普通用户"],
     // Deep in the list: a filler of ordinary users, every 7th one sells
-    ...Array.from({ length: 38 }, (_, i) => i % 7 === 3
+    ...Array.from({ length: 80 }, (_, i) => i % 7 === 3
       ? [`deepseller${i}`, `店铺${i}`, "合作请私信", "这款链接在卡片里。", 1, "商家或品牌"]
       : [`deep${i}`, `用户${i}`, "", `第 ${i + 13} 个回答。`, 0, "普通用户"])
   ];
@@ -119,7 +119,7 @@
             : { name: m[1], url_token: m[1], answer_count: 30, articles_count: 0 };
           return { status: 200, contentType: "application/json", body: JSON.stringify(body) };
         }, {
-          gapMs: 300,
+          gapMs: 300, slowGapMs: 300, // the burst-then-slow pace is covered by test/core.test.js
           analyzeRaw: async (payload) => {
             await sleep(1500 + Math.random() * 1500);
             return { ok: true, result: { type: TYPE[payload.author.url_token], confidence: "medium", why: "（模拟结果）", signals: [] } };

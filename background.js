@@ -102,7 +102,11 @@ async function preflight() {
 const research = createKtaCore(zhihuFetch, { analyzeRaw: analyze, preflight });
 // Live speed test only (validation 06): config.local.json {"zhihuGapMs": 800}, clamped to 300–5000 ms.
 // Default stays 1500 ms until a test on 2–3 authors shows no 403.
-localConfig().then((c) => { if (c.zhihuGapMs) research.setZhihuGap(c.zhihuGapMs); });
+// Pace after the burst (live block at ~130 requests in a row, 04.12): {"zhihuBurst": 40, "zhihuSlowGapMs": 3000}.
+localConfig().then((c) => {
+  if (c.zhihuGapMs) research.setZhihuGap(c.zhihuGapMs);
+  if (c.zhihuBurst || c.zhihuSlowGapMs) research.setZhihuPace({ burst: c.zhihuBurst, slowGapMs: c.zhihuSlowGapMs });
+});
 
 // Content scripts (core.js, remote mode) open one port per author request.
 chrome.runtime.onConnect.addListener((port) => {

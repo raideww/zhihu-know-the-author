@@ -369,6 +369,19 @@ async function main() {
     assert.ok(z.log.length > n, "force loads Zhihu again");
   }
 
+  // 14. Burst, then slow: the first `burst` requests at the normal gap, then one per slowGapMs
+  {
+    const ctx = load(makeChrome());
+    const z = fakeZhihu(), ds = fakeDeepSeek();
+    const core = ctx.createKtaCore(z.fetchRaw, { gapMs: 10, slowGapMs: 120, burst: 3, analyzeRaw: ds.analyzeRaw });
+    // 6 requests queued at once: 3 in the burst, 3 slow
+    await Promise.all([core.analyzeAuthor("pace", null, { priority: "batch" }), core.analyzeAuthor("pace2", null, { priority: "batch" })]);
+    const gaps = z.log.slice(1).map((x, i) => x.at - z.log[i].at);
+    console.log("gaps:", gaps.join(" "));
+    assert.ok(gaps.slice(0, 2).every((g) => g < 60), "burst at the normal gap");
+    assert.ok(gaps.slice(2).every((g) => g >= 80), "then about one per slowGapMs (credits trickle back meanwhile)");
+  }
+
   console.log("core.test.js: all passed");
 }
 

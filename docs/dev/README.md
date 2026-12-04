@@ -58,7 +58,8 @@ The jury gets a zip whose `config.local.json` points to a DeepSeek proxy (Alibab
 
 ## Limits and cache
 
-- Zhihu queue: at most 1 request per 1.5 s.
+- Zhihu queue: at most 1 request per 1.5 s and 2 in flight; after a burst of 40 requests, 1 per 3 s until the user pauses (credits come back one per 3 s). Tunable in `config.local.json`: `zhihuGapMs`, `zhihuBurst`, `zhihuSlowGapMs`.
+- 全部分析: at most 50 authors per click (answers on screen and authors with signs first); the next click does the next 50.
 - After a 403, Zhihu requests stop for 15 minutes (`ktaBlockUntil` in storage, shared across tabs).
 - Nothing about authors is stored in `chrome.storage`: author data (profile + answers + articles) and AI verdicts stay in the service worker's memory for 10 minutes and are gone when it stops. A second answer by the same author or a DeepSeek retry reuses the data; 重试 loads it fresh. Verdicts are kept per answer (`{token}:{answer or article id}`); one made without page context (`:profile`) is reused only when the current answer has no seller signals; page context without an id gets a hash key (`:h…`). A 403 on the articles request never triggers the block. Keys saved by older versions (`kta:*`, `ktaPrefetch`) are removed when the browser starts.
 - After a DeepSeek error, "重试" retries without refetching Zhihu.

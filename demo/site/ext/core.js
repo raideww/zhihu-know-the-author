@@ -10,7 +10,7 @@
 //   remote: false   the engine itself (service worker; demo site on recorded data).
 // analyzeRaw(payload) -> {ok, result} | {ok: false, error}: the DeepSeek call (default: ask the service worker).
 // preflight(): throws a KtaError before any Zhihu request when the analysis cannot run (no key).
-function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = false, analyzeRaw, preflight, aiConcurrency = 6, zhihuParallel = 2 } = {}) {
+function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, burst, remote = false, analyzeRaw, preflight, aiConcurrency = 6, zhihuParallel = 2 } = {}) {
   let lang = initialLang;
   const EN = {
     "读取作者资料…": "Reading the author's profile…",
@@ -30,6 +30,20 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   // The demo site replays recorded data and uses a shorter gap. setZhihuGap: live speed test only
   // (validation 06: the gap is ~3 s of the ~4.6 s per author; a smaller one is unverified and risks a 403).
   let ZHIHU_GAP_MS = gapMs ?? 1500;
+  // Burst, then slow (live 04.12: 全部分析 on a 157-answer question was blocked after ~100 authors, ~130
+  // requests at a steady 1 / 1.5 s; Ilya saw a block at ~70 fast requests in a row). Credits: up to BURST
+  // requests go at the normal gap; each request spends one, one comes back every SLOW_GAP_MS. With none
+  // left, requests wait for the next one: 1 / 3 s until the user pauses. One 全部分析 click (50 authors,
+  // ~70 requests) = 40 at 1.5 s + ~30 at 3 s ≈ 2.5 min.
+  let SLOW_GAP_MS = slowGapMs ?? 3000;
+  let BURST = burst ?? 40;
+  let credits = BURST;
+  let creditsAt = Date.now();
+  function refill() {
+    const now = Date.now();
+    credits = Math.min(BURST, credits + (now - creditsAt) / SLOW_GAP_MS);
+    creditsAt = now;
+  }
   const BLOCK_MS = 15 * 60 * 1000;
   const HISTORY_LIMIT = 20;
 
@@ -52,7 +66,8 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  // ---------- Zhihu request queue: 1 request / 1.5 s, at most 2 in flight, stop 15 min after 403 ----------
+  // ---------- Zhihu request queue: 1 request / 1.5 s (1 / 3 s after a burst of 40), at most 2 in flight,
+  // stop 15 min after 403 ----------
   // Starts stay 1.5 s apart (the rate Zhihu sees does not change; a block came at ~70 fast requests in a
   // row), but the next request no longer waits for a slow answer (~1.7 s) of the previous one.
   // A priority queue, so an author the user clicked goes ahead of a batch ("全部分析") or a prefetch.
@@ -86,6 +101,11 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
         }
         const wait = lastAt + ZHIHU_GAP_MS - Date.now();
         if (wait > 0) await sleep(wait);
+        refill();
+        if (credits < 1) {
+          await sleep((1 - credits) * SLOW_GAP_MS);
+          continue; // a click may have arrived meanwhile: pick again
+        }
         // Checked right before each start: a 403 on the request still in flight may have come in meanwhile
         if (await blockedNow()) {
           for (const job of queue.splice(0)) job.reject(new KtaError("blocked"));
@@ -101,6 +121,8 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
         const skipped = job.skip ? job.skip() : undefined;
         if (skipped !== undefined) { job.resolve(skipped); continue; }
         lastAt = Date.now();
+        refill();
+        credits -= 1;
         inflight++;
         job.run().then(job.resolve, job.reject).finally(() => {
           inflight--;
@@ -582,6 +604,11 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   return {
     setLang: (l) => { lang = l === "en" ? "en" : "zh"; },
     setZhihuGap: (ms) => { ZHIHU_GAP_MS = Math.min(5000, Math.max(300, Number(ms) || 1500)); },
+    // config.local.json zhihuBurst (5–200) / zhihuSlowGapMs (1000–20000): to tune against the live limit
+    setZhihuPace: ({ burst: b, slowGapMs: g } = {}) => {
+      if (b) { BURST = Math.min(200, Math.max(5, Number(b) || 40)); credits = Math.min(credits, BURST); }
+      if (g) SLOW_GAP_MS = Math.min(20000, Math.max(1000, Number(g) || 3000));
+    },
     MSG, KtaError, TYPE_CLASS, h, statsLine,
     getCached: remote ? remoteCached : getCached,
     analyzeAuthor: remote ? remoteAnalyze : analyzeAuthor,

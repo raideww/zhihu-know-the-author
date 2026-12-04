@@ -89,6 +89,12 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
     author; 重试 does the full check.
   - *Order inside 全部分析:* every author still gets the deep check; answers on screen and authors with signs in the list
     run at priority `batchFirst` and pass clean authors queued earlier. No checks before the click (Amir, 04.12).
+- **Pace and cap** (Amir, 04.12, after a live block): 全部分析 on a 157-answer question was blocked after ~100 authors
+  (~130 requests at a steady 1 / 1.5 s). Now: the first 40 requests at 1.5 s, then 1 / 3 s until the user pauses
+  (credits come back one per 3 s; `zhihuBurst` / `zhihuSlowGapMs` in `config.local.json` to tune). 全部分析 checks at
+  most **50 authors per click** (~70 requests, ~2.5 min): on screen first, then authors with signs in the list, then
+  the page, then the list. The whole list is still read (pre-labels for all); the button then says
+  "继续分析下 50 位作者（剩 N 个回答）". Not yet checked live.
 - **Nothing about authors is stored** (Amir, 04.12): no author data and no verdicts in `chrome.storage` (keys from older
   versions, `kta:*` and `ktaPrefetch`, are removed at browser start). Both stay in the service worker's memory for
   10 minutes (second answer by the same author, DeepSeek retry, the "缓存" label, Zhida panel showing a known author).

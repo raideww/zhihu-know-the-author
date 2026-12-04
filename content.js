@@ -159,7 +159,10 @@
   // If Zhihu refuses the list (anti-crawl 403), the bar says so and works on the loaded answers only.
   // Line 1 (no requests, no AI until the click): product cards and contacts in signatures.
   const PAGE = 20;            // answers per list request
-  const MAX_PER_CLICK = 300;  // ~15 min of Zhihu time at 2 requests per author
+  const MAX_PER_CLICK = 300;  // answers read from the list per click (1 request per 20, cheap)
+  // Authors deep-checked per click (~70 Zhihu requests, ~2.5 min with the queue's burst-then-slow pace).
+  // A live run of ~100 authors in a row was blocked by Zhihu (04.12); the next click does the next 50.
+  const AUTHORS_PER_CLICK = 50;
   const TYPE_ORDER = ["商家或品牌", "疑似机构", "专业人士", "普通用户"];
   const FLAGGED = new Set(["商家或品牌", "疑似机构"]);
   const questionId = () => (location.pathname.match(/^\/question\/(\d+)/) || [])[1] || null;
@@ -229,6 +232,7 @@
   }
 
   const pendingItems = (s) => [...s.items].filter(([, it]) => it.state === "new" || it.state === "failed");
+  const pendingAuthors = (s) => new Set(pendingItems(s).map(([, it]) => it.facts.author.url_token).filter(Boolean)).size;
 
   // Instant layer: what the answer list itself shows, before any author check or AI. Positive signs only
   // (no sign is not "clean"). Product cards = mcn-link-card / ad-link-card only (KTA.scanHtml), never the
@@ -307,9 +311,10 @@
     btn.disabled = s.running || (!pending && !more);
     setText(btn, s.running
       ? (s.phase === "list" && !s.runTotal ? `读取回答列表… ${s.items.size}${total ? ` / ${total}` : ""}` : `分析中… ${s.runDone} / ${s.runTotal}`)
-      : !s.ran ? (!more ? `全部分析（${pending}）` : total == null ? "全部分析"
-        : `全部分析（${Math.min(total, Math.max(MAX_PER_CLICK, pending))} 个回答）`)
-      : pending ? `继续分析 ${pending} 个回答`
+      : !s.ran ? ((more ? total ?? 0 : pendingAuthors(s)) > AUTHORS_PER_CLICK ? `全部分析（先查 ${AUTHORS_PER_CLICK} 位作者）`
+        : !more ? `全部分析（${pending}）` : total == null ? "全部分析" : `全部分析（${total} 个回答）`)
+      : pending ? (pendingAuthors(s) > AUTHORS_PER_CLICK
+        ? `继续分析下 ${AUTHORS_PER_CLICK} 位作者（剩 ${pending} 个回答）` : `继续分析 ${pending} 个回答`)
       : more ? "继续读取更多回答"
       : "已全部分析");
     const res = bar.querySelector(".kta-q-result");
@@ -320,7 +325,7 @@
   }
 
   // Page after page until the list ends or MAX_PER_CLICK new answers, at "list" priority (ahead of the
-  // author checks it feeds). onPage() starts the new authors at once, so checks run while the list loads.
+  // author checks). onPage() starts answers on screen at once; the rest wait for the whole list.
   async function loadList(s, onPage) {
     const title = (document.querySelector(".QuestionHeader-title") || {}).innerText || "";
     const start = s.items.size;
@@ -393,12 +398,15 @@
     paintBar();
     s.runTotal = 0;
     s.runDone = 0;
-    // Every pending answer starts once and every author gets the full check; only the order changes.
-    // Answers on screen and authors the list already shows signs for (cards, contacts in signature, org,
-    // advertiser) run at "batchFirst" and pass clean authors queued earlier; then the page, then the list.
+    // Up to AUTHORS_PER_CLICK authors per click, each with the full check; the rest stay for the next click.
+    // Which ones: answers on screen, then authors the list shows signs for (cards, contacts in signature,
+    // org, advertiser), then the rest of the page, then the list in Zhihu's order. The first two run at
+    // "batchFirst" and pass clean authors queued earlier. Another answer by a chosen author is free.
+    // While the list loads only answers on screen start; the rest are chosen once the whole list is known.
     const runs = [];
     const started = new Set();
-    const launch = () => {
+    const chosen = new Set(); // authors of this click
+    const launch = (onScreenOnly = false) => {
       if (s.stop) return;
       const rank = (id) => {
         const box = boxOf(id);
@@ -410,6 +418,12 @@
       const jobs = pendingItems(s).filter(([id]) => !started.has(id))
         .map((j, i) => [j, rank(j[0]), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]);
       for (const [[id, it], r] of jobs) {
+        if (onScreenOnly && r > 0) continue;
+        const token = it.facts.author.url_token;
+        if (token && !chosen.has(token)) {
+          if (chosen.size >= AUTHORS_PER_CLICK) continue;
+          chosen.add(token);
+        }
         started.add(id);
         s.runTotal++;
         runs.push(runItem(s, id, it, r <= 1 ? "batchFirst" : "batch").then(() => { s.runDone++; paintBar(); }));
@@ -423,7 +437,7 @@
     if (!s.noApi && !s.end && !known && (first || !pendingItems(s).length)) {
       s.phase = "list";
       paintBar();
-      await loadList(s, launch);
+      await loadList(s, () => launch(true));
     }
     s.phase = "ai";
     launch();
