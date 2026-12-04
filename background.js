@@ -1,6 +1,7 @@
-// Service worker: talks to DeepSeek. The API key is read here and never sent to the page.
-/* global KTA_DS */
-importScripts("deepseek.js");
+// Service worker: runs the author research for every tab and talks to DeepSeek.
+// The API key is read here and never sent to the page.
+/* global KTA_DS, createKtaCore */
+importScripts("lib.js", "deepseek.js", "core.js");
 
 // Optional local config (git-ignored) so a demo machine works without typing the key:
 // config.local.json = {"deepseekKey": "sk-..."}
@@ -61,9 +62,9 @@ async function analyze(payload) {
   }
 }
 
-// Zhihu API for zhida.js: zhida.zhihu.com cannot read www.zhihu.com/api/v4 reliably because of CORS
-// (members/{token} answered, members/{token}/answers was blocked on 2026-12-02).
-// The service worker has host permission for www.zhihu.com and sends the user's cookies.
+// Zhihu API: the research runs here for all tabs. zhida.zhihu.com could not read www.zhihu.com/api/v4
+// reliably because of CORS (members/{token}/answers was blocked on 2026-12-02); the service worker has
+// host permission for www.zhihu.com and sends the user's cookies.
 async function zhihuFetch(url) {
   if (typeof url !== "string" || !url.startsWith("https://www.zhihu.com/")) {
     return { status: 0, contentType: "", body: "" };
@@ -89,16 +90,47 @@ async function pruneCache() {
 chrome.runtime.onStartup.addListener(pruneCache);
 chrome.runtime.onInstalled.addListener(pruneCache);
 
+// No key and no proxy: say so before spending Zhihu requests on an author.
+async function preflight() {
+  const stored = await chrome.storage.local.get("deepseekKey");
+  if (stored.deepseekKey) return;
+  const config = await localConfig();
+  if (config.deepseekKey || (config.proxyUrl && config.proxyToken)) return;
+  throw new research.KtaError("nokey");
+}
+
+// One research engine for all tabs: one Zhihu rate limit (1 request / 1.5 s, priority queue), one in-flight
+// map (two tabs asking about the same author share the work), up to 4 DeepSeek calls at once.
+const research = createKtaCore(zhihuFetch, { analyzeRaw: analyze, preflight });
+// Live speed test only (validation 06): config.local.json {"zhihuGapMs": 800}, clamped to 300–5000 ms.
+// Default stays 1500 ms until a test on 2–3 authors shows no 403.
+localConfig().then((c) => { if (c.zhihuGapMs) research.setZhihuGap(c.zhihuGapMs); });
+
+// Content scripts (core.js, remote mode) open one port per author request.
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "kta:research" || !port.sender || port.sender.id !== chrome.runtime.id) return;
+  let open = true;
+  port.onDisconnect.addListener(() => { open = false; });
+  const send = (m) => { if (open) port.postMessage(m); };
+  port.onMessage.addListener(async (m) => {
+    if (!m || typeof m.token !== "string" || !m.token) return send({ ok: false, code: "zhihu", detail: "no token" });
+    try {
+      const entry = await research.analyzeAuthor(m.token, m.current || null, {
+        force: !!m.force,
+        priority: m.priority,
+        onStep: (step) => send({ step })
+      });
+      send({ ok: true, entry });
+    } catch (e) {
+      console.warn("[know-the-author] research failed", m.token, e);
+      send({ ok: false, code: (e && e.code) || "deepseek", detail: String((e && (e.detail ?? e.message)) || "") });
+    }
+    if (open) port.disconnect();
+  });
+});
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id) return false;
-  if (msg && msg.type === "kta:zhihuFetch") {
-    zhihuFetch(msg.url).then(sendResponse);
-    return true;
-  }
-  if (msg && msg.type === "kta:analyze") {
-    analyze(msg.payload).then(sendResponse);
-    return true; // async response
-  }
   if (msg && msg.type === "kta:openOptions") {
     chrome.runtime.openOptionsPage();
   }

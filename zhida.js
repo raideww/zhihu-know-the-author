@@ -13,7 +13,8 @@
   const LIST_GAP_MS = 3000;
   const MAX_TRIES = 10;
 
-  const core = createKtaCore((url) => chrome.runtime.sendMessage({ type: "kta:zhihuFetch", url }));
+  // The research runs in the service worker (core.js remote mode): one Zhihu rate limit for all tabs.
+  const core = createKtaCore(null, { remote: true });
   const { h, TYPE_CLASS } = core;
 
   // token -> { status: idle|loading|done|error, step, entry, code, facts }
@@ -95,7 +96,8 @@
   }
 
   // ---------- Analysis ----------
-  async function run(token, force = false) {
+  // priority: "click" for a tag the user pressed, "batch" for 全部分析 (a click jumps ahead of it)
+  async function run(token, force = false, priority = "click") {
     const st = state(token);
     if (st.status === "loading") return;
     Object.assign(st, { status: "loading", step: "准备中…" });
@@ -103,6 +105,7 @@
     try {
       st.entry = await core.analyzeAuthor(token, st.facts, {
         force,
+        priority,
         onStep: (t) => { st.step = t; paint(token); }
       });
       st.status = "done";
@@ -153,15 +156,18 @@
     }
     const panel = h("div", { class: "kta-z-panel" });
     const allBtn = h("button", { class: "kta-btn", type: "button" }, "全部分析");
+    // All authors start at once: the service worker loads them from Zhihu one request at a time and
+    // runs DeepSeek for one author while the next one loads. A 403 or a missing key fails all of them fast.
     allBtn.addEventListener("click", async () => {
       allBtn.disabled = true;
+      const jobs = [];
       for (const c of order) {
         const st = state(c.author.token);
         if (st.status === "done" || st.status === "loading") continue;
         openRow(panel, c.author.token, false);
-        const r = await run(c.author.token, st.status === "error");
-        if (r && (r.code === "blocked" || r.code === "nokey")) break;
+        jobs.push(run(c.author.token, st.status === "error", "batch"));
       }
+      await Promise.all(jobs);
       allBtn.disabled = false;
     });
     panel.append(h("div", { class: "kta-z-head" },
