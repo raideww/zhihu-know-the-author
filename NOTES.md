@@ -61,6 +61,17 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
   (`kta-btn`), result line "已分析 N 位作者：商家或品牌 3 · …". Styles in `content.css` are minimal: Tarlan to restyle.
 - 全部分析 sends every loaded answer at batch priority; each answer's card opens in its own `kta-box`.
 - `test/mock-question.html`: the bar with a fake Zhihu and DeepSeek, no key needed (open it from a static server at the repo root).
+- **More than the loaded answers** (04.12): Zhihu puts ~5 answers on the page and loads more on scroll. 全部分析 first reads
+  the question's answer list (`/api/v4/questions/{id}/feeds`, older `/answers` as fallback; 20 per click, one request,
+  port message `{op: "question", qid, next}` → `{ok, data: {answers, total, next, end}}`) and analyzes those authors too.
+  Answers off the page get their card as soon as Zhihu loads them (same cache key `token + answer id`).
+  A 403 on the list (anti-crawl 40362, seen without login) never sets the 15-minute block: the bar says
+  "知乎未允许读取更多回答" and works on the loaded answers. **Not yet checked live with a logged-in account.**
+- `card-contract:` new classes **`kta-q-more`** (line "未在本页加载：" with sellers/agencies whose answers are not on the
+  page yet) and **`kta-q-link`** (one link per answer, holding a `kta-type kta-t-*` label + name). Minimal styles: Tarlan to restyle.
+- **Fewer Zhihu requests per author:** the profile now asks for `articles_count` (`lib.js` PROFILE_INCLUDE). When the profile
+  says 0 articles (or 0 answers) that request is answered empty in the queue, without a call or a gap: most authors cost
+  2 requests (~3 s) instead of 3 (~4.5 s), so 20 authors in 全部分析 save ~30 s.
 
 ## Timeline
 

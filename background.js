@@ -113,6 +113,20 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onDisconnect.addListener(() => { open = false; });
   const send = (m) => { if (open) port.postMessage(m); };
   port.onMessage.addListener(async (m) => {
+    // 全部分析 on a question page: the question's answer list (more than the page has loaded)
+    if (m && m.op === "question") {
+      try {
+        const data = await research.questionAnswers(m.qid, {
+          next: m.next, limit: Math.min(20, Math.max(5, Number(m.limit) || 20)), title: m.title, priority: m.priority
+        });
+        send({ ok: true, data });
+      } catch (e) {
+        console.warn("[know-the-author] question answers failed", m.qid, e);
+        send({ ok: false, code: (e && e.code) || "zhihu", detail: String((e && (e.detail ?? e.message)) || "") });
+      }
+      if (open) port.disconnect();
+      return;
+    }
     if (!m || typeof m.token !== "string" || !m.token) return send({ ok: false, code: "zhihu", detail: "no token" });
     try {
       const entry = await research.analyzeAuthor(m.token, m.current || null, {

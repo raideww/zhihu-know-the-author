@@ -35,16 +35,22 @@ function load(chrome) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Fake Zhihu: records request order; 403 for tokens in `forbid`
-function fakeZhihu({ forbid = new Set() } = {}) {
+// Fake Zhihu: records request order; 403 for tokens in `forbid`; `profile` adds fields to every profile;
+// `question(url)` answers /questions/ requests
+function fakeZhihu({ forbid = new Set(), profile = {}, question = null } = {}) {
   const log = [];
   async function fetchRaw(url) {
+    if (url.includes("/questions/")) {
+      log.push({ kind: "question", url, at: Date.now() });
+      await sleep(ZHIHU_MS);
+      return question(url);
+    }
     const m = url.match(/\/members\/([^/?]+)(?:\/(answers|articles))?/);
     const token = decodeURIComponent(m[1]);
     log.push({ token, kind: m[2] || "profile", at: Date.now() });
     await sleep(ZHIHU_MS);
     if (forbid.has(token)) return { status: 403, contentType: "application/json", body: "{}" };
-    const body = m[2] ? { data: [], paging: { totals: 0 } } : { name: token, url_token: token };
+    const body = m[2] ? { data: [], paging: { totals: 0 } } : { name: token, url_token: token, ...profile };
     return { status: 200, contentType: "application/json", body: JSON.stringify(body) };
   }
   return { fetchRaw, log };
@@ -199,6 +205,74 @@ async function main() {
     assert.strictEqual(entry.result.type, "普通用户");
     assert.ok(steps.some((s) => s.startsWith("AI 分析中")), "progress steps reach the page");
     await assert.rejects(page.analyzeAuthor("bad", null), (e) => e.code === "blocked");
+  }
+
+  // 8. Profile says 0 articles: that request is skipped and costs no gap
+  {
+    const ctx = load(makeChrome());
+    const z = fakeZhihu({ profile: { answer_count: 12, articles_count: 0 } }), ds = fakeDeepSeek();
+    const core = ctx.createKtaCore(z.fetchRaw, { gapMs: GAP, analyzeRaw: ds.analyzeRaw });
+    const t0 = Date.now();
+    await Promise.all(tokens(4, "s").map((t) => core.analyzeAuthor(t, null, { priority: "batch" })));
+    const ms = Date.now() - t0;
+    assert.deepStrictEqual(z.log.map((x) => x.kind), ["profile", "answers", "profile", "answers", "profile", "answers", "profile", "answers"]);
+    for (let i = 1; i < z.log.length; i++) assert.ok(z.log[i].at - z.log[i - 1].at >= GAP - 2, "gap kept");
+    console.log(`4 authors without articles: ${z.log.length} Zhihu requests, ${ms} ms`);
+    // Both counts 0: only the profile
+    const z2 = fakeZhihu({ profile: { answer_count: 0, articles_count: 0 } });
+    const core2 = load(makeChrome()).createKtaCore(z2.fetchRaw, { gapMs: 1, analyzeRaw: ds.analyzeRaw });
+    const e = await core2.analyzeAuthor("empty", null);
+    assert.strictEqual(z2.log.length, 1);
+    assert.strictEqual(e.stats.total, 0);
+  }
+
+  // 9. Question answers: the API list beyond the loaded page, as page facts; paging; 403 never blocks
+  {
+    const answer = (id, token, extra = {}) => ({
+      type: "answer", id, content: `<p>回答 ${id} 加我微信</p><a data-draft-type="mcn-link-card" href="https://x">卡</a>`,
+      question: { title: "买什么笔记本" }, author: { id: `u${id}`, url_token: token, name: `N${id}`, headline: "购机咨询联系：moyu6860" }, ...extra
+    });
+    const json = (o, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(o) });
+    const z = fakeZhihu({ question: (url) => url.includes("cursor=2")
+      ? json({ data: [{ target_type: "answer", target: answer(3, "t3") }], paging: { is_end: true, totals: 3 } })
+      : json({ data: [{ target_type: "answer", target: answer(1, "t1") }, { target_type: "answer", target: answer(2, "", { author: { id: "0", url_token: "", name: "匿名用户" } }) },
+        { target_type: "question_ad", target: {} }],
+      paging: { is_end: false, totals: 3, next: "https://www.zhihu.com/api/v4/questions/42/feeds?cursor=2&limit=20" } }) });
+    const chrome = makeChrome();
+    const core = load(chrome).createKtaCore(z.fetchRaw, { gapMs: 1, analyzeRaw: fakeDeepSeek().analyzeRaw });
+    const r = await core.questionAnswers("42");
+    assert.strictEqual(r.answers.length, 2);
+    assert.strictEqual(r.total, 3);
+    assert.strictEqual(r.end, false);
+    const [a1, anon] = r.answers;
+    assert.strictEqual(a1.answer_id, "1");
+    assert.strictEqual(a1.author.url_token, "t1");
+    assert.strictEqual(a1.card_count, 1);
+    assert.ok(a1.contacts.keywords.includes("微信"));
+    assert.ok(a1.contacts_in_signature.length > 0);
+    assert.strictEqual(anon.author.url_token, null);
+    const r2 = await core.questionAnswers("42", { next: r.next });
+    assert.deepStrictEqual(r2.answers.map((a) => a.answer_id), ["3"]);
+    assert.strictEqual(r2.end, true);
+    // A next URL for another question is not followed
+    await core.questionAnswers("42", { next: "https://www.zhihu.com/api/v4/members/x" });
+    assert.ok(z.log.at(-1).url.includes("/questions/42/feeds?include="));
+
+    // 403 (anti-crawl 40362): unsupported, no 15-minute block
+    const zb = fakeZhihu({ question: () => json({ error: { code: 40362 } }, 403) });
+    const cb = makeChrome();
+    const coreB = load(cb).createKtaCore(zb.fetchRaw, { gapMs: 1, analyzeRaw: fakeDeepSeek().analyzeRaw });
+    await assert.rejects(coreB.questionAnswers("42"), (e) => e.code === "unsupported");
+    assert.ok(!cb.store.ktaBlockUntil, "no block after a 403 on the answer list");
+    assert.strictEqual(zb.log.length, 1, "no second try after a 403");
+
+    // feeds gone (404): the older /answers list is used
+    const zf = fakeZhihu({ question: (url) => url.includes("/feeds") ? json({}, 404)
+      : json({ data: [answer(7, "t7")], paging: { is_end: true, totals: 1 } }) });
+    const coreF = load(makeChrome()).createKtaCore(zf.fetchRaw, { gapMs: 1, analyzeRaw: fakeDeepSeek().analyzeRaw });
+    const rf = await coreF.questionAnswers("42");
+    assert.deepStrictEqual(rf.answers.map((a) => a.answer_id), ["7"]);
+    assert.strictEqual(zf.log.length, 2);
   }
 
   console.log("core.test.js: all passed");

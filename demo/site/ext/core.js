@@ -58,7 +58,9 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   // The gap is waited first and the job picked after it, so a click that arrives during the gap wins.
   // After a 403 every queued request fails at once instead of each waiting its turn.
   const PRIORITY = { prefetch: -1, batch: 0, click: 1 };
-  const queue = []; // { prio, seq, token, run, resolve, reject }
+  // skip(): checked when the job's turn comes; a value instead of undefined answers the job without a request
+  // and without using the gap (the next request goes at once).
+  const queue = []; // { prio, seq, token, run, skip, resolve, reject }
   let queueSeq = 0;
   let pumping = false;
   let lastAt = 0;
@@ -86,6 +88,8 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
           if (a.prio > b.prio || (a.prio === b.prio && a.seq < b.seq)) best = i;
         }
         const job = queue.splice(best, 1)[0];
+        const skipped = job.skip ? job.skip() : undefined;
+        if (skipped !== undefined) { job.resolve(skipped); continue; }
         lastAt = Date.now();
         try { job.resolve(await job.run()); } catch (e) { job.reject(e); }
       }
@@ -100,7 +104,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   }
 
   // optional: a 403 means "not available" for this call only and never blocks other requests
-  function zhihuFetchJson(path, { optional = false, token = null, prio = PRIORITY.click } = {}) {
+  function zhihuFetchJson(path, { optional = false, token = null, prio = PRIORITY.click, skip = null } = {}) {
     const run = async () => {
       const res = await fetchRaw(ZHIHU + path);
       if (res.status === 403) {
@@ -114,7 +118,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
       return (res.contentType || "").includes("json") ? JSON.parse(res.body) : res.body;
     };
     return new Promise((resolve, reject) => {
-      queue.push({ prio, seq: queueSeq++, token, run, resolve, reject });
+      queue.push({ prio, seq: queueSeq++, token, run, skip, resolve, reject });
       pump();
     });
   }
@@ -220,11 +224,20 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
     const partial = partialData.get(token);
     if (partial && !force && Date.now() - partial.ts < PARTIAL_TTL) return partial.base;
     // All three requests join the queue at once; the queue spaces them out. Errors are read in order.
+    // The profile comes first and carries answer_count / articles_count: when it says 0, that request is
+    // answered empty when its turn comes, with no Zhihu call and no gap. Most authors write no articles,
+    // so a typical author costs 2 requests (~3 s of gaps) instead of 3 (~4.5 s).
     const q = { token, prio };
+    let profileSeen; // raw profile once it has arrived (undefined until then: fetch as usual)
+    const none = (...keys) => () => {
+      if (!profileSeen) return undefined;
+      const n = keys.map((k) => profileSeen[k]).find((v) => v != null);
+      return n === 0 ? { data: [], paging: { totals: 0, is_end: true } } : undefined;
+    };
     onStep && onStep(L("读取作者资料…"));
-    const pProfile = fetchProfile(token, q);
-    const pHistory = fetchHistory(token, q);
-    const pArticles = fetchArticles(token, q);
+    const pProfile = fetchProfile(token, q).then((p) => { profileSeen = p || null; return p; });
+    const pHistory = fetchHistory(token, { ...q, skip: none("answer_count", "answerCount") });
+    const pArticles = fetchArticles(token, { ...q, skip: none("articles_count", "articlesCount") });
     pHistory.catch(() => {});
     pArticles.catch(() => {});
     const profile = await pProfile;
@@ -286,6 +299,82 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
     try { return await p; } finally { if (inFlight.get(key) === p) inFlight.delete(key); }
   }
 
+  // ---------- Answers of a question beyond the few Zhihu has put on the page ----------
+  // A question page shows ~5 answers and loads more on scroll; 全部分析 reads the question's answer list
+  // itself so it sees the top answers, not only what the user has scrolled past.
+  // One request per page of answers. Optional: a 403 (Zhihu's anti-crawl 40362 or a signed endpoint) means
+  // "not available" and never sets the 15-minute block; the page then falls back to its loaded answers.
+  const ANSWER_INCLUDE = "data[*].content,excerpt,voteup_count,created_time,question;data[*].author.badge[*].topics,badge_v2";
+  function questionPaths(qid, limit) {
+    const inc = encodeURIComponent(ANSWER_INCLUDE);
+    return [
+      // What zhihu.com itself uses now; the older /answers list is tried if this one is gone (404 etc.)
+      `/api/v4/questions/${qid}/feeds?include=${inc}&limit=${limit}&offset=0&order=default&platform=desktop`,
+      `/api/v4/questions/${qid}/answers?include=${inc}&limit=${limit}&offset=0&sort_by=default&platform=desktop`
+    ];
+  }
+
+  // One answer from the API -> the same facts content.js reads from the page (collectFacts), so a verdict
+  // made here is the one the answer's own button finds later (same cache key: token + answer id).
+  function answerFacts(a, title) {
+    const u = a.author || {};
+    const token = u.url_token && String(u.id) !== "0" ? u.url_token : null; // anonymous: no token
+    const html = a.content || a.excerpt || "";
+    const text = KTA.htmlToText(html);
+    const scan = KTA.scanHtml(html);
+    const contacts = KTA.findContacts(text);
+    const sign = KTA.findProfileContacts(u.headline || "");
+    const v2 = u.badge_v2 || {};
+    const badges = [].concat(v2.detail_badges || [], u.badge || []).map((b) => b.description || b.title).filter(Boolean);
+    return {
+      kind: "回答",
+      answer_id: String(a.id),
+      question: KTA.short((a.question && a.question.title) || title || "", 100),
+      text: KTA.short(text, 1500),
+      author: {
+        url_token: token,
+        name: u.name || "",
+        headline: KTA.short(u.headline || "", 100),
+        verification: KTA.short([...new Set(badges)].join("，"), 100)
+      },
+      product_cards: scan.cards ? [`${scan.cards} 张`] : [],
+      external_links: scan.domains.slice(0, 5),
+      contacts: { keywords: contacts.keywords, phones: contacts.phones, emails: contacts.emails, snippets: contacts.snippets },
+      contacts_in_signature: sign.found ? sign.snippets : [],
+      card_count: scan.cards
+    };
+  }
+
+  // next: paging.next of the previous call (a path under this question), or null for the first page.
+  // -> { answers: [facts], total, next, end }
+  async function questionAnswers(qid, { next = null, limit = 20, title = "", priority = "batch" } = {}) {
+    qid = String(qid || "");
+    if (!/^\d+$/.test(qid)) throw new KtaError("zhihu", "bad question id");
+    if (preflight) await preflight();
+    const q = { optional: true, prio: PRIORITY[priority] ?? PRIORITY.batch };
+    const nextPath = next && String(next).replace(/^https?:\/\/(www\.)?zhihu\.com/, "");
+    const paths = nextPath && nextPath.startsWith(`/api/v4/questions/${qid}/`) ? [nextPath] : questionPaths(qid, limit);
+    let res = null;
+    for (const path of paths) {
+      try {
+        res = await zhihuFetchJson(path, q);
+        if (res && Array.isArray(res.data)) break;
+        res = null;
+      } catch (e) {
+        // blocked (set earlier) and unsupported (403) stop here; another error tries the older list
+        if (e.code === "blocked" || e.code === "unsupported") throw e;
+      }
+    }
+    if (!res) throw new KtaError("unsupported", "question answers");
+    const answers = res.data
+      .filter((d) => !d.target_type || d.target_type === "answer")
+      .map((d) => d.target || d)
+      .filter((a) => a && a.id != null && (!a.type || a.type === "answer"))
+      .map((a) => answerFacts(a, title));
+    const p = res.paging || {};
+    return { answers, total: p.totals ?? null, next: p.is_end ? null : (p.next || null), end: !!p.is_end || !p.next };
+  }
+
   // ---------- Remote mode: the research runs in the service worker ----------
   // One port per request: {step} messages while it runs, then {ok, entry} or {ok: false, code, detail}.
   // If the page goes away the service worker still finishes and caches the result.
@@ -303,6 +392,23 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
         if (!settled) reject(new KtaError("deepseek", "service worker disconnected"));
       });
       port.postMessage({ token, current: current || null, force: !!force, priority });
+    });
+  }
+
+  function remoteQuestion(qid, opts = {}) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const port = chrome.runtime.connect({ name: "kta:research" });
+      port.onMessage.addListener((m) => {
+        if (m && m.step != null) return;
+        settled = true;
+        if (m && m.ok) resolve(m.data);
+        else reject(new KtaError((m && m.code) || "zhihu", m && m.detail));
+      });
+      port.onDisconnect.addListener(() => {
+        if (!settled) reject(new KtaError("zhihu", "service worker disconnected"));
+      });
+      port.postMessage({ op: "question", qid, next: opts.next || null, limit: opts.limit, title: opts.title || "", priority: opts.priority });
     });
   }
 
@@ -398,6 +504,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
     setZhihuGap: (ms) => { ZHIHU_GAP_MS = Math.min(5000, Math.max(300, Number(ms) || 1500)); },
     MSG, KtaError, TYPE_CLASS, h, getCached, statsLine,
     analyzeAuthor: remote ? remoteAnalyze : analyzeAuthor,
+    questionAnswers: remote ? remoteQuestion : questionAnswers,
     renderLoading, renderResult, renderError
   };
 }

@@ -85,6 +85,11 @@
     try {
       const entry = await analyzeAuthor(token, current, { force, priority, onStep: (t) => renderLoading(box, t) });
       renderResult(box, token, entry);
+      // A single click on a question page counts in the bar's result line too
+      if (qs && qs.qid === questionId() && answerEl.closest && answerEl.closest(".AnswerItem")) {
+        markDone(qs, factsOf(answerEl.closest(".AnswerItem")).answer_id, token, entry);
+        paintBar();
+      }
       return { token, entry };
     } catch (e) {
       console.warn("[know-the-author]", e);
@@ -103,7 +108,7 @@
   // Facts visible on the page, shown at once with no request and no AI.
   // Only facts that are present: no chip does not mean "clean" (the author may sell in other answers).
   function pageChips(answerEl) {
-    const f = collectFacts(answerEl);
+    const f = answerEl.classList.contains("AnswerItem") ? factsOf(answerEl) : collectFacts(answerEl);
     const chips = [];
     if (f.card_count) chips.push(`本${f.kind}有 ${f.card_count} 张商品卡片`);
     if (f.contacts_in_signature.length) chips.push("签名含联系方式或合作信息");
@@ -132,19 +137,28 @@
     else answerEl.append(wrap);
   }
 
-  // ---------- Question bar: page facts at once, then 全部分析 for every author on the page ----------
-  // Line 1 (no requests, no AI): how many loaded answers carry product cards or contacts in the signature.
-  // 全部分析 sends every loaded answer to the service worker at batch priority: Zhihu loads one request at
-  // a time, DeepSeek runs for one author while the next loads, a click on one answer goes first.
-  // Answers Zhihu loads later (scrolling) are counted and can be added with the same button.
-  const questionId = () => (location.pathname.match(/^\/question\/(\d+)/) || [])[1] || null;
-  const analyzed = new WeakSet(); // answer elements already sent by 全部分析
-  const verdicts = new Map();     // token -> type, for the summary line (one vote per author)
-  let batchRunning = false;
-  let batchRan = false;           // a WeakSet has no size: remember that 全部分析 ran once
-  let batchStop = null;           // error code that stopped the last batch (blocked, nokey)
-
+  // ---------- Question bar: page facts at once, then 全部分析 for the question's top answers ----------
+  // Zhihu puts only ~5 answers on the page and loads more on scroll, so the bar does not stop at what is
+  // loaded: 全部分析 also reads the question's answer list (20 per click, one Zhihu request) through the
+  // service worker and analyzes those authors too. Answers off the page get their card as soon as Zhihu
+  // loads them (same cache key), and the result line covers all of them.
+  // If Zhihu refuses the list (anti-crawl 403), the bar says so and works on the loaded answers only.
+  // Line 1 (no requests, no AI until the click): product cards and contacts in signatures.
+  const BATCH = 20;
   const TYPE_ORDER = ["商家或品牌", "疑似机构", "专业人士", "普通用户"];
+  const FLAGGED = new Set(["商家或品牌", "疑似机构"]);
+  const questionId = () => (location.pathname.match(/^\/question\/(\d+)/) || [])[1] || null;
+
+  // One state per question. items: answer id -> { facts, state: "new" | "running" | "done" | "failed" | "anon", entry }
+  // Insertion order = page answers first, then the API's ranking.
+  let qs = null;
+  function questionState(qid) {
+    if (!qs || qs.qid !== qid) {
+      qs = { qid, items: new Map(), verdicts: new Map(), running: false, ran: false, stop: null,
+        next: null, end: false, total: null, noApi: false };
+    }
+    return qs;
+  }
 
   function answerList() {
     return [...document.querySelectorAll(".AnswerItem")].filter((el) => el.querySelector(".kta-box"));
@@ -152,9 +166,19 @@
 
   // Page facts per answer element, read once (innerText forces layout; scan runs on every DOM change)
   const factsCache = new WeakMap();
+  let elSeq = 0;
   function factsOf(el) {
-    if (!factsCache.has(el)) factsCache.set(el, collectFacts(el));
+    if (!factsCache.has(el)) {
+      const f = collectFacts(el);
+      if (!f.answer_id) f.answer_id = `el${++elSeq}`; // no id on the element: still one item per element
+      factsCache.set(el, f);
+    }
     return factsCache.get(el);
+  }
+
+  function boxOf(id) {
+    const el = answerList().find((a) => factsOf(a).answer_id === id);
+    return el ? el.querySelector(".kta-box") : null;
   }
 
   // Writing the same text again would still be a DOM change and wake the MutationObserver: an endless loop
@@ -162,82 +186,176 @@
     if (el.textContent !== text) el.textContent = text;
   }
 
-  function factsLine(answers) {
-    let cards = 0, signs = 0;
-    for (const el of answers) {
+  // "共 312 个回答" from the page, before the API has said it
+  function pageTotal() {
+    const meta = document.querySelector('meta[itemprop="answerCount"]');
+    const raw = (meta && meta.content) || (document.querySelector(".List-headerText") || {}).textContent || "";
+    const m = String(raw).replace(/,/g, "").match(/(\d+)/);
+    return m ? Number(m[1]) : null;
+  }
+
+  function markDone(s, id, token, entry) {
+    const it = s.items.get(id) || { facts: null };
+    s.items.set(id, { ...it, state: "done", entry });
+    s.verdicts.set(token, entry.result.type);
+  }
+
+  // Register loaded answers; an answer analyzed while off the page gets its card when Zhihu loads it
+  function syncPage(s) {
+    for (const el of answerList()) {
       const f = factsOf(el);
+      const it = s.items.get(f.answer_id);
+      if (!it) { s.items.set(f.answer_id, { facts: f, state: "new" }); continue; }
+      const box = el.querySelector(".kta-box");
+      if (box.childElementCount) continue;
+      if (it.state === "done") { box.hidden = false; renderResult(box, f.author.url_token, it.entry); }
+      else if (it.state === "running") { box.hidden = false; renderLoading(box, "分析中…"); }
+    }
+  }
+
+  const pendingItems = (s) => [...s.items].filter(([, it]) => it.state === "new" || it.state === "failed");
+
+  function factsLine(s) {
+    let cards = 0, signs = 0;
+    for (const { facts: f } of s.items.values()) {
+      if (!f) continue;
       if (f.card_count) cards++;
       if (f.contacts_in_signature.length) signs++;
     }
-    const parts = [`本页已加载 ${answers.length} 个回答`];
+    const total = s.total ?? pageTotal();
+    const parts = [s.ran && !s.noApi
+      ? `已读取 ${s.items.size} 个回答${total > s.items.size ? `（共 ${total} 个）` : ""}`
+      : `本页已加载 ${s.items.size} 个回答${total > s.items.size ? `（共 ${total} 个）` : ""}`];
     if (cards) parts.push(`${cards} 个带商品卡片`);
     if (signs) parts.push(`${signs} 个作者签名含联系方式`);
     return parts.join(" · ");
   }
 
-  function resultLine() {
-    if (!verdicts.size) return "";
+  function resultLine(s) {
+    if (!s.verdicts.size) return "";
     const n = new Map();
-    for (const t of verdicts.values()) n.set(t, (n.get(t) || 0) + 1);
+    for (const t of s.verdicts.values()) n.set(t, (n.get(t) || 0) + 1);
     const parts = TYPE_ORDER.filter((t) => n.get(t)).map((t) => `${t} ${n.get(t)}`);
-    return `已分析 ${verdicts.size} 位作者：${parts.join(" · ")}`;
+    return `已分析 ${s.verdicts.size} 位作者：${parts.join(" · ")}`;
+  }
+
+  // Sellers and agencies whose answers are not on the page yet: a link to each answer
+  function paintMore(s, el) {
+    const off = [...s.items].filter(([id, it]) => it.state === "done" && FLAGGED.has(it.entry.result.type) && !boxOf(id));
+    const key = off.map(([id]) => id).join(",");
+    if (el.dataset.key === key) return; // rebuild only on change (MutationObserver loop)
+    el.dataset.key = key;
+    el.hidden = !off.length;
+    el.replaceChildren(...(off.length ? [h("span", {}, "未在本页加载："), ...off.slice(0, 10).map(([id, it]) =>
+      h("a", { class: "kta-q-link", href: `https://www.zhihu.com/question/${s.qid}/answer/${encodeURIComponent(id)}`, target: "_blank", rel: "noopener" },
+        h("span", { class: `kta-type ${core.TYPE_CLASS[it.entry.result.type] || "kta-t-unknown"}` }, it.entry.result.type),
+        it.entry.name || (it.facts && it.facts.author.name) || ""))] : []));
   }
 
   function paintBar() {
     const bar = document.querySelector(".kta-q-bar");
-    if (!bar) return;
-    const answers = answerList();
-    const pending = answers.filter((el) => !analyzed.has(el)).length;
-    setText(bar.querySelector(".kta-q-facts"), factsLine(answers));
+    if (!bar || !qs) return;
+    const s = qs;
+    syncPage(s);
+    const pending = pendingItems(s).length;
+    const total = s.total ?? pageTotal();
+    const more = !s.noApi && !s.end && !(total != null && s.items.size >= total);
+    setText(bar.querySelector(".kta-q-facts"), factsLine(s));
     const btn = bar.querySelector(".kta-btn");
-    btn.disabled = batchRunning || !pending;
-    setText(btn, batchRunning ? "分析中…" : !pending ? "已全部分析" : batchRan ? `继续分析 ${pending} 个回答` : `全部分析（${pending}）`);
+    btn.disabled = s.running || (!pending && !more);
+    setText(btn, s.running ? "分析中…"
+      : !s.ran ? (!more ? `全部分析（${pending}）` : total == null ? "全部分析"
+        : total > pending ? `全部分析（前 ${Math.min(total, Math.max(BATCH, pending))} 个回答）` : `全部分析（${pending}）`)
+      : pending ? `继续分析 ${pending} 个回答`
+      : more ? `再分析 ${BATCH} 个回答`
+      : "已全部分析");
     const res = bar.querySelector(".kta-q-result");
-    const stop = batchStop && core.MSG[batchStop];
-    setText(res, [resultLine(), stop].filter(Boolean).join(" · "));
+    const note = s.noApi ? "知乎未允许读取更多回答，只分析了本页已加载的" : "";
+    setText(res, [resultLine(s), s.stop && core.MSG[s.stop], note].filter(Boolean).join(" · "));
     res.hidden = !res.textContent;
+    paintMore(s, bar.querySelector(".kta-q-more"));
+  }
+
+  async function loadMore(s) {
+    try {
+      const title = (document.querySelector(".QuestionHeader-title") || {}).innerText || "";
+      const r = await core.questionAnswers(s.qid, { next: s.next, limit: BATCH, title, priority: "batch" });
+      for (const f of r.answers) if (!s.items.has(f.answer_id)) s.items.set(f.answer_id, { facts: f, state: "new" });
+      s.next = r.next;
+      s.end = r.end;
+      if (r.total != null) s.total = r.total;
+    } catch (e) {
+      console.warn("[know-the-author] question answers", e);
+      if (e.code === "blocked" || e.code === "nokey") s.stop = e.code;
+      else s.noApi = true; // 403 / no list: the loaded answers only, and no more tries on this page
+    }
+  }
+
+  async function runItem(s, id, it) {
+    const token = it.facts.author.url_token;
+    let box = boxOf(id);
+    if (box) box.hidden = false;
+    if (!token) {
+      it.state = "anon";
+      if (box) renderError(box, "anon");
+      return;
+    }
+    it.state = "running";
+    if (box) renderLoading(box, "准备中…");
+    try {
+      const entry = await analyzeAuthor(token, it.facts, {
+        priority: "batch", onStep: (t) => { const b = boxOf(id); if (b) renderLoading(b, t); }
+      });
+      markDone(s, id, token, entry);
+      box = boxOf(id);
+      if (box) renderResult(box, token, entry);
+    } catch (e) {
+      console.warn("[know-the-author]", e);
+      it.state = "failed"; // the button sends it again
+      if (e.code === "blocked" || e.code === "nokey") s.stop = e.code;
+      box = boxOf(id);
+      const el = box && box.closest(".AnswerItem");
+      if (box) renderError(box, e.code || "zhihu", () => onClick(el, box, true));
+    }
   }
 
   async function runAll() {
-    if (batchRunning) return;
-    batchRunning = true;
-    batchRan = true;
-    batchStop = null;
-    const jobs = answerList().filter((el) => !analyzed.has(el));
-    jobs.forEach((el) => analyzed.add(el));
+    const s = qs;
+    if (!s || s.running) return;
+    const first = !s.ran;
+    s.running = true;
+    s.ran = true;
+    s.stop = null;
+    syncPage(s);
     paintBar();
-    await Promise.all(jobs.map(async (el) => {
-      const box = el.querySelector(".kta-box");
-      box.hidden = false;
-      const r = await onClick(el, box, false, "batch");
-      if (r.entry) verdicts.set(r.token, r.entry.result.type);
-      else if (r.code === "blocked" || r.code === "nokey") batchStop = r.code;
-      // Failed answers can be sent again with the button
-      if (!r.entry && r.code !== "anon") analyzed.delete(el);
+    // The list first (one request): then every author, page answers first, goes into the queue in order
+    const total = s.total ?? pageTotal();
+    const known = total != null && s.items.size >= total;
+    if (!s.noApi && !s.end && !known && (first || !pendingItems(s).length)) {
+      await loadMore(s);
       paintBar();
-    }));
-    batchRunning = false;
+    }
+    if (!s.stop) await Promise.all(pendingItems(s).map(([id, it]) => runItem(s, id, it).then(paintBar)));
+    s.running = false;
     paintBar();
   }
 
   function attachBar() {
     const qid = questionId();
     const old = document.querySelector(".kta-q-bar");
-    if (old && old.dataset.qid !== qid) {
-      old.remove();
-      verdicts.clear();
-      batchStop = null;
-      batchRan = false;
-    }
-    if (!qid || document.querySelector(".kta-q-bar")) return;
+    if (old && old.dataset.qid !== qid) old.remove();
+    if (!qid) return;
+    questionState(qid);
+    if (document.querySelector(".kta-q-bar")) return;
     const column = document.querySelector(".Question-mainColumn");
     if (!column) return;
     const btn = h("button", { class: "kta-btn", type: "button" }, "全部分析");
     btn.addEventListener("click", (ev) => { ev.stopPropagation(); runAll(); });
     const bar = h("div", { class: "kta-q-bar", "data-qid": qid },
       h("div", { class: "kta-q-line" },
-        h("span", { class: "kta-q-facts", title: "来自页面，未经 AI 判断" }), btn),
-      h("div", { class: "kta-q-result" }));
+        h("span", { class: "kta-q-facts", title: "来自页面和知乎回答列表，未经 AI 判断" }), btn),
+      h("div", { class: "kta-q-result" }),
+      h("div", { class: "kta-q-more", hidden: "" }));
     column.prepend(bar);
   }
 
