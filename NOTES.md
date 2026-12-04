@@ -39,6 +39,17 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
 - Demo game, not the card: tag class **`tag unsure`** ("AI wasn't sure", the AI said 无法判断 and it is not scored). Grey via `var(--unsure, #8a94a6)` until `style.css` styles it. (PR #8)
 - PR #8 changes **what the card says** (prompt: selling signals beat a credential; the "无法判断 only with < 5 answers" part is replaced by the decision above), not its fields. Needs to be settled before the 04.12 freeze.
 
+## Research engine (Amir, 04.12, branch `amir/parallel-research`)
+
+- The author research (Zhihu queue, cache, DeepSeek call) runs **once, in the service worker** for all tabs.
+  `content.js` and `zhida.js` call `createKtaCore(null, { remote: true })`; `analyzeAuthor` then talks to
+  `background.js` over a `kta:research` port (`{step}` messages, then `{ok, entry}` / `{ok:false, code}`).
+  The messages `kta:zhihuFetch` and `kta:analyze` are gone. The demo site keeps the local mode (unchanged).
+- `analyzeAuthor(token, current, { onStep, force, priority })`, `priority` = `"click"` (default) | `"batch"` | `"prefetch"`.
+  Zhihu stays 1 request / 1.5 s (one queue for the whole browser); a click goes ahead of 全部分析.
+- Up to 4 DeepSeek calls at once: a batch's AI runs while the next author loads. 全部分析 starts all authors at once.
+- No key: the error comes before any Zhihu request.
+
 ## Timeline
 
 - **04.12** — concept frozen (Amir + Ilya). After that UI is not redrawn because of concept changes.
