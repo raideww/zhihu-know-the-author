@@ -319,9 +319,15 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
     if (k) { e.preventDefault(); if (performance.now() - t0 > 500) go(cur + k); }
     else if (e.key === "Home") { e.preventDefault(); go(0); } else if (e.key === "End") { e.preventDefault(); go(slides.length - 1); }
   });
+  // In-page links (Download, hero button) go through the pager too: one smooth glide to the exact slide.
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest('a[href^="#"]');
+    const i = a && on() ? slides.indexOf(document.querySelector(a.getAttribute("href"))) : -1;
+    if (i >= 0) { e.preventDefault(); go(i); history.replaceState(null, "", a.getAttribute("href")); }
+  });
   addEventListener("scroll", () => { clearTimeout(tm); tm = setTimeout(sync, 200); }, { passive: true });
   addEventListener("resize", () => { sync(); if (on()) go(cur, true); });
-  sync();
+  sync(); mark();
 })();
 </script>
 </body>
