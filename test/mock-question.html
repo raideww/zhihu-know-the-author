@@ -1,0 +1,101 @@
+<!doctype html>
+<!-- Manual check of the question bar (content.js) without Zhihu or a DeepSeek key.
+     Run a static server at the repo root (e.g. python3 -m http.server 8766) and open
+     http://localhost:8766/test/mock-question.html — the page moves itself to /question/123.
+     Fake Zhihu: 0.3 s gap; fake DeepSeek: 1.5–3 s. ?block=1 makes Zhihu answer 403. -->
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Mock question page</title>
+<link rel="stylesheet" href="/content.css">
+<style>
+  body { background: #f6f6f6; font-family: -apple-system, "PingFang SC", sans-serif; margin: 0; }
+  .QuestionHeader-title { font-size: 22px; padding: 16px; margin: 0; background: #fff; }
+  .Question-mainColumn { max-width: 694px; margin: 10px auto; }
+  .AnswerItem { background: #fff; padding: 16px; margin-bottom: 10px; border-radius: 4px; }
+  .AuthorInfo { font-weight: 600; margin-bottom: 6px; }
+  .AuthorInfo-badgeText { font-weight: 400; color: #8590a6; font-size: 13px; margin-left: 6px; }
+  .ContentItem-actions { color: #8590a6; font-size: 13px; margin-top: 8px; }
+  [data-draft-type="mcn-link-card"] { border: 1px solid #eee; padding: 6px; margin: 6px 0; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1 class="QuestionHeader-title">6000 元预算买什么笔记本？</h1>
+<div class="Question-mainColumn"></div>
+<script>
+  history.replaceState(null, "", "/question/123" + location.search);
+  const BLOCK = new URLSearchParams(location.search).has("block");
+  // [token, name, signature, text, product cards, AI type]
+  const AUTHORS = [
+    ["seller1", "数码小王", "笔记本选购咨询联系：wx1234ab", "推荐这款，点下面卡片购买支持一下。", 3, "商家或品牌"],
+    ["normal1", "路人甲", "普通上班族", "我用的是三年前的旧款，够用。", 0, "普通用户"],
+    ["agency1", "留学顾问", "某某教育", "我们机构每年帮很多同学……", 0, "疑似机构"],
+    ["pro1", "硬件工程师", "某厂硬件工程师", "从散热设计看，这两款差别在……", 0, "专业人士"],
+    ["seller1", "数码小王", "笔记本选购咨询联系：wx1234ab", "第二个回答，同一个作者。", 1, "商家或品牌"],
+    [null, "匿名用户", "", "匿名回答。", 0, null],
+    ["seller2", "好物推荐", "商务合作看简介", "这几款都不错，链接在卡片里。", 2, "商家或品牌"]
+  ];
+  const col = document.querySelector(".Question-mainColumn");
+  AUTHORS.forEach(([token, name, sign, text, cards], i) => {
+    const el = document.createElement("div");
+    el.className = "AnswerItem";
+    el.setAttribute("data-zop", JSON.stringify({ itemId: String(1000 + i), authorName: name }));
+    el.innerHTML = `<div class="AuthorInfo">${token ? `<meta itemprop="url" content="https://www.zhihu.com/people/${token}">` : ""}${name}<span class="AuthorInfo-badgeText">${sign}</span></div>
+      <div class="RichContent-inner"><div class="RichText">${text}${'<div data-draft-type="mcn-link-card">商品卡片</div>'.repeat(cards)}</div></div>
+      <div class="ContentItem-actions">赞同 · 评论</div>`;
+    col.append(el);
+  });
+  const TYPE = Object.fromEntries(AUTHORS.filter((a) => a[0]).map((a) => [a[0], a[5]]));
+
+  // chrome shim: in-memory storage; runtime.connect talks to an engine built from the same core.js,
+  // playing the service worker (background.js) with a fake Zhihu and DeepSeek.
+  const store = {};
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let engine = null;
+  window.zhihuLog = [];
+  window.chrome = {
+    storage: { local: {
+      get: async (k) => (typeof k === "string" ? { [k]: store[k] } : Object.fromEntries([].concat(k || Object.keys(store)).map((x) => [x, store[x]]))),
+      set: async (o) => { Object.assign(store, o); },
+      remove: async (ks) => { [].concat(ks).forEach((k) => delete store[k]); }
+    } },
+    runtime: {
+      sendMessage: async () => null,
+      connect() {
+        engine = engine || createKtaCore(async (url) => {
+          const m = url.match(/\/members\/([^/?]+)(?:\/(answers|articles))?/);
+          window.zhihuLog.push({ token: m[1], kind: m[2] || "profile", at: Date.now() });
+          await sleep(150);
+          if (BLOCK) return { status: 403, contentType: "application/json", body: "{}" };
+          const body = m[2] ? { data: [], paging: { totals: 0 } } : { name: m[1], url_token: m[1] };
+          return { status: 200, contentType: "application/json", body: JSON.stringify(body) };
+        }, {
+          gapMs: 300,
+          analyzeRaw: async (payload) => {
+            await sleep(1500 + Math.random() * 1500);
+            return { ok: true, result: { type: TYPE[payload.author.url_token], confidence: "medium", why: "（模拟结果）", signals: [] } };
+          }
+        });
+        const L = [], D = [];
+        let open = true;
+        const send = (m) => open && setTimeout(() => L.forEach((f) => f(m)));
+        return {
+          onMessage: { addListener: (f) => L.push(f) },
+          onDisconnect: { addListener: (f) => D.push(f) },
+          postMessage: async (m) => {
+            try {
+              const entry = await engine.analyzeAuthor(m.token, m.current, { force: m.force, priority: m.priority, onStep: (step) => send({ step }) });
+              send({ ok: true, entry });
+            } catch (e) { send({ ok: false, code: e.code, detail: String(e.detail || "") }); }
+            setTimeout(() => { open = false; D.forEach((f) => f()); }, 5);
+          }
+        };
+      }
+    }
+  };
+</script>
+<script src="/lib.js"></script>
+<script src="/core.js"></script>
+<script src="/content.js"></script>
+</body>
+</html>

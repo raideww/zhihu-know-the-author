@@ -73,17 +73,23 @@
     };
   }
 
-  async function onClick(answerEl, box, force = false) {
+  // Returns { token, entry } on success, { token, code } on failure; the card is drawn in box either way.
+  async function onClick(answerEl, box, force = false, priority = "click") {
     const current = collectFacts(answerEl);
     const token = current.author.url_token;
-    if (!token) return renderError(box, "anon");
+    if (!token) {
+      renderError(box, "anon");
+      return { token: null, code: "anon" };
+    }
     renderLoading(box, "准备中…");
     try {
-      const entry = await analyzeAuthor(token, current, { force, onStep: (t) => renderLoading(box, t) });
+      const entry = await analyzeAuthor(token, current, { force, priority, onStep: (t) => renderLoading(box, t) });
       renderResult(box, token, entry);
+      return { token, entry };
     } catch (e) {
       console.warn("[know-the-author]", e);
       renderError(box, e.code || "zhihu", () => onClick(answerEl, box, true));
+      return { token, code: e.code || "zhihu" };
     }
   }
 
@@ -126,10 +132,123 @@
     else answerEl.append(wrap);
   }
 
+  // ---------- Question bar: page facts at once, then 全部分析 for every author on the page ----------
+  // Line 1 (no requests, no AI): how many loaded answers carry product cards or contacts in the signature.
+  // 全部分析 sends every loaded answer to the service worker at batch priority: Zhihu loads one request at
+  // a time, DeepSeek runs for one author while the next loads, a click on one answer goes first.
+  // Answers Zhihu loads later (scrolling) are counted and can be added with the same button.
+  const questionId = () => (location.pathname.match(/^\/question\/(\d+)/) || [])[1] || null;
+  const analyzed = new WeakSet(); // answer elements already sent by 全部分析
+  const verdicts = new Map();     // token -> type, for the summary line (one vote per author)
+  let batchRunning = false;
+  let batchRan = false;           // a WeakSet has no size: remember that 全部分析 ran once
+  let batchStop = null;           // error code that stopped the last batch (blocked, nokey)
+
+  const TYPE_ORDER = ["商家或品牌", "疑似机构", "专业人士", "普通用户"];
+
+  function answerList() {
+    return [...document.querySelectorAll(".AnswerItem")].filter((el) => el.querySelector(".kta-box"));
+  }
+
+  // Page facts per answer element, read once (innerText forces layout; scan runs on every DOM change)
+  const factsCache = new WeakMap();
+  function factsOf(el) {
+    if (!factsCache.has(el)) factsCache.set(el, collectFacts(el));
+    return factsCache.get(el);
+  }
+
+  // Writing the same text again would still be a DOM change and wake the MutationObserver: an endless loop
+  function setText(el, text) {
+    if (el.textContent !== text) el.textContent = text;
+  }
+
+  function factsLine(answers) {
+    let cards = 0, signs = 0;
+    for (const el of answers) {
+      const f = factsOf(el);
+      if (f.card_count) cards++;
+      if (f.contacts_in_signature.length) signs++;
+    }
+    const parts = [`本页已加载 ${answers.length} 个回答`];
+    if (cards) parts.push(`${cards} 个带商品卡片`);
+    if (signs) parts.push(`${signs} 个作者签名含联系方式`);
+    return parts.join(" · ");
+  }
+
+  function resultLine() {
+    if (!verdicts.size) return "";
+    const n = new Map();
+    for (const t of verdicts.values()) n.set(t, (n.get(t) || 0) + 1);
+    const parts = TYPE_ORDER.filter((t) => n.get(t)).map((t) => `${t} ${n.get(t)}`);
+    return `已分析 ${verdicts.size} 位作者：${parts.join(" · ")}`;
+  }
+
+  function paintBar() {
+    const bar = document.querySelector(".kta-q-bar");
+    if (!bar) return;
+    const answers = answerList();
+    const pending = answers.filter((el) => !analyzed.has(el)).length;
+    setText(bar.querySelector(".kta-q-facts"), factsLine(answers));
+    const btn = bar.querySelector(".kta-btn");
+    btn.disabled = batchRunning || !pending;
+    setText(btn, batchRunning ? "分析中…" : !pending ? "已全部分析" : batchRan ? `继续分析 ${pending} 个回答` : `全部分析（${pending}）`);
+    const res = bar.querySelector(".kta-q-result");
+    const stop = batchStop && core.MSG[batchStop];
+    setText(res, [resultLine(), stop].filter(Boolean).join(" · "));
+    res.hidden = !res.textContent;
+  }
+
+  async function runAll() {
+    if (batchRunning) return;
+    batchRunning = true;
+    batchRan = true;
+    batchStop = null;
+    const jobs = answerList().filter((el) => !analyzed.has(el));
+    jobs.forEach((el) => analyzed.add(el));
+    paintBar();
+    await Promise.all(jobs.map(async (el) => {
+      const box = el.querySelector(".kta-box");
+      box.hidden = false;
+      const r = await onClick(el, box, false, "batch");
+      if (r.entry) verdicts.set(r.token, r.entry.result.type);
+      else if (r.code === "blocked" || r.code === "nokey") batchStop = r.code;
+      // Failed answers can be sent again with the button
+      if (!r.entry && r.code !== "anon") analyzed.delete(el);
+      paintBar();
+    }));
+    batchRunning = false;
+    paintBar();
+  }
+
+  function attachBar() {
+    const qid = questionId();
+    const old = document.querySelector(".kta-q-bar");
+    if (old && old.dataset.qid !== qid) {
+      old.remove();
+      verdicts.clear();
+      batchStop = null;
+      batchRan = false;
+    }
+    if (!qid || document.querySelector(".kta-q-bar")) return;
+    const column = document.querySelector(".Question-mainColumn");
+    if (!column) return;
+    const btn = h("button", { class: "kta-btn", type: "button" }, "全部分析");
+    btn.addEventListener("click", (ev) => { ev.stopPropagation(); runAll(); });
+    const bar = h("div", { class: "kta-q-bar", "data-qid": qid },
+      h("div", { class: "kta-q-line" },
+        h("span", { class: "kta-q-facts", title: "来自页面，未经 AI 判断" }), btn),
+      h("div", { class: "kta-q-result" }));
+    column.prepend(bar);
+  }
+
   function scan() {
     if (!isTargetPage()) return;
     document.querySelectorAll(".AnswerItem").forEach(attach);
     if (isArticlePage()) document.querySelectorAll(".Post-Main").forEach(attach);
+    if (questionId()) {
+      attachBar();
+      paintBar();
+    }
   }
 
   let scheduled = false;

@@ -29,6 +29,7 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
 - **Card fields** (what logic returns, what UI shows): author type, confidence, signals, "why" explanation, verdict text (plain language, EN + ZH). Adding/removing a field = commit message `card-contract: …` + line here.
 - **Markup changes:** Tarlan may restructure the card's HTML inside `content.js`/`zhida.js` only in the render part, with commit message `ui: card markup …`. Logic changes there → `logic: …`.
 - `card-contract:` **no "can't tell" verdict** (team decision, 03.12): the card shows four types. `result.type === "无法判断"` means a broken model reply: `core.js` shows the error "分析失败，请重试" with 重试 and does not cache it. A failed history load shows "作者历史没有加载出来，请重试". Fewer than 5 answers and no selling signals = 普通用户, confidence at most medium (prompt rule).
+- `card-contract:` class **`kta-voice`** (04.12, Tarlan): the card's lead line, what kind of voice the author is ("卖家视角，推荐可能偏向自家商品"). Static text per type in `core.js` (`VOICE`), no new field from logic. Confidence now reads "依据：较少 / 一般 / 充分".
 - **Where the card is actually built:** the result card itself (`renderResult`, `renderLoading`, `renderError`) is in `core.js`, shared by `content.js` and `zhida.js`. `content.js` builds the button and page chips, `zhida.js` the panel. So the render part of `core.js` is in the shared zone too.
 
 ### Contract additions not yet merged to main (from PR #4 and PR #8)
@@ -53,6 +54,14 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
   one click stays ~9.5 s; 10 authors go from ~95 s (old 全部分析, one author after another) to ~53 s.
   What is left is the 1.5 s Zhihu gap. The service worker console logs `timing <token>: zhihu … ms, ai … ms`.
   For the gap test on 2–3 authors: `"zhihuGapMs": 800` in `config.local.json` (300–5000). Default stays 1500.
+
+### Question bar (Amir, 04.12, branch `amir/question-scan`)
+
+- `card-contract:` new classes **`kta-q-bar`**, **`kta-q-line`**, **`kta-q-facts`**, **`kta-q-result`**: a bar above the answers on
+  `/question/` pages (prepended to `.Question-mainColumn`). Facts line from the page (no requests), button 全部分析
+  (`kta-btn`), result line "已分析 N 位作者：商家或品牌 3 · …". Styles in `content.css` are minimal: Tarlan to restyle.
+- 全部分析 sends every loaded answer at batch priority; each answer's card opens in its own `kta-box`.
+- `test/mock-question.html`: the bar with a fake Zhihu and DeepSeek, no key needed (open it from a static server at the repo root).
 
 ## Timeline
 

@@ -19,7 +19,11 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
     "AI 分析中…": "AI is analysing…",
     "普通用户": "Ordinary user", "专业人士": "Professional", "商家或品牌": "Seller or brand",
     "疑似机构": "Likely an agency", "无法判断": "Can't tell",
-    "判断把握": "Confidence", "低": "low", "中": "medium", "高": "high",
+    "依据": "Evidence", "较少": "thin", "一般": "some", "充分": "strong",
+    "真实使用体验，未发现卖货或导流": "First-hand experience, no selling found",
+    "专业视角，有相关职业背景": "Expert view, relevant professional background",
+    "卖家视角，推荐可能偏向自家商品": "Seller's view, may favour their own products",
+    "机构视角，可能在为某家机构引流": "Agency view, may steer readers to one organisation",
     "缓存": "cached", "作者主页 ›": "Author profile ›", "认证与问题": "Credential vs question",
     "对口": "matches", "跨领域": "different field",
     "未翻译": "AI explanation in Chinese only (recorded before English output)"
@@ -198,7 +202,23 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
       (c.contacts_in_signature || []).length > 0);
   }
 
-  async function authorData(token, onStep, force, prio) {
+  // One Zhihu load per author at a time: two answers by the same author in one batch (verdicts are
+  // per answer) share it. A second caller gets no step messages for the Zhihu part.
+  const dataInFlight = new Map(); // token -> promise of base
+  function authorData(token, onStep, force, prio) {
+    const running = dataInFlight.get(token);
+    if (running) {
+      bump(token, prio);
+      return running;
+    }
+    const p = loadAuthorData(token, onStep, force, prio);
+    const done = () => { if (dataInFlight.get(token) === p) dataInFlight.delete(token); };
+    p.then(done, done);
+    dataInFlight.set(token, p);
+    return p;
+  }
+
+  async function loadAuthorData(token, onStep, force, prio) {
     const stored = await getStored(`kta:data:${token}`);
     if (stored) return stored.base;
     const partial = partialData.get(token);
@@ -298,7 +318,14 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
     "疑似机构": "kta-t-org",
     "无法判断": "kta-t-unknown"
   };
-  const CONF = { low: "低", medium: "中", high: "高" };
+  const CONF = { low: "较少", medium: "一般", high: "充分" };
+  // What this voice gives the reader: the card's lead line, so a reader picks whose answers to read.
+  const VOICE = {
+    "普通用户": "真实使用体验，未发现卖货或导流",
+    "专业人士": "专业视角，有相关职业背景",
+    "商家或品牌": "卖家视角，推荐可能偏向自家商品",
+    "疑似机构": "机构视角，可能在为某家机构引流"
+  };
 
   function h(tag, attrs = {}, ...children) {
     const el = document.createElement(tag);
@@ -347,7 +374,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
         h("div", { class: "kta-head" },
           h("span", { class: `kta-type ${TYPE_CLASS[r.type] || "kta-t-unknown"}` }, L(r.type)),
           h("span", { class: "kta-conf", "data-level": CONF[r.confidence] ? r.confidence : "low" },
-            `${L("判断把握")}${lang === "en" ? ": " : "："}${L(CONF[r.confidence] || "低")}`, h("i", { class: "kta-bar" })),
+            `${L("依据")}${lang === "en" ? ": " : "："}${L(CONF[r.confidence] || "较少")}`, h("i", { class: "kta-bar" })),
           entry.cached ? h("span", { class: "kta-cached" }, L("缓存")) : null,
           // Only when the author has a verification. AI judgement, to be validated on test 02 cases.
           r.badge_fit && entry.verification && entry.verification.length
@@ -355,6 +382,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
               `${L("认证与问题")}${lang === "en" ? ": " : "："}${L(r.badge_fit)}`)
             : null
         ),
+        VOICE[r.type] ? h("div", { class: "kta-voice" }, L(VOICE[r.type])) : null,
         why ? h("div", { class: "kta-why" }, why) : null,
         signals.length ? h("ul", { class: "kta-signals" }, signals.map((x) => h("li", {}, x))) : null,
         lang === "en" && !en && r.why ? h("div", { class: "kta-note" }, L("未翻译")) : null,
