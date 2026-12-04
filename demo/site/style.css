@@ -84,12 +84,11 @@ h2.q { font-size: 18px; margin: 0 0 12px; line-height: 1.5; }
 
 /* Game-style tour: dim everything, lift the target, mascot talks. */
 .tour-block { position: fixed; inset: 0; z-index: 90; }
-.tour-on { position: relative; z-index: 95; box-shadow: 0 0 0 100vmax rgba(0,0,0,.62); border-radius: 12px; }
+.tour-hole { position: fixed; border-radius: 16px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.62); pointer-events: none; }
 .tour-talk {
-  position: fixed; z-index: 100; left: 50%; bottom: 16px; transform: translateX(-50%);
-  width: min(560px, calc(100% - 32px)); display: flex; align-items: flex-end; gap: 6px;
+  position: fixed; z-index: 100; right: max(16px, calc((100vw - 1180px) / 2)); bottom: 16px;
+  width: min(440px, calc(100% - 32px)); display: flex; align-items: flex-end; gap: 6px;
 }
-.tour-talk.up { top: 64px; bottom: auto; }
 .tour-talk img { width: 110px; flex: none; }
 .bubble { background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: 0 4px 18px rgba(0,0,0,.25); flex: 1; position: relative; margin-bottom: 30px; }
 .bubble::before { content: ""; position: absolute; left: -8px; bottom: 18px; border: 8px solid transparent; border-right-color: #fff; border-left: 0; }

@@ -283,17 +283,23 @@ function start(m) {
 // ---------- Tour ----------
 // Step 4 points at the Check button: the reveal card is shown just for that step.
 const TOUR = [["answer", "tour1"], ["author", "tour2"], ["pick", "tour3"], ["reveal", "tour4"]];
+let tourOff = () => {};
 function tour(i = 0) {
+  tourOff();
   document.querySelectorAll(".tour-on").forEach((e) => e.classList.remove("tour-on"));
   document.querySelectorAll(".tour-block,.tour-talk").forEach((e) => e.remove());
   if (!pick) $("reveal").classList.toggle("on", i === 3);
-  try { localStorage.setItem("kta-tour", "1"); } catch {} // seen once started: a reload mid-tour does not replay it
+  try { localStorage.setItem("kta-tour2", "1"); } catch {} // seen once started: a reload mid-tour does not replay it
   if (i >= TOUR.length) return;
   const [target, key] = TOUR[i];
   const el = $(target);
-  el.classList.add("tour-on");
-  el.scrollIntoView({ block: "start" });
+  el.scrollIntoView({ block: "center" });
   const block = document.createElement("div"); block.className = "tour-block";
+  const hole = document.createElement("div"); hole.className = "tour-hole"; block.append(hole);
+  // Spotlight = a fixed frame whose huge shadow dims the rest: independent of the target's stacking context.
+  const place = () => { const r = el.getBoundingClientRect(); Object.assign(hole.style, { left: r.left - 6 + "px", top: r.top - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px" }); };
+  place(); addEventListener("scroll", place, true); addEventListener("resize", place);
+  tourOff = () => { removeEventListener("scroll", place, true); removeEventListener("resize", place); };
   const talk = document.createElement("div"); talk.className = "tour-talk";
   const last = i === TOUR.length - 1;
   talk.innerHTML = `<img src="img/${i ? "idle" : "hello"}.webp" alt=""><div class="bubble"><div></div><div class="btns"><span><button class="skip"></button> <span class="steps">${i + 1}/${TOUR.length}</span></span><button class="go"></button></div></div>`;
@@ -303,9 +309,6 @@ function tour(i = 0) {
   talk.querySelector(".skip").onclick = () => tour(TOUR.length);
   talk.querySelector(".go").onclick = () => tour(i + 1);
   document.body.append(block, talk);
-  // Keep the bubble off the highlighted card: if the card reaches the bottom, talk from the top.
-  const r = el.getBoundingClientRect();
-  talk.classList.toggle("up", r.bottom > innerHeight - talk.offsetHeight - 24 && r.top > talk.offsetHeight + 24);
 }
 
 // ---------- Wiring ----------
@@ -338,6 +341,6 @@ fetch("cases.json?v=10").then((r) => r.json()).then((d) => {
   cases = d;
   start("traps");
   let seen = false;
-  try { seen = localStorage.getItem("kta-tour") === "1"; } catch {}
+  try { seen = localStorage.getItem("kta-tour2") === "1"; } catch {}
   if (!seen) tour(0);
 }).catch(() => { $("question").textContent = t("load_err"); });
