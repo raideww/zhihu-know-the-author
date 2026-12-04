@@ -78,13 +78,11 @@ async function zhihuFetch(url) {
   }
 }
 
-// Cache entries are only ignored once older than 24 h (core.js); remove them so verdicts saved per answer
-// do not fill chrome.storage.local (about 10 MB). Old kta:author:* keys from 0.2 go too.
-const CACHE_TTL = 24 * 3600 * 1000;
+// Nothing about authors is stored any more (core.js keeps it in memory for 10 minutes). Remove what older
+// versions saved: kta:data / kta:v / kta:last / kta:author keys and the old demo prefetch list.
 async function pruneCache() {
   const all = await chrome.storage.local.get(null);
-  const old = Object.keys(all).filter((k) => k.startsWith("kta:author:") ||
-    (/^kta:(v|data|last):/.test(k) && !(all[k] && Date.now() - all[k].ts < CACHE_TTL)));
+  const old = Object.keys(all).filter((k) => k.startsWith("kta:") || k === "ktaPrefetch");
   if (old.length) await chrome.storage.local.remove(old);
 }
 chrome.runtime.onStartup.addListener(pruneCache);
@@ -104,7 +102,11 @@ async function preflight() {
 const research = createKtaCore(zhihuFetch, { analyzeRaw: analyze, preflight });
 // Live speed test only (validation 06): config.local.json {"zhihuGapMs": 800}, clamped to 300–5000 ms.
 // Default stays 1500 ms until a test on 2–3 authors shows no 403.
-localConfig().then((c) => { if (c.zhihuGapMs) research.setZhihuGap(c.zhihuGapMs); });
+// Pace after the burst (live block at ~130 requests in a row, 04.12): {"zhihuBurst": 40, "zhihuSlowGapMs": 3000}.
+localConfig().then((c) => {
+  if (c.zhihuGapMs) research.setZhihuGap(c.zhihuGapMs);
+  if (c.zhihuBurst || c.zhihuSlowGapMs) research.setZhihuPace({ burst: c.zhihuBurst, slowGapMs: c.zhihuSlowGapMs });
+});
 
 // Content scripts (core.js, remote mode) open one port per author request.
 chrome.runtime.onConnect.addListener((port) => {
@@ -113,11 +115,32 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onDisconnect.addListener(() => { open = false; });
   const send = (m) => { if (open) port.postMessage(m); };
   port.onMessage.addListener(async (m) => {
+    // Zhida panel: a verdict from the last 10 minutes, if any
+    if (m && m.op === "cached") {
+      send({ ok: true, entry: typeof m.token === "string" ? await research.getCached(m.token) : null });
+      if (open) port.disconnect();
+      return;
+    }
+    // 全部分析 on a question page: the question's answer list (more than the page has loaded)
+    if (m && m.op === "question") {
+      try {
+        const data = await research.questionAnswers(m.qid, {
+          next: m.next, limit: Math.min(20, Math.max(5, Number(m.limit) || 20)), title: m.title, priority: m.priority
+        });
+        send({ ok: true, data });
+      } catch (e) {
+        console.warn("[know-the-author] question answers failed", m.qid, e);
+        send({ ok: false, code: (e && e.code) || "zhihu", detail: String((e && (e.detail ?? e.message)) || "") });
+      }
+      if (open) port.disconnect();
+      return;
+    }
     if (!m || typeof m.token !== "string" || !m.token) return send({ ok: false, code: "zhihu", detail: "no token" });
     try {
       const entry = await research.analyzeAuthor(m.token, m.current || null, {
         force: !!m.force,
         priority: m.priority,
+        hint: m.hint && typeof m.hint === "object" ? m.hint : null,
         onStep: (step) => send({ step })
       });
       send({ ok: true, entry });

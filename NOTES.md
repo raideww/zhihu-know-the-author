@@ -62,6 +62,50 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
   (`kta-btn`), result line "已分析 N 位作者：商家或品牌 3 · …". Styles in `content.css` are minimal: Tarlan to restyle.
 - 全部分析 sends every loaded answer at batch priority; each answer's card opens in its own `kta-box`.
 - `test/mock-question.html`: the bar with a fake Zhihu and DeepSeek, no key needed (open it from a static server at the repo root).
+- **More than the loaded answers** (04.12): Zhihu puts ~5 answers on the page and loads more on scroll. 全部分析 first reads
+  the question's whole answer list (`/api/v4/questions/{id}/feeds`, older `/answers` as fallback; 20 per request, page after
+  page, up to 300 answers per click — 155 answers = 8 requests ≈ 12 s; button shows "读取回答列表… n / N", then "分析中… n / N";
+  port message `{op: "question", qid, next}` → `{ok, data: {answers, total, next, end}}`) and analyzes those authors too.
+  Answers off the page get their card as soon as Zhihu loads them (same cache key `token + answer id`).
+  A 403 on the list (anti-crawl 40362, seen without login) never sets the 15-minute block: the bar says
+  "知乎未允许读取更多回答" and works on the loaded answers (a 403 mid-way keeps what was read). **Not yet checked live with a logged-in account.**
+  Cost of a full run: one DeepSeek call per author; Zhihu time below.
+- **Speed-ups from Ilya's live test (04.12: 58 authors, ~8 s per author with 3 requests):**
+  - *Instant layer:* the answer list already carries each answer's full text and the author object (headline, badge_v2,
+    is_org, is_advertiser). Right after the first list page the bar counts "N 个机构号或广告主" and lists off-page answers
+    with signs as `kta-chip` "预判 · 2 张商品卡片" / "机构号" / "知乎标注广告主" / "签名含联系方式" (no AI; replaced by the
+    verdict). Cards = mcn-link-card / ad-link-card only, never the plain link-card.
+  - *Light check, 1 request per author:* authors from the list send that author object as `hint` (port message field
+    `hint`; `analyzeAuthor(token, current, {hint})`). The engine reads only `/members/{token}/answers`; the profile only
+    when something looks commercial (is_org, is_advertiser, signals in this answer, cards / contacts / links / repeated
+    names in the 20 answers, contacts in the signature); articles only under 5 answers. Clean authors go to the model
+    with the list's author object instead of the full profile (no description, employments, follower count).
+    A click on a single answer (no hint) still does the full check.
+  - *Zhihu queue:* up to 2 requests in flight, starts still ≥ 1.5 s apart (same rate; the block came at ~70 fast
+    requests in a row). An author's follow-up requests keep its place in the queue.
+  - *Order:* answers on screen first, then the rest of the page, then the list. Authors start after the first list page
+    while later pages load at a higher priority. DeepSeek: up to 6 calls at once (was 4).
+  - Not done: verdicts by code without AI (concept change, after the freeze), shared cache on the proxy (later).
+  - *Single click:* light check too (hint from the page: name, signature, badge, /org/ link): 1 request for a clean
+    author; 重试 does the full check.
+  - *Order inside 全部分析:* every author still gets the deep check; answers on screen and authors with signs in the list
+    run at priority `batchFirst` and pass clean authors queued earlier. No checks before the click (Amir, 04.12).
+- **Pace and cap** (Amir, 04.12, after a live block): 全部分析 on a 157-answer question was blocked after ~100 authors
+  (~130 requests at a steady 1 / 1.5 s). Now: the first 40 requests at 1.5 s, then 1 / 3 s until the user pauses
+  (credits come back one per 3 s; `zhihuBurst` / `zhihuSlowGapMs` in `config.local.json` to tune). 全部分析 checks at
+  most **50 authors per click** (~70 requests, ~2.5 min): on screen first, then authors with signs in the list, then
+  the page, then the list. The whole list is still read (pre-labels for all); the button then says
+  "继续分析下 50 位作者（剩 N 个回答）". Not yet checked live.
+- **Nothing about authors is stored** (Amir, 04.12): no author data and no verdicts in `chrome.storage` (keys from older
+  versions, `kta:*` and `ktaPrefetch`, are removed at browser start). Both stay in the service worker's memory for
+  10 minutes (second answer by the same author, DeepSeek retry, the "缓存" label, Zhida panel showing a known author).
+  The options page loses the demo prefetch and 清空缓存 (they only made sense with the 24 h store).
+  - Estimate: ~1.7 s per clean author instead of ~4.5–8 s; 155 answers ≈ 4–5 min instead of ~8–20.
+- `card-contract:` new classes **`kta-q-more`** (line "未在本页加载：" with sellers/agencies whose answers are not on the
+  page yet) and **`kta-q-link`** (one link per answer, holding a `kta-type kta-t-*` label + name). Minimal styles: Tarlan to restyle.
+- **Fewer Zhihu requests per author:** the profile now asks for `articles_count` (`lib.js` PROFILE_INCLUDE). When the profile
+  says 0 articles (or 0 answers) that request is answered empty in the queue, without a call or a gap: most authors cost
+  2 requests (~3 s) instead of 3 (~4.5 s), so 20 authors in 全部分析 save ~30 s.
 
 ## Timeline
 

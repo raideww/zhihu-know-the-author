@@ -222,7 +222,7 @@ const KTA = (() => {
   // ---------- Profile + payload (shared by content.js and the Node e2e test) ----------
   const PROFILE_INCLUDE = [
     "headline", "description", "badge", "badge_v2", "is_org", "org_verify_status", "is_advertiser",
-    "mcn_company", "business", "employments", "answer_count", "follower_count", "voteup_count"
+    "mcn_company", "business", "employments", "answer_count", "articles_count", "follower_count", "voteup_count"
   ].join(",");
 
   // Paths are relative to https://www.zhihu.com; core.js adds the host. From zhuanlan.zhihu.com pages

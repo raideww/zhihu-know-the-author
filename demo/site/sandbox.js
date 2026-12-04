@@ -34,7 +34,7 @@ const Sandbox = (() => {
     } catch { delete api[id]; return { status: 500, contentType: "text/plain", body: "" }; }
   }
 
-  const core = createKtaCore(fetchRaw, { lang: typeof LANG === "string" ? LANG : "zh", gapMs: 700 });
+  const core = createKtaCore(fetchRaw, { lang: typeof LANG === "string" ? LANG : "zh", gapMs: 700, slowGapMs: 700 }); // recorded data: no slow-down
   let shown = null; // { c, box, entry }: the card on screen, redrawn when the language changes
 
   function draw(c, box, entry) {

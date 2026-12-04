@@ -2,7 +2,12 @@
 <!-- Manual check of the question bar (content.js) without Zhihu or a DeepSeek key.
      Run a static server at the repo root (e.g. python3 -m http.server 8766) and open
      http://localhost:8766/test/mock-question.html — the page moves itself to /question/123.
-     Fake Zhihu: 0.3 s gap; fake DeepSeek: 1.5–3 s. ?block=1 makes Zhihu answer 403. -->
+     Fake Zhihu: 0.3 s gap; fake DeepSeek: 1.5–3 s. ?block=1 makes Zhihu answer 403.
+     The page shows 7 answers, the fake question API has 92 in pages of 20 (like Zhihu, which loads ~5 and more
+     on scroll): 全部分析 reads all 92, then checks 50 authors (sellers first), the next click the rest;
+     "加载更多" puts the rest on the page, where the cards of checked answers appear at once.
+     ?noapi=1: the answer list answers 403 (anti-crawl), only the loaded answers are analyzed.
+     ?stopat=2: the second list page answers 403, the first 20 are kept. -->
 <html lang="zh">
 <head>
 <meta charset="utf-8">
@@ -25,6 +30,8 @@
 <script>
   history.replaceState(null, "", "/question/123" + location.search);
   const BLOCK = new URLSearchParams(location.search).has("block");
+  const NOAPI = new URLSearchParams(location.search).has("noapi");
+  const STOPAT = Number(new URLSearchParams(location.search).get("stopat")) || 0;
   // [token, name, signature, text, product cards, AI type]
   const AUTHORS = [
     ["seller1", "数码小王", "笔记本选购咨询联系：wx1234ab", "推荐这款，点下面卡片购买支持一下。", 3, "商家或品牌"],
@@ -33,18 +40,44 @@
     ["pro1", "硬件工程师", "某厂硬件工程师", "从散热设计看，这两款差别在……", 0, "专业人士"],
     ["seller1", "数码小王", "笔记本选购咨询联系：wx1234ab", "第二个回答，同一个作者。", 1, "商家或品牌"],
     [null, "匿名用户", "", "匿名回答。", 0, null],
-    ["seller2", "好物推荐", "商务合作看简介", "这几款都不错，链接在卡片里。", 2, "商家或品牌"]
+    ["seller2", "好物推荐", "商务合作看简介", "这几款都不错，链接在卡片里。", 2, "商家或品牌"],
+    // Not on the page until "加载更多": only the question API knows them
+    ["seller3", "笔记本优选", "购机咨询联系：moyu6860", "闭眼入这款，卡片里有优惠。", 2, "商家或品牌"],
+    ["normal2", "学生党", "大三学生", "预算有限，我选了轻薄本。", 0, "普通用户"],
+    ["pro2", "测评工程师", "笔记本测评", "屏幕素质这款更好……", 0, "专业人士"],
+    ["agency2", "选购指南", "某某数码工作室", "我们团队测了 30 款……", 0, "疑似机构"],
+    ["normal3", "路人乙", "", "用了两年没毛病。", 0, "普通用户"],
+    // Deep in the list: a filler of ordinary users, every 7th one sells
+    ...Array.from({ length: 80 }, (_, i) => i % 7 === 3
+      ? [`deepseller${i}`, `店铺${i}`, "合作请私信", "这款链接在卡片里。", 1, "商家或品牌"]
+      : [`deep${i}`, `用户${i}`, "", `第 ${i + 13} 个回答。`, 0, "普通用户"])
   ];
+  const ON_PAGE = 7;
   const col = document.querySelector(".Question-mainColumn");
-  AUTHORS.forEach(([token, name, sign, text, cards], i) => {
+  function addAnswer([token, name, sign, text, cards], i) {
     const el = document.createElement("div");
     el.className = "AnswerItem";
     el.setAttribute("data-zop", JSON.stringify({ itemId: String(1000 + i), authorName: name }));
     el.innerHTML = `<div class="AuthorInfo">${token ? `<meta itemprop="url" content="https://www.zhihu.com/people/${token}">` : ""}${name}<span class="AuthorInfo-badgeText">${sign}</span></div>
       <div class="RichContent-inner"><div class="RichText">${text}${'<div data-draft-type="mcn-link-card">商品卡片</div>'.repeat(cards)}</div></div>
       <div class="ContentItem-actions">赞同 · 评论</div>`;
-    col.append(el);
-  });
+    col.insertBefore(el, more);
+  }
+  const more = document.createElement("button");
+  more.textContent = "加载更多（模拟滚动）";
+  more.onclick = () => { AUTHORS.slice(ON_PAGE).forEach((a, j) => addAnswer(a, ON_PAGE + j)); more.remove(); };
+  col.append(more);
+  AUTHORS.slice(0, ON_PAGE).forEach(addAnswer);
+  const meta = document.createElement("meta");
+  meta.setAttribute("itemprop", "answerCount");
+  meta.content = String(AUTHORS.length);
+  document.head.append(meta);
+  // The question API: page 1 = answers 0–7, page 2 = the rest (cursor paging like /feeds)
+  const apiAnswer = ([token, name, sign, text, cards], i) => ({ target_type: "answer", target: {
+    type: "answer", id: 1000 + i, question: { title: "6000 元预算买什么笔记本？" },
+    content: `<p>${text}</p>${'<a data-draft-type="mcn-link-card" href="https://x">卡</a>'.repeat(cards)}`,
+    author: token ? { id: token, url_token: token, name, headline: sign, is_org: /^agency/.test(token), is_advertiser: false } : { id: "0", url_token: "", name }
+  } });
   const TYPE = Object.fromEntries(AUTHORS.filter((a) => a[0]).map((a) => [a[0], a[5]]));
 
   // chrome shim: in-memory storage; runtime.connect talks to an engine built from the same core.js,
@@ -63,14 +96,30 @@
       sendMessage: async () => null,
       connect() {
         engine = engine || createKtaCore(async (url) => {
+          if (url.includes("/questions/")) {
+            window.zhihuLog.push({ kind: "question", url, at: Date.now() });
+            await sleep(150);
+            if (BLOCK || NOAPI) return { status: 403, contentType: "application/json", body: '{"error":{"code":40362}}' };
+            const page = Number((url.match(/cursor=(\d+)/) || [])[1] || 1);
+            if (page === STOPAT) return { status: 403, contentType: "application/json", body: '{"error":{"code":40362}}' };
+            const from = (page - 1) * 20, end = from + 20 >= AUTHORS.length;
+            const body = { data: AUTHORS.slice(from, from + 20).map((a, j) => apiAnswer(a, from + j)),
+              paging: { totals: AUTHORS.length, is_end: end, next: end ? "" : `https://www.zhihu.com/api/v4/questions/123/feeds?cursor=${page + 1}&limit=20` } };
+            return { status: 200, contentType: "application/json", body: JSON.stringify(body) };
+          }
           const m = url.match(/\/members\/([^/?]+)(?:\/(answers|articles))?/);
           window.zhihuLog.push({ token: m[1], kind: m[2] || "profile", at: Date.now() });
           await sleep(150);
           if (BLOCK) return { status: 403, contentType: "application/json", body: "{}" };
-          const body = m[2] ? { data: [], paging: { totals: 0 } } : { name: m[1], url_token: m[1] };
+          // History: 20 answers; sellers' carry product cards (the light check then also reads the profile)
+          const seller = TYPE[m[1]] === "商家或品牌";
+          const hist = { data: Array.from({ length: 20 }, (_, i) => ({ question: { id: i, title: "问题" }, created_time: i,
+            content: seller ? '<p>推荐</p><a data-draft-type="mcn-link-card" href="https://x">卡</a>' : `<p>普通回答 ${i}</p>` })), paging: { totals: 30 } };
+          const body = m[2] === "answers" ? hist : m[2] ? { data: [], paging: { totals: 0 } }
+            : { name: m[1], url_token: m[1], answer_count: 30, articles_count: 0 };
           return { status: 200, contentType: "application/json", body: JSON.stringify(body) };
         }, {
-          gapMs: 300,
+          gapMs: 300, slowGapMs: 300, // the burst-then-slow pace is covered by test/core.test.js
           analyzeRaw: async (payload) => {
             await sleep(1500 + Math.random() * 1500);
             return { ok: true, result: { type: TYPE[payload.author.url_token], confidence: "medium", why: "（模拟结果）", signals: [] } };
@@ -84,7 +133,12 @@
           onDisconnect: { addListener: (f) => D.push(f) },
           postMessage: async (m) => {
             try {
-              const entry = await engine.analyzeAuthor(m.token, m.current, { force: m.force, priority: m.priority, onStep: (step) => send({ step }) });
+              if (m.op === "question") {
+                send({ ok: true, data: await engine.questionAnswers(m.qid, { next: m.next, limit: m.limit, title: m.title, priority: m.priority }) });
+                setTimeout(() => { open = false; D.forEach((f) => f()); }, 5);
+                return;
+              }
+              const entry = await engine.analyzeAuthor(m.token, m.current, { force: m.force, priority: m.priority, hint: m.hint, onStep: (step) => send({ step }) });
               send({ ok: true, entry });
             } catch (e) { send({ ok: false, code: e.code, detail: String(e.detail || "") }); }
             setTimeout(() => { open = false; D.forEach((f) => f()); }, 5);

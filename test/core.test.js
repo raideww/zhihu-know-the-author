@@ -35,16 +35,28 @@ function load(chrome) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Fake Zhihu: records request order; 403 for tokens in `forbid`
-function fakeZhihu({ forbid = new Set() } = {}) {
+// Fake Zhihu: records request order; 403 for tokens in `forbid`; `profile` adds fields to every profile;
+// `question(url)` answers /questions/ requests
+function fakeZhihu({ forbid = new Set(), profile = {}, question = null, latency = ZHIHU_MS, history = null } = {}) {
   const log = [];
+  let active = 0;
+  log.maxActive = 0;
   async function fetchRaw(url) {
+    if (url.includes("/questions/")) {
+      log.push({ kind: "question", url, at: Date.now() });
+      await sleep(ZHIHU_MS);
+      return question(url);
+    }
     const m = url.match(/\/members\/([^/?]+)(?:\/(answers|articles))?/);
     const token = decodeURIComponent(m[1]);
     log.push({ token, kind: m[2] || "profile", at: Date.now() });
-    await sleep(ZHIHU_MS);
+    active++;
+    log.maxActive = Math.max(log.maxActive, active);
+    await sleep(latency);
+    active--;
     if (forbid.has(token)) return { status: 403, contentType: "application/json", body: "{}" };
-    const body = m[2] ? { data: [], paging: { totals: 0 } } : { name: token, url_token: token };
+    const body = m[2] === "answers" && history ? history(token)
+      : m[2] ? { data: [], paging: { totals: 0 } } : { name: token, url_token: token, ...profile };
     return { status: 200, contentType: "application/json", body: JSON.stringify(body) };
   }
   return { fetchRaw, log };
@@ -199,6 +211,175 @@ async function main() {
     assert.strictEqual(entry.result.type, "普通用户");
     assert.ok(steps.some((s) => s.startsWith("AI 分析中")), "progress steps reach the page");
     await assert.rejects(page.analyzeAuthor("bad", null), (e) => e.code === "blocked");
+  }
+
+  // 8. Profile says 0 articles: that request is skipped and costs no gap
+  {
+    const ctx = load(makeChrome());
+    const z = fakeZhihu({ profile: { answer_count: 12, articles_count: 0 } }), ds = fakeDeepSeek();
+    const core = ctx.createKtaCore(z.fetchRaw, { gapMs: GAP, analyzeRaw: ds.analyzeRaw });
+    const t0 = Date.now();
+    await Promise.all(tokens(4, "s").map((t) => core.analyzeAuthor(t, null, { priority: "batch" })));
+    const ms = Date.now() - t0;
+    assert.deepStrictEqual(z.log.map((x) => x.kind), ["profile", "answers", "profile", "answers", "profile", "answers", "profile", "answers"]);
+    for (let i = 1; i < z.log.length; i++) assert.ok(z.log[i].at - z.log[i - 1].at >= GAP - 2, "gap kept");
+    console.log(`4 authors without articles: ${z.log.length} Zhihu requests, ${ms} ms`);
+    // Both counts 0: only the profile
+    const z2 = fakeZhihu({ profile: { answer_count: 0, articles_count: 0 } });
+    const core2 = load(makeChrome()).createKtaCore(z2.fetchRaw, { gapMs: GAP, analyzeRaw: ds.analyzeRaw });
+    const e = await core2.analyzeAuthor("empty", null);
+    assert.strictEqual(z2.log.length, 1);
+    assert.strictEqual(e.stats.total, 0);
+  }
+
+  // 9. Question answers: the API list beyond the loaded page, as page facts; paging; 403 never blocks
+  {
+    const answer = (id, token, extra = {}) => ({
+      type: "answer", id, content: `<p>回答 ${id} 加我微信</p><a data-draft-type="mcn-link-card" href="https://x">卡</a>`,
+      question: { title: "买什么笔记本" }, author: { id: `u${id}`, url_token: token, name: `N${id}`, headline: "购机咨询联系：moyu6860" }, ...extra
+    });
+    const json = (o, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(o) });
+    const z = fakeZhihu({ question: (url) => url.includes("cursor=2")
+      ? json({ data: [{ target_type: "answer", target: answer(3, "t3") }], paging: { is_end: true, totals: 3 } })
+      : json({ data: [{ target_type: "answer", target: answer(1, "t1") }, { target_type: "answer", target: answer(2, "", { author: { id: "0", url_token: "", name: "匿名用户" } }) },
+        { target_type: "question_ad", target: {} }],
+      paging: { is_end: false, totals: 3, next: "https://www.zhihu.com/api/v4/questions/42/feeds?cursor=2&limit=20" } }) });
+    const chrome = makeChrome();
+    const core = load(chrome).createKtaCore(z.fetchRaw, { gapMs: 1, analyzeRaw: fakeDeepSeek().analyzeRaw });
+    const r = await core.questionAnswers("42");
+    assert.strictEqual(r.answers.length, 2);
+    assert.strictEqual(r.total, 3);
+    assert.strictEqual(r.end, false);
+    const [a1, anon] = r.answers;
+    assert.strictEqual(a1.answer_id, "1");
+    assert.strictEqual(a1.author.url_token, "t1");
+    assert.strictEqual(a1.card_count, 1);
+    assert.ok(a1.contacts.keywords.includes("微信"));
+    assert.ok(a1.contacts_in_signature.length > 0);
+    assert.strictEqual(anon.author.url_token, null);
+    const r2 = await core.questionAnswers("42", { next: r.next });
+    assert.deepStrictEqual(r2.answers.map((a) => a.answer_id), ["3"]);
+    assert.strictEqual(r2.end, true);
+    // A next URL for another question is not followed
+    await core.questionAnswers("42", { next: "https://www.zhihu.com/api/v4/members/x" });
+    assert.ok(z.log.at(-1).url.includes("/questions/42/feeds?include="));
+
+    // 403 (anti-crawl 40362): unsupported, no 15-minute block
+    const zb = fakeZhihu({ question: () => json({ error: { code: 40362 } }, 403) });
+    const cb = makeChrome();
+    const coreB = load(cb).createKtaCore(zb.fetchRaw, { gapMs: 1, analyzeRaw: fakeDeepSeek().analyzeRaw });
+    await assert.rejects(coreB.questionAnswers("42"), (e) => e.code === "unsupported");
+    assert.ok(!cb.store.ktaBlockUntil, "no block after a 403 on the answer list");
+    assert.strictEqual(zb.log.length, 1, "no second try after a 403");
+
+    // feeds gone (404): the older /answers list is used
+    const zf = fakeZhihu({ question: (url) => url.includes("/feeds") ? json({}, 404)
+      : json({ data: [answer(7, "t7")], paging: { is_end: true, totals: 1 } }) });
+    const coreF = load(makeChrome()).createKtaCore(zf.fetchRaw, { gapMs: 1, analyzeRaw: fakeDeepSeek().analyzeRaw });
+    const rf = await coreF.questionAnswers("42");
+    assert.deepStrictEqual(rf.answers.map((a) => a.answer_id), ["7"]);
+    assert.strictEqual(zf.log.length, 2);
+  }
+
+  // 10. Slow Zhihu answers (latency > gap): 2 requests in flight, starts still a gap apart, never 3
+  {
+    const ctx = load(makeChrome());
+    const z = fakeZhihu({ latency: 100 }), ds = fakeDeepSeek();
+    const core = ctx.createKtaCore(z.fetchRaw, { gapMs: GAP, analyzeRaw: ds.analyzeRaw });
+    const t0 = Date.now();
+    await Promise.all(tokens(3, "p").map((t) => core.analyzeAuthor(t, null, { priority: "batch" })));
+    assert.strictEqual(z.log.maxActive, 2, "two in flight at most");
+    for (let i = 1; i < z.log.length; i++) assert.ok(z.log[i].at - z.log[i - 1].at >= GAP - 2, "starts a gap apart");
+    const span = z.log.at(-1).at - z.log[0].at;
+    console.log(`9 slow requests started over ${span} ms (one at a time: ~${8 * 100} ms), total ${Date.now() - t0} ms`);
+    assert.ok(span < 8 * 100, "faster than waiting for each answer");
+  }
+
+  // 11. Light check from a question list hint: 1 request for a clean author; profile only when something
+  //     looks commercial; articles only under 5 answers; follow-ups go before authors queued later
+  {
+    const item = (html) => ({ question: { id: 1, title: "q" }, content: html, created_time: 1 });
+    const clean = { data: Array.from({ length: 20 }, (_, i) => item(`<p>普通回答 ${i}</p>`)), paging: { totals: 40 } };
+    const seller = { data: Array.from({ length: 20 }, (_, i) => item(`<p>回答</p><a data-draft-type="mcn-link-card" href="https://x">卡</a>`)), paging: { totals: 60 } };
+    const few = { data: [item("<p>一</p>")], paging: { totals: 1 } };
+    const z = fakeZhihu({ history: (t) => (t.startsWith("seller") ? seller : t.startsWith("few") ? few : clean) });
+    const ds = fakeDeepSeek();
+    const sent = [];
+    const core = load(makeChrome()).createKtaCore(z.fetchRaw, { gapMs: GAP, analyzeRaw: async (p) => { sent.push(p); return ds.analyzeRaw(p); } });
+    const hint = (name, extra = {}) => ({ name, headline: "", is_org: false, is_advertiser: false, junk: "x", ...extra });
+    await Promise.all([
+      core.analyzeAuthor("clean1", null, { priority: "batch", hint: hint("C") }),
+      core.analyzeAuthor("seller1", null, { priority: "batch", hint: hint("S") }),
+      core.analyzeAuthor("few1", null, { priority: "batch", hint: hint("F") }),
+      core.analyzeAuthor("org1", null, { priority: "batch", hint: hint("O", { is_org: true }) }),
+      core.analyzeAuthor("clean2", null, { priority: "batch", hint: hint("C2") })
+    ]);
+    const kinds = (t) => z.log.filter((x) => x.token === t).map((x) => x.kind).join(",");
+    assert.strictEqual(kinds("clean1"), "answers", "clean author: 1 request");
+    assert.strictEqual(kinds("clean2"), "answers");
+    assert.strictEqual(kinds("seller1"), "answers,profile", "cards in history: profile too");
+    assert.strictEqual(kinds("org1"), "answers,profile", "is_org: profile too");
+    assert.strictEqual(kinds("few1"), "answers,articles", "under 5 answers: articles");
+    console.log("Zhihu order:", z.log.map((x) => `${x.token}:${x.kind}`).join(" "));
+    // seller1's profile goes before clean2 (queued later), not at the end
+    const at = (t, k) => z.log.findIndex((x) => x.token === t && x.kind === k);
+    assert.ok(at("seller1", "profile") < at("clean2", "answers"), "follow-up keeps its place");
+    const c = sent.find((p) => p.author.url_token === "clean1");
+    assert.strictEqual(c.author.name, "C", "name from the hint");
+    assert.strictEqual(c.history_stats.total, 20);
+    assert.strictEqual(c.history_stats.answers_total_on_profile, 40);
+    assert.ok(!("junk" in c.author), "unknown hint fields are dropped");
+    // A later click without a hint reuses the stored data: no new request
+    const n = z.log.length;
+    await core.analyzeAuthor("clean1", { answer_id: "9", card_count: 0, product_cards: [], external_links: [], contacts: { keywords: [] }, contacts_in_signature: [] });
+    assert.strictEqual(z.log.length, n);
+  }
+
+  // 12. batchFirst (on screen / signs in the list) passes clean batch authors queued earlier, not a click
+  {
+    const ctx = load(makeChrome());
+    const z = fakeZhihu(), ds = fakeDeepSeek();
+    const core = ctx.createKtaCore(z.fetchRaw, { gapMs: GAP, analyzeRaw: ds.analyzeRaw });
+    const hint = { name: "x" };
+    const clean = tokens(4, "q").map((t) => core.analyzeAuthor(t, null, { priority: "batch", hint }));
+    await sleep(5);
+    const first = core.analyzeAuthor("sus", null, { priority: "batchFirst", hint });
+    const click = core.analyzeAuthor("clk", null, { hint });
+    await Promise.all([...clean, first, click]);
+    const order = [...new Set(z.log.map((x) => x.token))];
+    console.log("batchFirst order:", order.join(" "));
+    assert.deepStrictEqual(order.slice(0, 3), ["q0", "clk", "sus"]);
+  }
+
+  // 13. Nothing about authors is stored (no data, no verdicts); memory reuse for a second answer and for the
+  //     same answer (cached), 重试 (force) reloads
+  {
+    const chrome = makeChrome();
+    const z = fakeZhihu(), ds = fakeDeepSeek();
+    const core = load(chrome).createKtaCore(z.fetchRaw, { gapMs: 1, analyzeRaw: ds.analyzeRaw });
+    const ans = (id) => ({ answer_id: id, card_count: 0, product_cards: [], external_links: [], contacts: { keywords: [] }, contacts_in_signature: [] });
+    await core.analyzeAuthor("m1", ans("1"));
+    assert.deepStrictEqual(Object.keys(chrome.store).filter((k) => k.startsWith("kta")), [], "nothing in storage");
+    assert.strictEqual((await core.analyzeAuthor("m1", ans("1"))).cached, true, "same answer: verdict from memory");
+    assert.strictEqual((await core.getCached("m1")).result.type, "普通用户", "latest verdict for the Zhida panel");
+    const n = z.log.length;
+    await core.analyzeAuthor("m1", ans("2"));
+    assert.strictEqual(z.log.length, n, "second answer: data from memory");
+    await core.analyzeAuthor("m1", ans("2"), { force: true });
+    assert.ok(z.log.length > n, "force loads Zhihu again");
+  }
+
+  // 14. Burst, then slow: the first `burst` requests at the normal gap, then one per slowGapMs
+  {
+    const ctx = load(makeChrome());
+    const z = fakeZhihu(), ds = fakeDeepSeek();
+    const core = ctx.createKtaCore(z.fetchRaw, { gapMs: 10, slowGapMs: 120, burst: 3, analyzeRaw: ds.analyzeRaw });
+    // 6 requests queued at once: 3 in the burst, 3 slow
+    await Promise.all([core.analyzeAuthor("pace", null, { priority: "batch" }), core.analyzeAuthor("pace2", null, { priority: "batch" })]);
+    const gaps = z.log.slice(1).map((x, i) => x.at - z.log[i].at);
+    console.log("gaps:", gaps.join(" "));
+    assert.ok(gaps.slice(0, 2).every((g) => g < 60), "burst at the normal gap");
+    assert.ok(gaps.slice(2).every((g) => g >= 80), "then about one per slowGapMs (credits trickle back meanwhile)");
   }
 
   console.log("core.test.js: all passed");

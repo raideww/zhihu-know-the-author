@@ -10,7 +10,7 @@
 //   remote: false   the engine itself (service worker; demo site on recorded data).
 // analyzeRaw(payload) -> {ok, result} | {ok: false, error}: the DeepSeek call (default: ask the service worker).
 // preflight(): throws a KtaError before any Zhihu request when the analysis cannot run (no key).
-function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = false, analyzeRaw, preflight, aiConcurrency = 4 } = {}) {
+function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, burst, remote = false, analyzeRaw, preflight, aiConcurrency = 6, zhihuParallel = 2 } = {}) {
   let lang = initialLang;
   const EN = {
     "读取作者资料…": "Reading the author's profile…",
@@ -31,10 +31,23 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   const L = (zh) => (lang === "en" && EN[zh]) || zh;
 
   const ZHIHU = "https://www.zhihu.com";
-  const CACHE_TTL = 24 * 3600 * 1000;
   // The demo site replays recorded data and uses a shorter gap. setZhihuGap: live speed test only
   // (validation 06: the gap is ~3 s of the ~4.6 s per author; a smaller one is unverified and risks a 403).
   let ZHIHU_GAP_MS = gapMs ?? 1500;
+  // Burst, then slow (live 04.12: 全部分析 on a 157-answer question was blocked after ~100 authors, ~130
+  // requests at a steady 1 / 1.5 s; Ilya saw a block at ~70 fast requests in a row). Credits: up to BURST
+  // requests go at the normal gap; each request spends one, one comes back every SLOW_GAP_MS. With none
+  // left, requests wait for the next one: 1 / 3 s until the user pauses. One 全部分析 click (50 authors,
+  // ~70 requests) = 40 at 1.5 s + ~30 at 3 s ≈ 2.5 min.
+  let SLOW_GAP_MS = slowGapMs ?? 3000;
+  let BURST = burst ?? 40;
+  let credits = BURST;
+  let creditsAt = Date.now();
+  function refill() {
+    const now = Date.now();
+    credits = Math.min(BURST, credits + (now - creditsAt) / SLOW_GAP_MS);
+    creditsAt = now;
+  }
   const BLOCK_MS = 15 * 60 * 1000;
   const HISTORY_LIMIT = 20;
 
@@ -57,15 +70,24 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  // ---------- Zhihu request queue: 1 request / 1.5 s, stop 15 min after 403 ----------
+  // ---------- Zhihu request queue: 1 request / 1.5 s (1 / 3 s after a burst of 40), at most 2 in flight,
+  // stop 15 min after 403 ----------
+  // Starts stay 1.5 s apart (the rate Zhihu sees does not change; a block came at ~70 fast requests in a
+  // row), but the next request no longer waits for a slow answer (~1.7 s) of the previous one.
   // A priority queue, so an author the user clicked goes ahead of a batch ("全部分析") or a prefetch.
   // The gap is waited first and the job picked after it, so a click that arrives during the gap wins.
   // After a 403 every queued request fails at once instead of each waiting its turn.
-  const PRIORITY = { prefetch: -1, batch: 0, click: 1 };
-  const queue = []; // { prio, seq, token, run, resolve, reject }
+  // list: pages of a question's answer list, ahead of the authors they bring (instant layer first)
+  // batchFirst: 全部分析 answers on screen or with signs in the list, ahead of the clean ones
+  const PRIORITY = { prefetch: -1, batch: 0, batchFirst: 0.25, list: 0.5, click: 1 };
+  // skip(): checked when the job's turn comes; a value instead of undefined answers the job without a request
+  // and without using the gap (the next request goes at once).
+  const queue = []; // { prio, seq, token, run, skip, resolve, reject }
   let queueSeq = 0;
   let pumping = false;
   let lastAt = 0;
+  let inflight = 0;
+  let slotFree = null; // wakes the pump when a request in flight ends
 
   async function blockedNow() {
     const { ktaBlockUntil = 0 } = await chrome.storage.local.get("ktaBlockUntil");
@@ -77,12 +99,22 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
     pumping = true;
     try {
       while (queue.length) {
+        if (inflight >= zhihuParallel) {
+          await new Promise((r) => { slotFree = r; });
+          continue;
+        }
+        const wait = lastAt + ZHIHU_GAP_MS - Date.now();
+        if (wait > 0) await sleep(wait);
+        refill();
+        if (credits < 1) {
+          await sleep((1 - credits) * SLOW_GAP_MS);
+          continue; // a click may have arrived meanwhile: pick again
+        }
+        // Checked right before each start: a 403 on the request still in flight may have come in meanwhile
         if (await blockedNow()) {
           for (const job of queue.splice(0)) job.reject(new KtaError("blocked"));
           break;
         }
-        const wait = lastAt + ZHIHU_GAP_MS - Date.now();
-        if (wait > 0) await sleep(wait);
         if (!queue.length) break;
         let best = 0;
         for (let i = 1; i < queue.length; i++) {
@@ -90,8 +122,18 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
           if (a.prio > b.prio || (a.prio === b.prio && a.seq < b.seq)) best = i;
         }
         const job = queue.splice(best, 1)[0];
+        const skipped = job.skip ? job.skip() : undefined;
+        if (skipped !== undefined) { job.resolve(skipped); continue; }
         lastAt = Date.now();
-        try { job.resolve(await job.run()); } catch (e) { job.reject(e); }
+        refill();
+        credits -= 1;
+        inflight++;
+        job.run().then(job.resolve, job.reject).finally(() => {
+          inflight--;
+          const wake = slotFree;
+          slotFree = null;
+          if (wake) wake();
+        });
       }
     } finally {
       pumping = false;
@@ -104,7 +146,8 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   }
 
   // optional: a 403 means "not available" for this call only and never blocks other requests
-  function zhihuFetchJson(path, { optional = false, token = null, prio = PRIORITY.click } = {}) {
+  // seq: an author's follow-up requests reuse the seq of its first one, so they go before authors queued later
+  function zhihuFetchJson(path, { optional = false, token = null, prio = PRIORITY.click, skip = null, seq = null } = {}) {
     const run = async () => {
       const res = await fetchRaw(ZHIHU + path);
       if (res.status === 403) {
@@ -118,7 +161,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
       return (res.contentType || "").includes("json") ? JSON.parse(res.body) : res.body;
     };
     return new Promise((resolve, reject) => {
-      queue.push({ prio, seq: queueSeq++, token, run, resolve, reject });
+      queue.push({ prio, seq: seq ?? queueSeq++, token, run, skip, resolve, reject });
       pump();
     });
   }
@@ -175,26 +218,35 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   }
 
   // ---------- Analysis for one author ----------
-  // Caches, 24 h:
-  //   kta:data:{token}          author data (profile + answers + articles), shared by all pages
-  //   kta:v:{token}:{context}   AI verdict for one answer / article ("profile" without page context)
-  //   kta:last:{token}          the latest verdict, for showing a known author at once (Zhida panel)
+  // Nothing about authors is written to chrome.storage (team decision 04.12): neither the author data
+  // (profile + answers + articles) nor the AI verdicts. Both stay in the service worker's memory for
+  // 10 minutes and are gone when it stops:
+  //   recentData      token -> author data: a second answer by the same author or a DeepSeek retry
+  //                   does not load Zhihu again; 重试 (force) loads it fresh
+  //   recentVerdicts  "{token}:{context}" -> verdict for one answer / article ("profile" without page
+  //                   context), and "{token}:last" -> the latest one (Zhida panel shows a known author at once)
   // A verdict made without page context is reused only when the current answer has no seller signals.
-  // Data whose articles request failed is not stored: it is kept in memory for a few minutes so a
-  // DeepSeek retry does not refetch Zhihu, and a forced retry fetches it again.
-  const PARTIAL_TTL = 10 * 60 * 1000;
-  const partialData = new Map(); // token -> { ts, base }
+  const DATA_TTL = 10 * 60 * 1000;
+  const recentData = new Map();     // token -> { ts, base }
+  const recentVerdicts = new Map(); // key -> entry (entry.ts = when it was made)
   const inFlight = new Map();    // verdict key -> promise: re-renders and double clicks share one request
 
   // "无法判断" = the model's reply was broken (normalize), not a verdict: never shown or reused
   const FAILED_TYPE = "无法判断";
 
-  async function getStored(key) {
-    const v = (await chrome.storage.local.get(key))[key];
-    return v && Date.now() - v.ts < CACHE_TTL && !(v.result && v.result.type === FAILED_TYPE) ? v : null;
+  function getStored(key) {
+    const v = recentVerdicts.get(key);
+    if (v && Date.now() - v.ts >= DATA_TTL) recentVerdicts.delete(key);
+    return v && Date.now() - v.ts < DATA_TTL && !(v.result && v.result.type === FAILED_TYPE) ? v : null;
   }
 
-  const getCached = (token) => getStored(`kta:last:${token}`);
+  function keepVerdict(key, token, entry) {
+    for (const [k, v] of recentVerdicts) if (Date.now() - v.ts >= DATA_TTL) recentVerdicts.delete(k);
+    recentVerdicts.set(key, entry);
+    recentVerdicts.set(`${token}:last`, entry);
+  }
+
+  const getCached = async (token) => getStored(`${token}:last`);
 
   function hasSignals(c) {
     return !!c && ((c.card_count || 0) > 0 || (c.product_cards || []).length > 0 ||
@@ -205,30 +257,41 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   // One Zhihu load per author at a time: two answers by the same author in one batch (verdicts are
   // per answer) share it. A second caller gets no step messages for the Zhihu part.
   const dataInFlight = new Map(); // token -> promise of base
-  function authorData(token, onStep, force, prio) {
+  function authorData(token, onStep, force, prio, hint, current) {
     const running = dataInFlight.get(token);
     if (running) {
       bump(token, prio);
       return running;
     }
-    const p = loadAuthorData(token, onStep, force, prio);
+    const p = loadAuthorData(token, onStep, force, prio, hint, current);
     const done = () => { if (dataInFlight.get(token) === p) dataInFlight.delete(token); };
     p.then(done, done);
     dataInFlight.set(token, p);
     return p;
   }
 
-  async function loadAuthorData(token, onStep, force, prio) {
-    const stored = await getStored(`kta:data:${token}`);
-    if (stored) return stored.base;
-    const partial = partialData.get(token);
-    if (partial && !force && Date.now() - partial.ts < PARTIAL_TTL) return partial.base;
+  async function loadAuthorData(token, onStep, force, prio, hint, current) {
+    const recent = recentData.get(token);
+    if (recent && !force && Date.now() - recent.ts < DATA_TTL) return recent.base;
+    if (hint) {
+      const { base, failed } = await loadLight(token, onStep, prio, hint, current);
+      return keepData(token, base);
+    }
     // All three requests join the queue at once; the queue spaces them out. Errors are read in order.
+    // The profile comes first and carries answer_count / articles_count: when it says 0, that request is
+    // answered empty when its turn comes, with no Zhihu call and no gap. Most authors write no articles,
+    // so a typical author costs 2 requests (~3 s of gaps) instead of 3 (~4.5 s).
     const q = { token, prio };
+    let profileSeen; // raw profile once it has arrived (undefined until then: fetch as usual)
+    const none = (...keys) => () => {
+      if (!profileSeen) return undefined;
+      const n = keys.map((k) => profileSeen[k]).find((v) => v != null);
+      return n === 0 ? { data: [], paging: { totals: 0, is_end: true } } : undefined;
+    };
     onStep && onStep(L("读取作者资料…"));
-    const pProfile = fetchProfile(token, q);
-    const pHistory = fetchHistory(token, q);
-    const pArticles = fetchArticles(token, q);
+    const pProfile = fetchProfile(token, q).then((p) => { profileSeen = p || null; return p; });
+    const pHistory = fetchHistory(token, { ...q, skip: none("answer_count", "answerCount") });
+    const pArticles = fetchArticles(token, { ...q, skip: none("articles_count", "articlesCount") });
     pHistory.catch(() => {});
     pArticles.catch(() => {});
     const profile = await pProfile;
@@ -236,14 +299,50 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
     const history = await pHistory;
     onStep && onStep(L("读取最近文章…"));
     const { articles, failed } = await pArticles;
-    const base = KTA.buildPayload({ token, profile, history, articles, current: null });
-    if (failed) {
-      partialData.set(token, { ts: Date.now(), base });
-    } else {
-      partialData.delete(token);
-      await chrome.storage.local.set({ [`kta:data:${token}`]: { ts: Date.now(), base } });
-    }
+    return keepData(token, KTA.buildPayload({ token, profile, history, articles, current: null }));
+  }
+
+  function keepData(token, base) {
+    const now = Date.now();
+    for (const [t, v] of recentData) if (now - v.ts >= DATA_TTL) recentData.delete(t);
+    recentData.set(token, { ts: now, base });
     return base;
+  }
+
+
+  // Light check, for authors met in a question's answer list (hint = the author object from that list:
+  // name, headline, badge_v2, is_org, is_advertiser). One request, the latest 20 answers; the profile only
+  // when something looks commercial (it adds description, mcn_company, business, employments); articles
+  // only when the author has fewer than 5 answers (agency writers post articles). A clean author with
+  // answers costs 1 request (~1.5 s) instead of 3. Follow-ups reuse the author's seq: they go next.
+  const HINT_KEYS = ["name", "headline", "is_org", "is_advertiser", "badge", "badge_v2", "org_verify_status"];
+  function cleanHint(h) {
+    if (!h || typeof h !== "object") return null;
+    const out = {};
+    for (const k of HINT_KEYS) if (h[k] != null) out[k] = h[k];
+    return out;
+  }
+
+  async function loadLight(token, onStep, prio, hint, current) {
+    const q = { token, prio, seq: queueSeq++ };
+    onStep && onStep(L("读取最近回答…"));
+    const history = await fetchHistory(token, q);
+    const n = history.paging && history.paging.totals != null ? history.paging.totals : history.data.length;
+    const probe = KTA.buildPayload({ token, profile: hint, history, articles: null, current: null });
+    const st = probe.history_stats;
+    const suspicious = !!(hint.is_org || hint.is_advertiser || hasSignals(current) ||
+      st.with_product_cards || st.with_contacts || st.with_external_links || st.repeated_names.length ||
+      probe.author.contacts_in_profile.length);
+    const few = n < 5;
+    if (!suspicious && !few) return { base: probe, failed: false };
+    const pProfile = suspicious ? fetchProfile(token, q).catch((e) => { if (e.code === "blocked") throw e; return null; }) : null;
+    const pArticles = few ? fetchArticles(token, q) : Promise.resolve({ articles: null, failed: false });
+    pArticles.catch(() => {});
+    if (pProfile) onStep && onStep(L("读取作者资料…"));
+    const profile = (pProfile && (await pProfile)) || { ...hint, answer_count: n };
+    if (few) onStep && onStep(L("读取最近文章…"));
+    const { articles, failed } = await pArticles;
+    return { base: KTA.buildPayload({ token, profile, history, articles, current: null }), failed };
   }
 
   // Short stable id for page context without an answer / article id (e.g. some Zhida citations)
@@ -255,11 +354,14 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   }
 
   // priority: "click" (default), "batch" or "prefetch"
-  async function analyzeAuthor(token, current, { onStep, force, priority = "click" } = {}) {
+  // hint: the author as a question's answer list or the page shows it (light check, see loadLight);
+  // force (重试) ignores it and does the full check
+  async function analyzeAuthor(token, current, { onStep, force, priority = "click", hint = null } = {}) {
     const prio = PRIORITY[priority] ?? PRIORITY.click;
-    const key = `kta:v:${token}:${current ? (current.answer_id || contextId(current)) : "profile"}`;
+    hint = force ? null : cleanHint(hint);
+    const key = `${token}:${current ? (current.answer_id || contextId(current)) : "profile"}`;
     if (!force) {
-      const hit = (await getStored(key)) || (!hasSignals(current) && (await getStored(`kta:v:${token}:profile`)));
+      const hit = getStored(key) || (!hasSignals(current) && getStored(`${token}:profile`));
       if (hit) return { ...hit, cached: true };
       if (inFlight.has(key)) {
         bump(token, prio);
@@ -269,7 +371,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
     const p = (async () => {
       if (preflight) await preflight();
       const t0 = Date.now();
-      const base = await authorData(token, onStep, force, prio);
+      const base = await authorData(token, onStep, force, prio, hint, current);
       const tData = Date.now();
       const payload = { ...base, current_answer: current || null };
       onStep && onStep(`${L("AI 分析中…")} ${statsLine(payload.history_stats)}`);
@@ -283,17 +385,95 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
         ts: Date.now(), result: resp.result, stats: payload.history_stats, name: payload.author.name,
         verification: payload.author.verification, path: payload.author.is_org ? "org" : "people"
       };
-      await chrome.storage.local.set({ [key]: entry, [`kta:last:${token}`]: entry });
+      keepVerdict(key, token, entry);
       return entry;
     })();
     inFlight.set(key, p);
     try { return await p; } finally { if (inFlight.get(key) === p) inFlight.delete(key); }
   }
 
+  // ---------- Answers of a question beyond the few Zhihu has put on the page ----------
+  // A question page shows ~5 answers and loads more on scroll; 全部分析 reads the question's answer list
+  // itself so it sees the top answers, not only what the user has scrolled past.
+  // One request per page of answers. Optional: a 403 (Zhihu's anti-crawl 40362 or a signed endpoint) means
+  // "not available" and never sets the 15-minute block; the page then falls back to its loaded answers.
+  const ANSWER_INCLUDE = "data[*].content,excerpt,voteup_count,created_time,question;data[*].author.badge[*].topics,badge_v2,is_advertiser,is_org";
+  function questionPaths(qid, limit) {
+    const inc = encodeURIComponent(ANSWER_INCLUDE);
+    return [
+      // What zhihu.com itself uses now; the older /answers list is tried if this one is gone (404 etc.)
+      `/api/v4/questions/${qid}/feeds?include=${inc}&limit=${limit}&offset=0&order=default&platform=desktop`,
+      `/api/v4/questions/${qid}/answers?include=${inc}&limit=${limit}&offset=0&sort_by=default&platform=desktop`
+    ];
+  }
+
+  // One answer from the API -> the same facts content.js reads from the page (collectFacts), so a verdict
+  // made here is the one the answer's own button finds later (same cache key: token + answer id).
+  function answerFacts(a, title) {
+    const u = a.author || {};
+    const token = u.url_token && String(u.id) !== "0" ? u.url_token : null; // anonymous: no token
+    const html = a.content || a.excerpt || "";
+    const text = KTA.htmlToText(html);
+    const scan = KTA.scanHtml(html);
+    const contacts = KTA.findContacts(text);
+    const sign = KTA.findProfileContacts(u.headline || "");
+    const v2 = u.badge_v2 || {};
+    const badges = [].concat(v2.detail_badges || [], u.badge || []).map((b) => b.description || b.title).filter(Boolean);
+    return {
+      kind: "回答",
+      answer_id: String(a.id),
+      question: KTA.short((a.question && a.question.title) || title || "", 100),
+      text: KTA.short(text, 1500),
+      author: {
+        url_token: token,
+        name: u.name || "",
+        headline: KTA.short(u.headline || "", 100),
+        verification: KTA.short([...new Set(badges)].join("，"), 100)
+      },
+      product_cards: scan.cards ? [`${scan.cards} 张`] : [],
+      external_links: scan.domains.slice(0, 5),
+      contacts: { keywords: contacts.keywords, phones: contacts.phones, emails: contacts.emails, snippets: contacts.snippets },
+      contacts_in_signature: sign.found ? sign.snippets : [],
+      card_count: scan.cards
+    };
+  }
+
+  // next: paging.next of the previous call (a path under this question), or null for the first page.
+  // -> { answers: [facts], authors: { token: hint }, total, next, end }
+  async function questionAnswers(qid, { next = null, limit = 20, title = "", priority = "batch" } = {}) {
+    qid = String(qid || "");
+    if (!/^\d+$/.test(qid)) throw new KtaError("zhihu", "bad question id");
+    if (preflight) await preflight();
+    const q = { optional: true, prio: PRIORITY[priority] ?? PRIORITY.batch };
+    const nextPath = next && String(next).replace(/^https?:\/\/(www\.)?zhihu\.com/, "");
+    const paths = nextPath && nextPath.startsWith(`/api/v4/questions/${qid}/`) ? [nextPath] : questionPaths(qid, limit);
+    let res = null;
+    for (const path of paths) {
+      try {
+        res = await zhihuFetchJson(path, q);
+        if (res && Array.isArray(res.data)) break;
+        res = null;
+      } catch (e) {
+        // blocked (set earlier) and unsupported (403) stop here; another error tries the older list
+        if (e.code === "blocked" || e.code === "unsupported") throw e;
+      }
+    }
+    if (!res) throw new KtaError("unsupported", "question answers");
+    const raw = res.data
+      .filter((d) => !d.target_type || d.target_type === "answer")
+      .map((d) => d.target || d)
+      .filter((a) => a && a.id != null && (!a.type || a.type === "answer"));
+    const answers = raw.map((a) => answerFacts(a, title));
+    const authors = {};
+    raw.forEach((a, i) => { const t = answers[i].author.url_token; if (t) authors[t] = cleanHint(a.author); });
+    const p = res.paging || {};
+    return { answers, authors, total: p.totals ?? null, next: p.is_end ? null : (p.next || null), end: !!p.is_end || !p.next };
+  }
+
   // ---------- Remote mode: the research runs in the service worker ----------
   // One port per request: {step} messages while it runs, then {ok, entry} or {ok: false, code, detail}.
   // If the page goes away the service worker still finishes and caches the result.
-  function remoteAnalyze(token, current, { onStep, force, priority = "click" } = {}) {
+  function remoteAnalyze(token, current, { onStep, force, priority = "click", hint = null } = {}) {
     return new Promise((resolve, reject) => {
       let settled = false;
       const port = chrome.runtime.connect({ name: "kta:research" });
@@ -306,7 +486,35 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
       port.onDisconnect.addListener(() => {
         if (!settled) reject(new KtaError("deepseek", "service worker disconnected"));
       });
-      port.postMessage({ token, current: current || null, force: !!force, priority });
+      port.postMessage({ token, current: current || null, force: !!force, priority, hint });
+    });
+  }
+
+  // The service worker's memory, for the Zhida panel: an author checked in the last 10 minutes shows at once
+  function remoteCached(token) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const port = chrome.runtime.connect({ name: "kta:research" });
+      port.onMessage.addListener((m) => { settled = true; resolve((m && m.ok && m.entry) || null); });
+      port.onDisconnect.addListener(() => { if (!settled) resolve(null); });
+      port.postMessage({ op: "cached", token });
+    });
+  }
+
+  function remoteQuestion(qid, opts = {}) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const port = chrome.runtime.connect({ name: "kta:research" });
+      port.onMessage.addListener((m) => {
+        if (m && m.step != null) return;
+        settled = true;
+        if (m && m.ok) resolve(m.data);
+        else reject(new KtaError((m && m.code) || "zhihu", m && m.detail));
+      });
+      port.onDisconnect.addListener(() => {
+        if (!settled) reject(new KtaError("zhihu", "service worker disconnected"));
+      });
+      port.postMessage({ op: "question", qid, next: opts.next || null, limit: opts.limit, title: opts.title || "", priority: opts.priority });
     });
   }
 
@@ -408,8 +616,15 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   return {
     setLang: (l) => { lang = l === "en" ? "en" : "zh"; },
     setZhihuGap: (ms) => { ZHIHU_GAP_MS = Math.min(5000, Math.max(300, Number(ms) || 1500)); },
-    MSG, KtaError, TYPE_CLASS, h, getCached, statsLine,
+    // config.local.json zhihuBurst (5–200) / zhihuSlowGapMs (1000–20000): to tune against the live limit
+    setZhihuPace: ({ burst: b, slowGapMs: g } = {}) => {
+      if (b) { BURST = Math.min(200, Math.max(5, Number(b) || 40)); credits = Math.min(credits, BURST); }
+      if (g) SLOW_GAP_MS = Math.min(20000, Math.max(1000, Number(g) || 3000));
+    },
+    MSG, KtaError, TYPE_CLASS, h, statsLine,
+    getCached: remote ? remoteCached : getCached,
     analyzeAuthor: remote ? remoteAnalyze : analyzeAuthor,
+    questionAnswers: remote ? remoteQuestion : questionAnswers,
     renderLoading, renderResult, renderError
   };
 }

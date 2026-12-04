@@ -17,7 +17,7 @@ Chrome extension, Manifest V3. Works in any Chromium browser (Chrome, Edge, Heli
 | `content.css` | Card styles, all classes prefixed `kta-` |
 | `deepseek.js` | System prompt, DeepSeek call (one retry on broken JSON), validation of the model's answer |
 | `background.js` | Service worker: reads the key from storage or `config.local.json`, calls `deepseek.js`; fetches the Zhihu API for `zhida.js` |
-| `options.html/js` | Key, model, authors to prefetch for a demo, clear cache |
+| `options.html/js` | Key, model |
 
 ## DeepSeek key
 
@@ -58,11 +58,11 @@ The jury gets a zip whose `config.local.json` points to a DeepSeek proxy (Alibab
 
 ## Limits and cache
 
-- Zhihu queue: at most 1 request per 1.5 s.
+- Zhihu queue: at most 1 request per 1.5 s and 2 in flight; after a burst of 40 requests, 1 per 3 s until the user pauses (credits come back one per 3 s). Tunable in `config.local.json`: `zhihuGapMs`, `zhihuBurst`, `zhihuSlowGapMs`.
+- 全部分析: at most 50 authors per click (answers on screen and authors with signs first); the next click does the next 50.
 - After a 403, Zhihu requests stop for 15 minutes (`ktaBlockUntil` in storage, shared across tabs).
-- Author data (profile + answers + articles) is cached for 24 hours in `kta:data:{token}`; the AI verdict in `kta:v:{token}:{answer or article id}`. A verdict made without page context (`:profile`, e.g. prefetch) is reused only when the current answer has no seller signals; page context without an id gets a hash key (`:h…`). If the articles request fails (any 403 there never triggers the block), the data is not cached and a forced retry fetches it again. Expired `kta:` keys are removed when the browser starts.
+- Nothing about authors is stored in `chrome.storage`: author data (profile + answers + articles) and AI verdicts stay in the service worker's memory for 10 minutes and are gone when it stops. A second answer by the same author or a DeepSeek retry reuses the data; 重试 loads it fresh. Verdicts are kept per answer (`{token}:{answer or article id}`); one made without page context (`:profile`) is reused only when the current answer has no seller signals; page context without an id gets a hash key (`:h…`). A 403 on the articles request never triggers the block. Keys saved by older versions (`kta:*`, `ktaPrefetch`) are removed when the browser starts.
 - After a DeepSeek error, "重试" retries without refetching Zhihu.
-- Demo prefetch: paste profile links on the options page, then open any Zhihu page; the cache fills in the background.
 
 ## Tests
 
@@ -97,4 +97,4 @@ Results of the 2026-12-01 run: [MVP test](../mvp-test.en.md).
 
 - Product card selectors (`mcn-link-card`, `MCNLinkCard`, `data-mcn-id`) are not yet checked on an answer that surely has a product card.
 - Frequent title words are character bigrams, so some are noise (e.g. "国留").
-- 403 handling and prefetch were not tested in the browser.
+- 403 handling was not tested in the browser.
