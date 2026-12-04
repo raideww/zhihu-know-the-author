@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-zh="Know the Author · 看清答主是谁" data-en="Know the Author · See who wrote the answer">Know the Author · 看清答主是谁</title>
-<meta name="description" content="Know the Author：知乎浏览器插件，AI 读取答主最近 20 条回答，判断他是普通用户、专业人士，还是在带货。" data-zh="Know the Author：知乎浏览器插件，AI 读取答主最近 20 条回答，判断他是普通用户、专业人士，还是在带货。" data-en="Know the Author: a Zhihu browser extension. The AI reads an author's last 20 answers and tells you if they are an ordinary user, a professional, or selling something.">
+<meta name="description" content="Know the Author：知乎浏览器插件，AI 读取答主最近 20 条回答，说出这是普通用户、专业人士，还是商家或机构的声音。" data-zh="Know the Author：知乎浏览器插件，AI 读取答主最近 20 条回答，说出这是普通用户、专业人士，还是商家或机构的声音。" data-en="Know the Author: a Zhihu browser extension. The AI reads an author's last 20 answers and tells you whose voice it is: an ordinary user, a professional, a seller or an agency.">
 <link rel="icon" href="img/hello.webp">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=13">
 <style>
   .wrap.wide, .top-in.wide { max-width: 1080px; }
   .hero h1 { word-break: keep-all; }
@@ -76,7 +76,7 @@
   @media (prefers-reduced-motion: reduce) { .about img { transform: none; transition: none; } }
   .problem h3 { margin: 0 0 10px; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
   .problem p { margin: 0; }
-  .cases { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0; }
+  .cases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 18px 0; }
   .cases > div { background: rgba(23,114,246,.06); border-left: 3px solid #4f46e5; border-radius: 10px; padding: 14px 16px; }
   .cases b { display: block; font-size: 26px; font-weight: 800; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 4px; }
   .cases span { color: var(--muted); }
@@ -98,7 +98,7 @@
   .shot:hover .frame { transform: none; }
   .shot .frame img, .shot:hover .frame img { transform: none; margin: 0; width: 100%; height: auto; max-height: none; box-shadow: 0 40px 80px -20px rgba(18,18,18,.35), 0 0 0 1px rgba(18,18,18,.05); }
   .shot .beam { position: absolute; left: 0; right: 0; top: 0; height: 18%; border-radius: 14px; background: linear-gradient(180deg, transparent, rgba(23,114,246,.16) 70%, rgba(79,70,229,.55) 98%, transparent); border-bottom: 2px solid rgba(79,70,229,.9); opacity: 0; pointer-events: none; animation: kta-scan 1.7s cubic-bezier(.45,0,.3,1) .7s 1 both; }
-  .shot .hit { position: absolute; top: 70.5%; left: 1.2%; right: 2%; bottom: 1.5%; border-radius: 10px; box-shadow: 0 0 0 3px #4f46e5, 0 0 34px rgba(79,70,229,.55); opacity: 0; pointer-events: none; animation: kta-hit 1.6s ease-out 2.4s 1 both; }
+  .shot .hit { position: absolute; top: 47%; left: 13%; right: 13%; bottom: 36.5%; border-radius: 10px; box-shadow: 0 0 0 3px #4f46e5, 0 0 34px rgba(79,70,229,.55); opacity: 0; pointer-events: none; animation: kta-hit 1.6s ease-out 2.4s 1 both; }
   @keyframes kta-scan { 0% { top: 0; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { top: 82%; opacity: 0; } }
   @keyframes kta-hit { 0% { opacity: 0; transform: scale(1.04); } 30% { opacity: 1; transform: none; } 100% { opacity: .9; } }
   .hero > div > * { animation: kta-up .7s cubic-bezier(.2,.8,.2,1) both; }
@@ -155,6 +155,8 @@
   .dots button { width: 11px; height: 11px; padding: 0; border-radius: 50%; border: 2px solid rgba(23,114,246,.6); background: #fff; cursor: pointer; transition: transform .25s, background .25s; }
   .dots button.on { background: var(--grad); border-color: transparent; transform: scale(1.45); }
   @media (max-height: 760px) { .slide:not(.hero) { padding: 20px 0; } .problem p { font-size: 16px; line-height: 1.55; } .problem h3 { font-size: 24px; } .step b { font-size: 52px; } .inst { font-size: 15px; } .inst li { margin-bottom: 6px; } .slide .card { padding: 20px 24px; } }
+  @media (max-height: 860px) { .slide .step { padding: 18px 20px; } .step b { font-size: 44px; margin-bottom: 8px; } .step span { font-size: 16px; line-height: 1.45; } .slide .card { padding: 20px 28px; } .steps3 { margin-bottom: 14px; } .slide h2.sec { margin-bottom: 18px; } }
+  @media (max-height: 800px) { .slide .step { padding: 12px 18px; } .step b { font-size: 36px; margin-bottom: 4px; } .step span { font-size: 15px; line-height: 1.4; } .slide .card { padding: 14px 24px; } .types { margin-top: 8px; } .slide h2.sec { margin-bottom: 12px; } .slide h2.sec::before { margin-bottom: 10px; } .problem p { font-size: 15px; line-height: 1.5; } .problem h3 { font-size: 22px; } }
   @media (max-width: 820px) { .slide { min-height: 0; padding: 56px 0; } .hero.slide { padding: 28px 0 40px; } }
   @media (prefers-reduced-motion: reduce) { .slide.rv > * { opacity: 1; transform: none; } .hero > div > *, .shot .beam, .cue::after { animation: none; } .shot .beam { display: none; } .shot .hit { animation: none; opacity: .9; } .shot .frame { transition: none; } .proof.rv .stat { opacity: 1; transform: none; } }
 </style>
@@ -172,35 +174,36 @@
     <div class="bg" aria-hidden="true"><i class="grid"></i><i class="light"></i></div>
     <div>
     <span class="eyebrow" data-zh="知乎黑客松 S3 · 浏览器插件" data-en="Zhihu Hackathon S3 · Browser extension"></span>
-    <h1 data-zh="在知乎给你建议的人，到底是谁？" data-en="Who is really giving you advice on Zhihu?"></h1>
-    <p data-zh="Know the Author 是一个浏览器插件。在回答下点一下，AI 读取答主最近 20 条回答，告诉你他是普通用户、专业人士，还是在带货。"
-       data-en="Know the Author is a browser extension. One click under an answer and the AI reads the author's last 20 answers, then tells you whether they are an ordinary user, a professional, or selling something."></p>
+    <h1 data-zh="在知乎给你建议的，是谁的声音？" data-en="Whose voice is giving you advice on Zhihu?"></h1>
+    <p data-zh="Know the Author 是一个浏览器插件。AI 读取答主最近 20 条回答，告诉你这是普通用户的亲身经历、专业人士的视角，还是商家或机构在推广。在问题页一键看清所有答主。"
+       data-en="Know the Author is a browser extension. The AI reads the author's last 20 answers and tells you whose voice it is: an ordinary user's own experience, a professional's view, or a seller or agency promoting something. On a question page, one click checks every author."></p>
     <div class="cta">
       <a class="btn main" href="play.html" data-zh="马上试玩（无需安装）" data-en="Try it now (no install)"></a>
       <a class="btn alt" href="#install" data-zh="下载插件 →" data-en="Download the extension →"></a>
     </div>
-    <div class="hint" data-zh="试玩：5 道最容易看走眼的知乎真实回答，你先猜，再看 AI 的判断。玩完可以挑战全部 26 个案例。" data-en="Play: 5 real Zhihu answers that fool most readers. Guess first, then see the AI's call. Then try all 26 cases."></div>
+    <div class="hint" data-zh="试玩「这是谁的声音？」：5 条最容易看走眼的知乎真实回答，你先猜是谁在说话，再看 AI 的判断。玩完可以挑战全部 26 个案例。" data-en="Play “Whose voice is this?”: 5 real Zhihu answers that fool most readers. Guess who is speaking, then see the AI's call. Then try all 26 cases."></div>
     </div>
-    <figure class="shot"><div class="frame"><img src="img/on-zhihu.jpg?v=8" alt="知乎回答下的插件卡片：商家或品牌，简介留有微信咨询号，当前回答带商品卡片" data-zh-alt="知乎回答下的插件卡片：商家或品牌，简介留有微信咨询号，当前回答带商品卡片" data-en-alt="The extension card under a Zhihu answer: business or brand, a WeChat sales contact in the bio and product cards in the answer"><span class="beam" aria-hidden="true"></span><span class="hit" aria-hidden="true"></span></div>
-      <figcaption data-zh="插件在知乎上的真实效果（作者名已打码）" data-en="The extension on a real Zhihu page (names blurred)"></figcaption></figure>
+    <figure class="shot"><div class="frame"><img src="img/voices-demo.jpg?v=1" width="900" height="912" alt="问题页上的插件：顶部「全部分析」汇总所有答主，卖货答主被标为商家或品牌，普通答主被标为普通用户" data-zh-alt="问题页上的插件：顶部「全部分析」汇总所有答主，卖货答主被标为商家或品牌，普通答主被标为普通用户" data-en-alt="The extension on a question page: the Analyze all bar sums up every author; the seller is labelled business or brand, the ordinary author ordinary user"><span class="beam" aria-hidden="true"></span><span class="hit" aria-hidden="true"></span></div>
+      <figcaption data-zh="效果演示：测试页面，卡片内容为模拟数据" data-en="Demo on a test page; card content is mock data"></figcaption></figure>
   </section>
 
   <section class="proof slide" id="proof"><div class="proof-in">
     <div class="stat"><b>26</b><span data-zh="个真实知乎案例" data-en="real Zhihu cases"></span></div>
-    <div class="stat"><b>23</b><span data-zh="个 AI 判对（是否在带货）" data-en="called right by the AI (selling or not)"></span></div>
-    <p data-zh="每个判断都附上理由和数字，你自己决定信不信。" data-en="Every call comes with its reason and numbers, so you decide whether to trust it."></p>
+    <div class="stat"><b>21</b><span data-zh="个 AI 准确说出是谁的声音" data-en="where the AI named the exact voice"></span></div>
+    <p data-zh="判错的 5 个都在「商家」和「机构」之间；是不是在推广，26 个全对。每个判断都附上理由和数字，你自己决定信不信。" data-en="All 5 misses mix up “seller” and “agency”; promoting or not, all 26 are right. Every call comes with its reason and numbers, so you decide whether to trust it."></p>
   </div></section>
 
   <section class="slide s-l">
   <h2 class="sec" data-zh="问题" data-en="The problem"></h2>
   <div class="card problem">
-    <h3 data-zh="你在知乎上读到的建议，可能是一条广告" data-en="The advice you read on Zhihu might be an ad"></h3>
-    <p data-zh="选电脑、报课程、买护肤品之前，很多人会先上知乎搜一搜。回答写得真诚、有细节、点赞也多，我们就信了。可写回答的人可能是普通用户，也可能是商家、品牌或代运营机构，单看一条回答根本看不出来。" data-en="Before buying a laptop, signing up for a course or picking a skincare product, many of us search Zhihu first. A sincere, detailed answer with lots of upvotes earns our trust. But the author could be an ordinary user, or a seller, a brand or an agency, and one answer alone won't tell you which."></p>
+    <h3 data-zh="一个问题下几十个回答，你分不清谁在说话" data-en="Dozens of answers under one question, and you can't tell who is speaking"></h3>
+    <p data-zh="膝盖疼、选专业、买电脑，我们都会先上知乎看看。一个问题下有几十个回答：有亲身经历的普通人，有懂行的医生和工程师，也有诊所、商家和中介。每种声音都可能有用，但分量不同。可回答本身不会告诉你作者是谁、平时都在推什么，知乎直答引用的来源也一样。" data-en="Sore knee, choosing a major, buying a laptop: we check Zhihu first. Dozens of answers come from patients, doctors, engineers, clinics, sellers and agencies. Every voice can be useful, but they weigh differently. An answer won't tell you who wrote it or what they usually push, and neither do the sources Zhida cites."></p>
     <div class="cases">
+      <div><b>12 / 18</b><span data-zh="知乎直答引用的 18 位作者里，12 位有商业利益。" data-en="Of 18 authors cited by Zhida, 12 have a commercial interest."></span></div>
       <div><b>18 / 20</b><span data-zh="一位看起来是自学英语的学生，最近 20 条回答里有 18 条在推同一个网站。" data-en="A 'self-taught English learner' pushed the same website in 18 of their last 20 answers."></span></div>
       <div><b data-zh="「合作+V」" data-en="“Collab, add WeChat”"></b><span data-zh="一位认证的复旦博士看着可信，简介却写着这句话，回答里在送课程名额。" data-en="A verified Fudan PhD looked trustworthy, but that line sits in their bio and the answer hands out course slots."></span></div>
     </div>
-    <p data-zh="要看清作者，得点进主页、翻完最近 20 条回答、对比他反复推的品牌。没人有时间这么做，所以插件替你做。" data-en="To see who the author really is, you'd open their profile, read their last 20 answers and compare the brands they keep pushing. Nobody has time for that, so the extension does it for you."></p>
+    <p data-zh="要看清一个作者，得点进主页、翻完最近 20 条回答。一个问题下几十位作者，没人有时间。插件替你做，只告诉你是谁在说，不替你下结论。" data-en="To see who an author is, you'd open their profile and read their last 20 answers. With dozens of authors per question, nobody has time. The extension does it for you and only tells you who is speaking, never what to think."></p>
   </div>
 
   </section>
@@ -208,12 +211,12 @@
   <section class="slide s-r">
   <h2 class="sec" data-zh="怎么工作" data-en="How it works"></h2>
   <div class="steps3">
-    <div class="card step"><b>1</b><span data-zh="在知乎回答下（或知乎直答引用的作者旁）点「查看作者背景」。" data-en="Click 'Check the author' under any Zhihu answer, or next to an author cited by Zhida."></span></div>
+    <div class="card step"><b>1</b><span data-zh="在知乎回答下（或知乎直答引用的作者旁）点「查看作者背景」；在问题页点「全部分析」，一次看清所有答主。" data-en="Click 'Check the author' under any Zhihu answer or next to an author cited by Zhida. On a question page, 'Analyze all' checks every author at once."></span></div>
     <div class="card step"><b>2</b><span data-zh="插件读取作者资料和最近 20 条回答，用代码统计商品卡片、联系方式、外链和反复出现的品牌。" data-en="The extension reads the profile and last 20 answers, and counts product cards, contacts, links and repeated brands in code."></span></div>
-    <div class="card step"><b>3</b><span data-zh="DeepSeek 根据这些证据给出作者类型和一句带数字的理由。" data-en="DeepSeek turns that evidence into an author type and a one-line reason with numbers."></span></div>
+    <div class="card step"><b>3</b><span data-zh="DeepSeek 根据这些证据说出这是谁的声音，并给出一句带数字的理由。问题页上 10 位作者约 1 分钟分析完。" data-en="DeepSeek turns that evidence into whose voice it is, with a one-line reason and numbers. On a question page, 10 authors take about a minute."></span></div>
   </div>
   <div class="card">
-    <div class="small" data-zh="作者类型" data-en="Author types"></div>
+    <div class="small" data-zh="四种声音（证据不足时显示「无法判断」）" data-en="Four voices (“Can't tell” when the evidence is thin)"></div>
     <div class="types">
       <span class="t" style="background:#2f7a3e" data-zh="普通用户" data-en="Ordinary user">普通用户</span>
       <span class="t" style="background:#0f5fd6" data-zh="专业人士" data-en="Professional">专业人士</span>
@@ -257,7 +260,7 @@
   </section>
 </main>
 
-<script src="i18n.js?v=7"></script>
+<script src="i18n.js?v=8"></script>
 <script>
 // Scroll reveal + stat count-up; skipped when the user asks for less motion.
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
@@ -277,19 +280,19 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
 
 // Pager: one wheel/key gesture = exactly one slide, aligned to the header. Falls back to normal scroll on small or short screens.
 (() => {
-  const mq = matchMedia("(min-width: 821px) and (min-height: 620px)"), HD = 53;
+  const mq = matchMedia("(min-width: 821px) and (min-height: 700px)"), HD = 53;
   const slides = [...document.querySelectorAll("main > .slide")], root = document.documentElement;
   const dots = document.createElement("nav"); dots.className = "dots";
   slides.forEach((_, i) => { const b = document.createElement("button"); b.setAttribute("aria-label", "Slide " + (i + 1)); b.onclick = () => go(i); dots.appendChild(b); });
   document.body.appendChild(dots);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let cur = 0, t0 = 0, tl = 0, tm;
-  const on = () => mq.matches && slides.every((s) => s.offsetHeight <= innerHeight - HD + 2);
+  const on = () => mq.matches;
   const topOf = (i) => Math.round(slides[i].getBoundingClientRect().top + scrollY - HD);
   const mark = () => [...dots.children].forEach((b, i) => b.classList.toggle("on", i === cur));
   function go(i, instant) {
     cur = Math.max(0, Math.min(slides.length - 1, i)); t0 = performance.now(); mark();
-    scrollTo({ top: topOf(cur), behavior: reduce || instant ? "auto" : "smooth" });
+    scrollTo({ top: topOf(cur), behavior: reduce || instant ? "instant" : "smooth" });
   }
   function sync() { root.classList.toggle("pager", on()); if (performance.now() - t0 < 1000) return; if (on()) { cur = slides.reduce((a, s, i) => Math.abs(topOf(i) - scrollY) < Math.abs(topOf(a) - scrollY) ? i : a, 0); mark(); } }
   // Wheel/trackpad: sum deltas of one gesture, fire once at a small threshold, then ignore the inertia tail until events pause.
@@ -318,9 +321,17 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
     if (k) { e.preventDefault(); if (performance.now() - t0 > 500) go(cur + k); }
     else if (e.key === "Home") { e.preventDefault(); go(0); } else if (e.key === "End") { e.preventDefault(); go(slides.length - 1); }
   });
+  // In-page links (Download, hero button) go through the pager too: one smooth glide to the exact slide.
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest('a[href^="#"]');
+    const i = a && on() ? slides.indexOf(document.querySelector(a.getAttribute("href"))) : -1;
+    if (i >= 0) { e.preventDefault(); go(i, true); history.replaceState(null, "", a.getAttribute("href")); }
+  });
   addEventListener("scroll", () => { clearTimeout(tm); tm = setTimeout(sync, 200); }, { passive: true });
   addEventListener("resize", () => { sync(); if (on()) go(cur, true); });
-  sync();
+  sync(); mark();
+  // Opening /#install lands straight on that slide.
+  addEventListener("load", () => { const el = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); const i = el ? slides.indexOf(el) : -1; if (i >= 0 && on()) go(i, true); });
 })();
 </script>
 </body>
