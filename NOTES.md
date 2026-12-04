@@ -85,6 +85,13 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
   - *Order:* answers on screen first, then the rest of the page, then the list. Authors start after the first list page
     while later pages load at a higher priority. DeepSeek: up to 6 calls at once (was 4).
   - Not done: verdicts by code without AI (concept change, after the freeze), shared cache on the proxy (later).
+  - *Single click:* light check too (hint from the page: name, signature, badge, /org/ link): 1 request for a clean
+    author; 重试 does the full check.
+  - *Order inside 全部分析:* every author still gets the deep check; answers on screen and authors with signs in the list
+    run at priority `batchFirst` and pass clean authors queued earlier. No checks before the click (Amir, 04.12).
+- **Author data is not stored** (Amir, 04.12): no `kta:data:*` keys any more (old ones are removed at browser start).
+  The service worker keeps it in memory for 10 minutes (second answer by the same author, DeepSeek retry). Verdicts
+  (`kta:v`, `kta:last`) stay 24 h.
   - Estimate: ~1.7 s per clean author instead of ~4.5–8 s; 155 answers ≈ 4–5 min instead of ~8–20.
 - `card-contract:` new classes **`kta-q-more`** (line "未在本页加载：" with sellers/agencies whose answers are not on the
   page yet) and **`kta-q-link`** (one link per answer, holding a `kta-type kta-t-*` label + name). Minimal styles: Tarlan to restyle.

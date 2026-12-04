@@ -60,7 +60,8 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   // The gap is waited first and the job picked after it, so a click that arrives during the gap wins.
   // After a 403 every queued request fails at once instead of each waiting its turn.
   // list: pages of a question's answer list, ahead of the authors they bring (instant layer first)
-  const PRIORITY = { prefetch: -1, batch: 0, list: 0.5, click: 1 };
+  // batchFirst: 全部分析 answers on screen or with signs in the list, ahead of the clean ones
+  const PRIORITY = { prefetch: -1, batch: 0, batchFirst: 0.25, list: 0.5, click: 1 };
   // skip(): checked when the job's turn comes; a value instead of undefined answers the job without a request
   // and without using the gap (the next request goes at once).
   const queue = []; // { prio, seq, token, run, skip, resolve, reject }
@@ -192,15 +193,15 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   }
 
   // ---------- Analysis for one author ----------
-  // Caches, 24 h:
-  //   kta:data:{token}          author data (profile + answers + articles), shared by all pages
+  // Stored, 24 h (verdicts only):
   //   kta:v:{token}:{context}   AI verdict for one answer / article ("profile" without page context)
   //   kta:last:{token}          the latest verdict, for showing a known author at once (Zhida panel)
   // A verdict made without page context is reused only when the current answer has no seller signals.
-  // Data whose articles request failed is not stored: it is kept in memory for a few minutes so a
-  // DeepSeek retry does not refetch Zhihu, and a forced retry fetches it again.
-  const PARTIAL_TTL = 10 * 60 * 1000;
-  const partialData = new Map(); // token -> { ts, base }
+  // Author data (profile + answers + articles) is never stored (team decision 04.12). It stays in the
+  // service worker's memory for 10 minutes, so a second answer by the same author or a DeepSeek retry
+  // does not load Zhihu again; 重试 (force) loads it fresh. Gone when the service worker stops.
+  const DATA_TTL = 10 * 60 * 1000;
+  const recentData = new Map(); // token -> { ts, base }
   const inFlight = new Map();    // verdict key -> promise: re-renders and double clicks share one request
 
   // "无法判断" = the model's reply was broken (normalize), not a verdict: never shown or reused
@@ -236,13 +237,11 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   }
 
   async function loadAuthorData(token, onStep, force, prio, hint, current) {
-    const stored = await getStored(`kta:data:${token}`);
-    if (stored) return stored.base;
-    const partial = partialData.get(token);
-    if (partial && !force && Date.now() - partial.ts < PARTIAL_TTL) return partial.base;
+    const recent = recentData.get(token);
+    if (recent && !force && Date.now() - recent.ts < DATA_TTL) return recent.base;
     if (hint) {
       const { base, failed } = await loadLight(token, onStep, prio, hint, current);
-      return keepData(token, base, failed);
+      return keepData(token, base);
     }
     // All three requests join the queue at once; the queue spaces them out. Errors are read in order.
     // The profile comes first and carries answer_count / articles_count: when it says 0, that request is
@@ -266,18 +265,16 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
     const history = await pHistory;
     onStep && onStep(L("读取最近文章…"));
     const { articles, failed } = await pArticles;
-    return keepData(token, KTA.buildPayload({ token, profile, history, articles, current: null }), failed);
+    return keepData(token, KTA.buildPayload({ token, profile, history, articles, current: null }));
   }
 
-  async function keepData(token, base, failed) {
-    if (failed) {
-      partialData.set(token, { ts: Date.now(), base });
-    } else {
-      partialData.delete(token);
-      await chrome.storage.local.set({ [`kta:data:${token}`]: { ts: Date.now(), base } });
-    }
+  function keepData(token, base) {
+    const now = Date.now();
+    for (const [t, v] of recentData) if (now - v.ts >= DATA_TTL) recentData.delete(t);
+    recentData.set(token, { ts: now, base });
     return base;
   }
+
 
   // Light check, for authors met in a question's answer list (hint = the author object from that list:
   // name, headline, badge_v2, is_org, is_advertiser). One request, the latest 20 answers; the profile only
@@ -323,7 +320,8 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
   }
 
   // priority: "click" (default), "batch" or "prefetch"
-  // hint: the author object from a question's answer list (light check, see loadLight); force ignores it
+  // hint: the author as a question's answer list or the page shows it (light check, see loadLight);
+  // force (重试) ignores it and does the full check
   async function analyzeAuthor(token, current, { onStep, force, priority = "click", hint = null } = {}) {
     const prio = PRIORITY[priority] ?? PRIORITY.click;
     hint = force ? null : cleanHint(hint);

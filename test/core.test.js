@@ -335,6 +335,38 @@ async function main() {
     assert.strictEqual(z.log.length, n);
   }
 
+  // 12. batchFirst (on screen / signs in the list) passes clean batch authors queued earlier, not a click
+  {
+    const ctx = load(makeChrome());
+    const z = fakeZhihu(), ds = fakeDeepSeek();
+    const core = ctx.createKtaCore(z.fetchRaw, { gapMs: GAP, analyzeRaw: ds.analyzeRaw });
+    const hint = { name: "x" };
+    const clean = tokens(4, "q").map((t) => core.analyzeAuthor(t, null, { priority: "batch", hint }));
+    await sleep(5);
+    const first = core.analyzeAuthor("sus", null, { priority: "batchFirst", hint });
+    const click = core.analyzeAuthor("clk", null, { hint });
+    await Promise.all([...clean, first, click]);
+    const order = [...new Set(z.log.map((x) => x.token))];
+    console.log("batchFirst order:", order.join(" "));
+    assert.deepStrictEqual(order.slice(0, 3), ["q0", "clk", "sus"]);
+  }
+
+  // 13. Author data is never stored: only verdicts; memory reuse for a second answer, 重试 (force) reloads
+  {
+    const chrome = makeChrome();
+    const z = fakeZhihu(), ds = fakeDeepSeek();
+    const core = load(chrome).createKtaCore(z.fetchRaw, { gapMs: 1, analyzeRaw: ds.analyzeRaw });
+    const ans = (id) => ({ answer_id: id, card_count: 0, product_cards: [], external_links: [], contacts: { keywords: [] }, contacts_in_signature: [] });
+    await core.analyzeAuthor("m1", ans("1"));
+    assert.ok(!Object.keys(chrome.store).some((k) => k.startsWith("kta:data:")), "no author data in storage");
+    assert.ok(Object.keys(chrome.store).some((k) => k.startsWith("kta:v:m1:")), "verdict stored");
+    const n = z.log.length;
+    await core.analyzeAuthor("m1", ans("2"));
+    assert.strictEqual(z.log.length, n, "second answer: data from memory");
+    await core.analyzeAuthor("m1", ans("2"), { force: true });
+    assert.ok(z.log.length > n, "force loads Zhihu again");
+  }
+
   console.log("core.test.js: all passed");
 }
 

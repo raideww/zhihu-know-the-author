@@ -74,6 +74,17 @@
   }
 
   // Returns { token, entry } on success, { token, code } on failure; the card is drawn in box either way.
+  // The author as the page shows it, for the light check (1 Zhihu request instead of 2–3): name, signature,
+  // badge text, /org/ link. The engine then reads the profile only if something looks commercial.
+  function pageHint(el, f) {
+    const org = !!el.querySelector('.AuthorInfo a[href*="/org/"], a.UserLink-link[href*="/org/"]') ||
+      /\/org\//.test((el.querySelector('.AuthorInfo meta[itemprop="url"]') || {}).content || "");
+    return {
+      name: f.author.name, headline: f.author.headline, is_org: org,
+      badge: f.author.verification ? [{ description: f.author.verification }] : []
+    };
+  }
+
   async function onClick(answerEl, box, force = false, priority = "click") {
     const current = collectFacts(answerEl);
     const token = current.author.url_token;
@@ -83,7 +94,8 @@
     }
     renderLoading(box, "准备中…");
     try {
-      const entry = await analyzeAuthor(token, current, { force, priority, onStep: (t) => renderLoading(box, t) });
+      const hint = pageHint(answerEl, current);
+      const entry = await analyzeAuthor(token, current, { force, priority, hint, onStep: (t) => renderLoading(box, t) });
       renderResult(box, token, entry);
       // A single click on a question page counts in the bar's result line too
       if (qs && qs.qid === questionId() && answerEl.closest && answerEl.closest(".AnswerItem")) {
@@ -342,7 +354,7 @@
     }
   }
 
-  async function runItem(s, id, it) {
+  async function runItem(s, id, it, priority = "batch") {
     const token = it.facts.author.url_token;
     let box = boxOf(id);
     if (box) box.hidden = false;
@@ -355,7 +367,7 @@
     if (box) renderLoading(box, "准备中…");
     try {
       const entry = await analyzeAuthor(token, it.facts, {
-        priority: "batch", hint: it.hint || null, onStep: (t) => { const b = boxOf(id); if (b) renderLoading(b, t); }
+        priority, hint: it.hint || (boxOf(id) ? pageHint(boxOf(id).closest(".AnswerItem"), it.facts) : null), onStep: (t) => { const b = boxOf(id); if (b) renderLoading(b, t); }
       });
       markDone(s, id, token, entry);
       box = boxOf(id);
@@ -381,24 +393,26 @@
     paintBar();
     s.runTotal = 0;
     s.runDone = 0;
-    // Every pending answer starts once: answers on screen first, then the rest of the page, then the list
-    // in Zhihu's order. The engine queue keeps that order (batch priority, first come first served).
+    // Every pending answer starts once and every author gets the full check; only the order changes.
+    // Answers on screen and authors the list already shows signs for (cards, contacts in signature, org,
+    // advertiser) run at "batchFirst" and pass clean authors queued earlier; then the page, then the list.
     const runs = [];
     const started = new Set();
     const launch = () => {
       if (s.stop) return;
       const rank = (id) => {
         const box = boxOf(id);
-        if (!box) return 2;
-        const r = box.closest(".AnswerItem").getBoundingClientRect();
-        return r.bottom > 0 && r.top < innerHeight ? 0 : 1;
+        const r = box && box.closest(".AnswerItem").getBoundingClientRect();
+        if (r && r.bottom > 0 && r.top < innerHeight) return 0;
+        if (preSignals(s.items.get(id)).length) return 1;
+        return box ? 2 : 3;
       };
       const jobs = pendingItems(s).filter(([id]) => !started.has(id))
-        .map((j, i) => [j, rank(j[0]), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(([j]) => j);
-      for (const [id, it] of jobs) {
+        .map((j, i) => [j, rank(j[0]), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]);
+      for (const [[id, it], r] of jobs) {
         started.add(id);
         s.runTotal++;
-        runs.push(runItem(s, id, it).then(() => { s.runDone++; paintBar(); }));
+        runs.push(runItem(s, id, it, r <= 1 ? "batchFirst" : "batch").then(() => { s.runDone++; paintBar(); }));
       }
       paintBar();
     };

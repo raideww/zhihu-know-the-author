@@ -78,13 +78,14 @@ async function zhihuFetch(url) {
   }
 }
 
-// Cache entries are only ignored once older than 24 h (core.js); remove them so verdicts saved per answer
-// do not fill chrome.storage.local (about 10 MB). Old kta:author:* keys from 0.2 go too.
+// Verdicts are only ignored once older than 24 h (core.js); remove them so verdicts saved per answer
+// do not fill chrome.storage.local (about 10 MB). Author data is no longer stored: old kta:data:* keys go
+// at once, and old kta:author:* keys from 0.2 too.
 const CACHE_TTL = 24 * 3600 * 1000;
 async function pruneCache() {
   const all = await chrome.storage.local.get(null);
-  const old = Object.keys(all).filter((k) => k.startsWith("kta:author:") ||
-    (/^kta:(v|data|last):/.test(k) && !(all[k] && Date.now() - all[k].ts < CACHE_TTL)));
+  const old = Object.keys(all).filter((k) => k.startsWith("kta:author:") || k.startsWith("kta:data:") ||
+    (/^kta:(v|last):/.test(k) && !(all[k] && Date.now() - all[k].ts < CACHE_TTL)));
   if (old.length) await chrome.storage.local.remove(old);
 }
 chrome.runtime.onStartup.addListener(pruneCache);
