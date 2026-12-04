@@ -49,3 +49,10 @@
 .kta-fit { font-size: 12px; padding: 0 6px; border-radius: 3px; border: 1px solid #9fc3f8; color: #1759b8; }
 .kta-fit-off { border-color: #f0a8a8; color: #b00020; }
 .kta-note { margin-top: 4px; font-size: 12px; color: #5e6675; }
+
+/* Question bar (logic: content.js, Amir; look: Tarlan to restyle). Above the answers on /question/ pages. */
+.kta-q-bar { margin: 0 0 10px; padding: 10px 16px; background: #fff; border-radius: 4px; font-size: 14px; line-height: 1.6; box-shadow: 0 1px 3px rgba(18, 18, 18, .1); }
+.kta-q-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.kta-q-facts { color: #535861; }
+.kta-q-result { margin-top: 6px; color: #121212; font-weight: 600; }
+.kta-q-bar .kta-btn:disabled { opacity: .6; cursor: default; }
