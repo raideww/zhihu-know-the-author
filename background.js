@@ -132,6 +132,7 @@ chrome.runtime.onConnect.addListener((port) => {
       const entry = await research.analyzeAuthor(m.token, m.current || null, {
         force: !!m.force,
         priority: m.priority,
+        hint: m.hint && typeof m.hint === "object" ? m.hint : null,
         onStep: (step) => send({ step })
       });
       send({ ok: true, entry });

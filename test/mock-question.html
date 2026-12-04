@@ -76,7 +76,7 @@
   const apiAnswer = ([token, name, sign, text, cards], i) => ({ target_type: "answer", target: {
     type: "answer", id: 1000 + i, question: { title: "6000 元预算买什么笔记本？" },
     content: `<p>${text}</p>${'<a data-draft-type="mcn-link-card" href="https://x">卡</a>'.repeat(cards)}`,
-    author: token ? { id: token, url_token: token, name, headline: sign } : { id: "0", url_token: "", name }
+    author: token ? { id: token, url_token: token, name, headline: sign, is_org: /^agency/.test(token), is_advertiser: false } : { id: "0", url_token: "", name }
   } });
   const TYPE = Object.fromEntries(AUTHORS.filter((a) => a[0]).map((a) => [a[0], a[5]]));
 
@@ -111,7 +111,12 @@
           window.zhihuLog.push({ token: m[1], kind: m[2] || "profile", at: Date.now() });
           await sleep(150);
           if (BLOCK) return { status: 403, contentType: "application/json", body: "{}" };
-          const body = m[2] ? { data: [], paging: { totals: 0 } } : { name: m[1], url_token: m[1], answer_count: 5, articles_count: 0 };
+          // History: 20 answers; sellers' carry product cards (the light check then also reads the profile)
+          const seller = TYPE[m[1]] === "商家或品牌";
+          const hist = { data: Array.from({ length: 20 }, (_, i) => ({ question: { id: i, title: "问题" }, created_time: i,
+            content: seller ? '<p>推荐</p><a data-draft-type="mcn-link-card" href="https://x">卡</a>' : `<p>普通回答 ${i}</p>` })), paging: { totals: 30 } };
+          const body = m[2] === "answers" ? hist : m[2] ? { data: [], paging: { totals: 0 } }
+            : { name: m[1], url_token: m[1], answer_count: 30, articles_count: 0 };
           return { status: 200, contentType: "application/json", body: JSON.stringify(body) };
         }, {
           gapMs: 300,
@@ -133,7 +138,7 @@
                 setTimeout(() => { open = false; D.forEach((f) => f()); }, 5);
                 return;
               }
-              const entry = await engine.analyzeAuthor(m.token, m.current, { force: m.force, priority: m.priority, onStep: (step) => send({ step }) });
+              const entry = await engine.analyzeAuthor(m.token, m.current, { force: m.force, priority: m.priority, hint: m.hint, onStep: (step) => send({ step }) });
               send({ ok: true, entry });
             } catch (e) { send({ ok: false, code: e.code, detail: String(e.detail || "") }); }
             setTimeout(() => { open = false; D.forEach((f) => f()); }, 5);

@@ -218,12 +218,27 @@
 
   const pendingItems = (s) => [...s.items].filter(([, it]) => it.state === "new" || it.state === "failed");
 
+  // Instant layer: what the answer list itself shows, before any author check or AI. Positive signs only
+  // (no sign is not "clean"). Product cards = mcn-link-card / ad-link-card only (KTA.scanHtml), never the
+  // plain link-card, which is a preview of the author's own answer, column or blog.
+  function preSignals(it) {
+    const f = it.facts || {}, hint = it.hint || {};
+    const out = [];
+    if (hint.is_advertiser) out.push("知乎标注广告主");
+    if (hint.is_org) out.push("机构号");
+    if (f.card_count) out.push(`${f.card_count} 张商品卡片`);
+    if (f.contacts_in_signature && f.contacts_in_signature.length) out.push("签名含联系方式");
+    return out;
+  }
+
   function factsLine(s) {
-    let cards = 0, signs = 0;
-    for (const { facts: f } of s.items.values()) {
+    let cards = 0, signs = 0, orgs = 0;
+    for (const it of s.items.values()) {
+      const f = it.facts;
       if (!f) continue;
       if (f.card_count) cards++;
       if (f.contacts_in_signature.length) signs++;
+      if (it.hint && (it.hint.is_org || it.hint.is_advertiser)) orgs++;
     }
     const total = s.total ?? pageTotal();
     const parts = [s.listRead
@@ -231,6 +246,7 @@
       : `本页已加载 ${s.items.size} 个回答${total > s.items.size ? `（共 ${total} 个）` : ""}`];
     if (cards) parts.push(`${cards} 个带商品卡片`);
     if (signs) parts.push(`${signs} 个作者签名含联系方式`);
+    if (orgs) parts.push(`${orgs} 个机构号或广告主`);
     return parts.join(" · ");
   }
 
@@ -242,18 +258,28 @@
     return `已分析 ${s.verdicts.size} 位作者：${parts.join(" · ")}`;
   }
 
-  // Sellers and agencies whose answers are not on the page yet: a link to each answer
+  // Answers not on the page yet, with a link to each: sellers and agencies by the AI, and before the AI has
+  // looked, the ones the answer list already shows signs for ("预判", replaced by the verdict when it comes)
   function paintMore(s, el) {
-    const off = [...s.items].filter(([id, it]) => it.state === "done" && FLAGGED.has(it.entry.result.type) && !boxOf(id));
-    const key = off.map(([id]) => id).join(",");
+    const onPage = new Set(answerList().map((a) => factsOf(a).answer_id));
+    const flagged = [], pre = [];
+    for (const [id, it] of s.items) {
+      if (onPage.has(id)) continue;
+      if (it.state === "done") { if (FLAGGED.has(it.entry.result.type)) flagged.push([id, it]); }
+      else if (it.state !== "anon" && preSignals(it).length) pre.push([id, it]);
+    }
+    const off = flagged.concat(pre);
+    const key = off.map(([id, it]) => `${id}:${it.state}`).join(",");
     if (el.dataset.key === key) return; // rebuild only on change (MutationObserver loop)
     el.dataset.key = key;
     el.hidden = !off.length;
     const extra = off.length > 10 ? [h("span", {}, `等 ${off.length} 个`)] : [];
     el.replaceChildren(...(off.length ? [h("span", {}, "未在本页加载："), ...off.slice(0, 10).map(([id, it]) =>
       h("a", { class: "kta-q-link", href: `https://www.zhihu.com/question/${s.qid}/answer/${encodeURIComponent(id)}`, target: "_blank", rel: "noopener" },
-        h("span", { class: `kta-type ${core.TYPE_CLASS[it.entry.result.type] || "kta-t-unknown"}` }, it.entry.result.type),
-        it.entry.name || (it.facts && it.facts.author.name) || "")), ...extra] : []));
+        it.state === "done"
+          ? h("span", { class: `kta-type ${core.TYPE_CLASS[it.entry.result.type] || "kta-t-unknown"}` }, it.entry.result.type)
+          : h("span", { class: "kta-chip", title: "来自知乎回答列表，未经 AI 判断" }, `预判 · ${preSignals(it)[0]}`),
+        (it.entry && it.entry.name) || (it.facts && it.facts.author.name) || "")), ...extra] : []));
   }
 
   function paintBar() {
@@ -268,7 +294,7 @@
     const btn = bar.querySelector(".kta-btn");
     btn.disabled = s.running || (!pending && !more);
     setText(btn, s.running
-      ? (s.phase === "list" ? `读取回答列表… ${s.items.size}${total ? ` / ${total}` : ""}` : `分析中… ${s.runDone} / ${s.runTotal}`)
+      ? (s.phase === "list" && !s.runTotal ? `读取回答列表… ${s.items.size}${total ? ` / ${total}` : ""}` : `分析中… ${s.runDone} / ${s.runTotal}`)
       : !s.ran ? (!more ? `全部分析（${pending}）` : total == null ? "全部分析"
         : `全部分析（${Math.min(total, Math.max(MAX_PER_CLICK, pending))} 个回答）`)
       : pending ? `继续分析 ${pending} 个回答`
@@ -281,20 +307,27 @@
     paintMore(s, bar.querySelector(".kta-q-more"));
   }
 
-  // Page after page until the list ends or MAX_PER_CLICK new answers; the bar shows the count as it grows
-  async function loadList(s) {
+  // Page after page until the list ends or MAX_PER_CLICK new answers, at "list" priority (ahead of the
+  // author checks it feeds). onPage() starts the new authors at once, so checks run while the list loads.
+  async function loadList(s, onPage) {
     const title = (document.querySelector(".QuestionHeader-title") || {}).innerText || "";
     const start = s.items.size;
     let read = 0;
     while (!s.end && s.items.size - start < MAX_PER_CLICK) {
       try {
-        const r = await core.questionAnswers(s.qid, { next: s.next, limit: PAGE, title, priority: "batch" });
+        const r = await core.questionAnswers(s.qid, { next: s.next, limit: PAGE, title, priority: "list" });
         read += r.answers.length;
         s.listRead = true;
-        for (const f of r.answers) if (!s.items.has(f.answer_id)) s.items.set(f.answer_id, { facts: f, state: "new" });
+        for (const f of r.answers) {
+          const hint = (r.authors || {})[f.author.url_token] || null;
+          const it = s.items.get(f.answer_id);
+          if (!it) s.items.set(f.answer_id, { facts: f, hint, state: "new" });
+          else if (!it.hint) it.hint = hint; // a page answer: its author gets the light check too
+        }
         s.next = r.next;
         s.end = r.end || !r.answers.length;
         if (r.total != null) s.total = r.total;
+        onPage();
       } catch (e) {
         console.warn("[know-the-author] question answers", e);
         if (e.code === "blocked" || e.code === "nokey") s.stop = e.code;
@@ -322,7 +355,7 @@
     if (box) renderLoading(box, "准备中…");
     try {
       const entry = await analyzeAuthor(token, it.facts, {
-        priority: "batch", onStep: (t) => { const b = boxOf(id); if (b) renderLoading(b, t); }
+        priority: "batch", hint: it.hint || null, onStep: (t) => { const b = boxOf(id); if (b) renderLoading(b, t); }
       });
       markDone(s, id, token, entry);
       box = boxOf(id);
@@ -346,20 +379,41 @@
     s.stop = null;
     syncPage(s);
     paintBar();
-    // The whole list first (~1.5 s per 20 answers), then every author, page answers first, joins the queue
+    s.runTotal = 0;
+    s.runDone = 0;
+    // Every pending answer starts once: answers on screen first, then the rest of the page, then the list
+    // in Zhihu's order. The engine queue keeps that order (batch priority, first come first served).
+    const runs = [];
+    const started = new Set();
+    const launch = () => {
+      if (s.stop) return;
+      const rank = (id) => {
+        const box = boxOf(id);
+        if (!box) return 2;
+        const r = box.closest(".AnswerItem").getBoundingClientRect();
+        return r.bottom > 0 && r.top < innerHeight ? 0 : 1;
+      };
+      const jobs = pendingItems(s).filter(([id]) => !started.has(id))
+        .map((j, i) => [j, rank(j[0]), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(([j]) => j);
+      for (const [id, it] of jobs) {
+        started.add(id);
+        s.runTotal++;
+        runs.push(runItem(s, id, it).then(() => { s.runDone++; paintBar(); }));
+      }
+      paintBar();
+    };
+    // The list's first page comes first (one request, ~1.7 s): its author objects let page answers get the
+    // light check too. Then authors start while the next pages load at a higher priority.
     const total = s.total ?? pageTotal();
     const known = total != null && s.items.size >= total;
     if (!s.noApi && !s.end && !known && (first || !pendingItems(s).length)) {
       s.phase = "list";
       paintBar();
-      await loadList(s);
+      await loadList(s, launch);
     }
-    const jobs = s.stop ? [] : pendingItems(s);
     s.phase = "ai";
-    s.runTotal = jobs.length;
-    s.runDone = 0;
-    paintBar();
-    await Promise.all(jobs.map(([id, it]) => runItem(s, id, it).then(() => { s.runDone++; paintBar(); })));
+    launch();
+    await Promise.all(runs);
     s.running = false;
     s.phase = "";
     paintBar();
