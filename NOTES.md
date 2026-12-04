@@ -49,6 +49,10 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
   Zhihu stays 1 request / 1.5 s (one queue for the whole browser); a click goes ahead of 全部分析.
 - Up to 4 DeepSeek calls at once: a batch's AI runs while the next author loads. 全部分析 starts all authors at once.
 - No key: the error comes before any Zhihu request.
+- Speed (with Tarlan's numbers from validation 06, PR #32: Zhihu ~4.6 s / author, DeepSeek ~4.9 s):
+  one click stays ~9.5 s; 10 authors go from ~95 s (old 全部分析, one author after another) to ~53 s.
+  What is left is the 1.5 s Zhihu gap. The service worker console logs `timing <token>: zhihu … ms, ai … ms`.
+  For the gap test on 2–3 authors: `"zhihuGapMs": 800` in `config.local.json` (300–5000). Default stays 1500.
 
 ## Timeline
 

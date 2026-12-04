@@ -102,6 +102,9 @@ async function preflight() {
 // One research engine for all tabs: one Zhihu rate limit (1 request / 1.5 s, priority queue), one in-flight
 // map (two tabs asking about the same author share the work), up to 4 DeepSeek calls at once.
 const research = createKtaCore(zhihuFetch, { analyzeRaw: analyze, preflight });
+// Live speed test only (validation 06): config.local.json {"zhihuGapMs": 800}, clamped to 300–5000 ms.
+// Default stays 1500 ms until a test on 2–3 authors shows no 403.
+localConfig().then((c) => { if (c.zhihuGapMs) research.setZhihuGap(c.zhihuGapMs); });
 
 // Content scripts (core.js, remote mode) open one port per author request.
 chrome.runtime.onConnect.addListener((port) => {

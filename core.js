@@ -28,7 +28,9 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
 
   const ZHIHU = "https://www.zhihu.com";
   const CACHE_TTL = 24 * 3600 * 1000;
-  const ZHIHU_GAP_MS = gapMs ?? 1500; // the demo site replays recorded data and uses a shorter gap
+  // The demo site replays recorded data and uses a shorter gap. setZhihuGap: live speed test only
+  // (validation 06: the gap is ~3 s of the ~4.6 s per author; a smaller one is unverified and risks a 403).
+  let ZHIHU_GAP_MS = gapMs ?? 1500;
   const BLOCK_MS = 15 * 60 * 1000;
   const HISTORY_LIMIT = 20;
 
@@ -246,10 +248,14 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
     }
     const p = (async () => {
       if (preflight) await preflight();
+      const t0 = Date.now();
       const base = await authorData(token, onStep, force, prio);
+      const tData = Date.now();
       const payload = { ...base, current_answer: current || null };
       onStep && onStep(`${L("AI 分析中…")} ${statsLine(payload.history_stats)}`);
       const resp = await withAiSlot(() => askModel(payload));
+      // Service worker console: the numbers validation 06 asks for, measured in the extension itself
+      if (!remote) console.info(`[know-the-author] timing ${token}: zhihu ${tData - t0} ms, ai ${Date.now() - tData} ms (gap ${ZHIHU_GAP_MS} ms)`);
       if (!resp || !resp.ok) throw new KtaError((resp && resp.error) || "deepseek", resp && resp.detail);
       // Shown as "分析失败，请重试" with a retry button, and not cached
       if (resp.result.type === FAILED_TYPE) throw new KtaError("deepseek", "no type in reply");
@@ -373,6 +379,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
 
   return {
     setLang: (l) => { lang = l === "en" ? "en" : "zh"; },
+    setZhihuGap: (ms) => { ZHIHU_GAP_MS = Math.min(5000, Math.max(300, Number(ms) || 1500)); },
     MSG, KtaError, TYPE_CLASS, h, getCached, statsLine,
     analyzeAuthor: remote ? remoteAnalyze : analyzeAuthor,
     renderLoading, renderResult, renderError
