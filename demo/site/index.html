@@ -285,7 +285,7 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
   document.body.appendChild(dots);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let cur = 0, t0 = 0, tl = 0, tm;
-  const on = () => mq.matches && slides.every((s) => s.offsetHeight <= innerHeight - HD + 2);
+  const on = () => mq.matches && slides.slice(0, -1).every((s) => s.offsetHeight <= innerHeight - HD + 2);
   const topOf = (i) => Math.round(slides[i].getBoundingClientRect().top + scrollY - HD);
   const mark = () => [...dots.children].forEach((b, i) => b.classList.toggle("on", i === cur));
   function go(i, instant) {
