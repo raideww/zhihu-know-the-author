@@ -4,7 +4,13 @@
 
 // fetchRaw(url) -> Promise<{ status, contentType, body }>, url is absolute https://www.zhihu.com/...
 // lang: "zh" (extension) or "en" (demo site toggle); only the card's own words change, Zhihu data stays as is.
-function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
+// Where the research runs:
+//   remote: true    content scripts: analyzeAuthor asks the service worker (background.js), which runs one
+//                   engine for all tabs: one Zhihu rate limit, one in-flight map, results streamed back.
+//   remote: false   the engine itself (service worker; demo site on recorded data).
+// analyzeRaw(payload) -> {ok, result} | {ok: false, error}: the DeepSeek call (default: ask the service worker).
+// preflight(): throws a KtaError before any Zhihu request when the analysis cannot run (no key).
+function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = false, analyzeRaw, preflight, aiConcurrency = 4 } = {}) {
   let lang = initialLang;
   const EN = {
     "读取作者资料…": "Reading the author's profile…",
@@ -46,17 +52,54 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ---------- Zhihu request queue: 1 request / 1.5 s, stop 15 min after 403 ----------
-  let chain = Promise.resolve();
+  // A priority queue, so an author the user clicked goes ahead of a batch ("全部分析") or a prefetch.
+  // The gap is waited first and the job picked after it, so a click that arrives during the gap wins.
+  // After a 403 every queued request fails at once instead of each waiting its turn.
+  const PRIORITY = { prefetch: -1, batch: 0, click: 1 };
+  const queue = []; // { prio, seq, token, run, resolve, reject }
+  let queueSeq = 0;
+  let pumping = false;
   let lastAt = 0;
 
+  async function blockedNow() {
+    const { ktaBlockUntil = 0 } = await chrome.storage.local.get("ktaBlockUntil");
+    return Date.now() < ktaBlockUntil;
+  }
+
+  async function pump() {
+    if (pumping) return;
+    pumping = true;
+    try {
+      while (queue.length) {
+        if (await blockedNow()) {
+          for (const job of queue.splice(0)) job.reject(new KtaError("blocked"));
+          break;
+        }
+        const wait = lastAt + ZHIHU_GAP_MS - Date.now();
+        if (wait > 0) await sleep(wait);
+        if (!queue.length) break;
+        let best = 0;
+        for (let i = 1; i < queue.length; i++) {
+          const a = queue[i], b = queue[best];
+          if (a.prio > b.prio || (a.prio === b.prio && a.seq < b.seq)) best = i;
+        }
+        const job = queue.splice(best, 1)[0];
+        lastAt = Date.now();
+        try { job.resolve(await job.run()); } catch (e) { job.reject(e); }
+      }
+    } finally {
+      pumping = false;
+    }
+  }
+
+  // A click on an author whose requests already wait at batch priority moves them up.
+  function bump(token, prio) {
+    for (const job of queue) if (job.token === token && job.prio < prio) job.prio = prio;
+  }
+
   // optional: a 403 means "not available" for this call only and never blocks other requests
-  function zhihuFetchJson(path, { optional = false } = {}) {
+  function zhihuFetchJson(path, { optional = false, token = null, prio = PRIORITY.click } = {}) {
     const run = async () => {
-      const { ktaBlockUntil = 0 } = await chrome.storage.local.get("ktaBlockUntil");
-      if (Date.now() < ktaBlockUntil) throw new KtaError("blocked");
-      const wait = lastAt + ZHIHU_GAP_MS - Date.now();
-      if (wait > 0) await sleep(wait);
-      lastAt = Date.now();
       const res = await fetchRaw(ZHIHU + path);
       if (res.status === 403) {
         // 10003 "请升级客户端" = a signed endpoint (e.g. /api/v4/articles/{id}), not a rate limit:
@@ -68,19 +111,35 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
       if (!(res.status >= 200 && res.status < 300)) throw new KtaError("zhihu", res.status);
       return (res.contentType || "").includes("json") ? JSON.parse(res.body) : res.body;
     };
-    const p = chain.then(run, run);
-    chain = p.catch(() => {});
-    return p;
+    return new Promise((resolve, reject) => {
+      queue.push({ prio, seq: queueSeq++, token, run, resolve, reject });
+      pump();
+    });
   }
 
+  // ---------- DeepSeek pool: up to aiConcurrency calls at once ----------
+  // Zhihu is one request at a time; the model is the slow step, so it runs while the next author loads.
+  let aiActive = 0;
+  const aiWaiting = [];
+  async function withAiSlot(fn) {
+    while (aiActive >= aiConcurrency) await new Promise((r) => aiWaiting.push(r));
+    aiActive++;
+    try { return await fn(); } finally {
+      aiActive--;
+      const next = aiWaiting.shift();
+      if (next) next();
+    }
+  }
+  const askModel = analyzeRaw || ((payload) => chrome.runtime.sendMessage({ type: "kta:analyze", payload }));
+
   // ---------- Profile, answers, articles ----------
-  async function fetchProfile(token) {
+  async function fetchProfile(token, q) {
     try {
-      return await zhihuFetchJson(KTA.profileUrl(token));
+      return await zhihuFetchJson(KTA.profileUrl(token), q);
     } catch (e) {
       if (e.code === "blocked") throw e;
       // Fallback: profile page initialData
-      const html = await zhihuFetchJson(`/people/${encodeURIComponent(token)}`);
+      const html = await zhihuFetchJson(`/people/${encodeURIComponent(token)}`, q);
       const m = String(html).match(/<script id="js-initialData"[^>]*>([\s\S]*?)<\/script>/);
       const data = m ? JSON.parse(m[1]) : null;
       return (data && data.initialState && data.initialState.entities.users[token]) || null;
@@ -88,9 +147,9 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
   }
 
   // A failed load must not look like an author with no answers (the prompt calls that a new user)
-  async function fetchHistory(token) {
+  async function fetchHistory(token, q) {
     try {
-      const history = await zhihuFetchJson(KTA.historyUrl(token, HISTORY_LIMIT));
+      const history = await zhihuFetchJson(KTA.historyUrl(token, HISTORY_LIMIT), q);
       if (history && Array.isArray(history.data)) return history;
     } catch (e) {
       if (e.code === "blocked" || e.code === "unsupported") throw e;
@@ -100,9 +159,9 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
 
   // Articles are optional: any failure gives { articles: null, failed: true }, never the 15-minute block
   // (unless an earlier request already set it).
-  async function fetchArticles(token) {
+  async function fetchArticles(token, q) {
     try {
-      return { articles: await zhihuFetchJson(KTA.articlesUrl(token, 10), { optional: true }), failed: false };
+      return { articles: await zhihuFetchJson(KTA.articlesUrl(token, 10), { ...q, optional: true }), failed: false };
     } catch (e) {
       if (e.code === "blocked") throw e;
       return { articles: null, failed: true };
@@ -137,17 +196,24 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
       (c.contacts_in_signature || []).length > 0);
   }
 
-  async function authorData(token, onStep, force) {
+  async function authorData(token, onStep, force, prio) {
     const stored = await getStored(`kta:data:${token}`);
     if (stored) return stored.base;
     const partial = partialData.get(token);
     if (partial && !force && Date.now() - partial.ts < PARTIAL_TTL) return partial.base;
+    // All three requests join the queue at once; the queue spaces them out. Errors are read in order.
+    const q = { token, prio };
     onStep && onStep(L("读取作者资料…"));
-    const profile = await fetchProfile(token);
+    const pProfile = fetchProfile(token, q);
+    const pHistory = fetchHistory(token, q);
+    const pArticles = fetchArticles(token, q);
+    pHistory.catch(() => {});
+    pArticles.catch(() => {});
+    const profile = await pProfile;
     onStep && onStep(L("读取最近回答…"));
-    const history = await fetchHistory(token);
+    const history = await pHistory;
     onStep && onStep(L("读取最近文章…"));
-    const { articles, failed } = await fetchArticles(token);
+    const { articles, failed } = await pArticles;
     const base = KTA.buildPayload({ token, profile, history, articles, current: null });
     if (failed) {
       partialData.set(token, { ts: Date.now(), base });
@@ -166,18 +232,24 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
     return `h${(h >>> 0).toString(36)}`;
   }
 
-  async function analyzeAuthor(token, current, { onStep, force } = {}) {
+  // priority: "click" (default), "batch" or "prefetch"
+  async function analyzeAuthor(token, current, { onStep, force, priority = "click" } = {}) {
+    const prio = PRIORITY[priority] ?? PRIORITY.click;
     const key = `kta:v:${token}:${current ? (current.answer_id || contextId(current)) : "profile"}`;
     if (!force) {
       const hit = (await getStored(key)) || (!hasSignals(current) && (await getStored(`kta:v:${token}:profile`)));
       if (hit) return { ...hit, cached: true };
-      if (inFlight.has(key)) return inFlight.get(key);
+      if (inFlight.has(key)) {
+        bump(token, prio);
+        return inFlight.get(key);
+      }
     }
     const p = (async () => {
-      const base = await authorData(token, onStep, force);
+      if (preflight) await preflight();
+      const base = await authorData(token, onStep, force, prio);
       const payload = { ...base, current_answer: current || null };
       onStep && onStep(`${L("AI 分析中…")} ${statsLine(payload.history_stats)}`);
-      const resp = await chrome.runtime.sendMessage({ type: "kta:analyze", payload });
+      const resp = await withAiSlot(() => askModel(payload));
       if (!resp || !resp.ok) throw new KtaError((resp && resp.error) || "deepseek", resp && resp.detail);
       // Shown as "分析失败，请重试" with a retry button, and not cached
       if (resp.result.type === FAILED_TYPE) throw new KtaError("deepseek", "no type in reply");
@@ -190,6 +262,26 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
     })();
     inFlight.set(key, p);
     try { return await p; } finally { if (inFlight.get(key) === p) inFlight.delete(key); }
+  }
+
+  // ---------- Remote mode: the research runs in the service worker ----------
+  // One port per request: {step} messages while it runs, then {ok, entry} or {ok: false, code, detail}.
+  // If the page goes away the service worker still finishes and caches the result.
+  function remoteAnalyze(token, current, { onStep, force, priority = "click" } = {}) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const port = chrome.runtime.connect({ name: "kta:research" });
+      port.onMessage.addListener((m) => {
+        if (m && m.step != null) { if (onStep) onStep(m.step); return; }
+        settled = true;
+        if (m && m.ok) resolve(m.entry);
+        else reject(new KtaError((m && m.code) || "deepseek", m && m.detail));
+      });
+      port.onDisconnect.addListener(() => {
+        if (!settled) reject(new KtaError("deepseek", "service worker disconnected"));
+      });
+      port.postMessage({ token, current: current || null, force: !!force, priority });
+    });
   }
 
   // ---------- Card ----------
@@ -281,7 +373,8 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs } = {}) {
 
   return {
     setLang: (l) => { lang = l === "en" ? "en" : "zh"; },
-    MSG, KtaError, TYPE_CLASS, h, getCached, analyzeAuthor, statsLine,
+    MSG, KtaError, TYPE_CLASS, h, getCached, statsLine,
+    analyzeAuthor: remote ? remoteAnalyze : analyzeAuthor,
     renderLoading, renderResult, renderError
   };
 }

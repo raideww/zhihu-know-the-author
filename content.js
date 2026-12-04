@@ -1,12 +1,9 @@
 // Content script for www.zhihu.com: buttons under answers and facts from the page.
-// Queue, analysis and card live in core.js.
+// The card lives in core.js; the research itself runs in the service worker (core.js remote mode).
 /* global KTA, createKtaCore */
 
 (() => {
-  const core = createKtaCore(async (url) => {
-    const res = await fetch(url, { credentials: "include" });
-    return { status: res.status, contentType: res.headers.get("content-type") || "", body: await res.text() };
-  });
+  const core = createKtaCore(null, { remote: true });
   const { h, getCached, analyzeAuthor, renderLoading, renderResult, renderError } = core;
 
   // ---------- Step 1: facts from the page ----------
@@ -144,20 +141,23 @@
   scan();
 
   // ---------- Demo prefetch ----------
+  // All tokens go to the service worker at once, at the lowest priority: a click on the page goes first.
   async function runPrefetch() {
     const { ktaPrefetch = [], deepseekKey } = await chrome.storage.local.get(["ktaPrefetch", "deepseekKey"]);
     if (!ktaPrefetch.length || !deepseekKey) return;
-    for (const token of ktaPrefetch) {
+    const done = new Set();
+    await Promise.all(ktaPrefetch.map(async (token) => {
       try {
-        if (!(await getCached(token))) await analyzeAuthor(token, null);
-        const { ktaPrefetch: rest = [] } = await chrome.storage.local.get("ktaPrefetch");
-        await chrome.storage.local.set({ ktaPrefetch: rest.filter((t) => t !== token) });
+        if (!(await getCached(token))) await analyzeAuthor(token, null, { priority: "prefetch" });
+        done.add(token);
         console.info("[know-the-author] prefetched", token);
       } catch (e) {
         console.warn("[know-the-author] prefetch failed", token, e);
-        if (e.code === "blocked") return;
       }
-    }
+    }));
+    // One write at the end: parallel jobs must not overwrite each other's removals
+    const { ktaPrefetch: rest = [] } = await chrome.storage.local.get("ktaPrefetch");
+    await chrome.storage.local.set({ ktaPrefetch: rest.filter((t) => !done.has(t)) });
   }
   runPrefetch();
 })();
