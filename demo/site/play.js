@@ -1,8 +1,8 @@
 /* global Sandbox, KTA, t, LANG */
 const $ = (id) => document.getElementById(id);
 const TYPES = ["普通用户", "专业人士", "商家或品牌", "疑似机构"];
-// Seller and agency are both "promotional": scored as one bucket for you and for the AI.
-const bucket = (x) => (x === "商家或品牌" || x === "疑似机构" ? "promo" : x);
+// Scored on the exact voice: mistaking an expert for an ordinary user is a miss too,
+// because the reader should know whether they are reading experience, expertise or an ad.
 // true: an AI "无法判断" is neither a hit nor a miss. It shows as "AI wasn't sure", and the AI's
 // score counts only the rounds where it decided. false: it counts as a miss, like any wrong type.
 const CANT_TELL_NEUTRAL = true;
@@ -10,14 +10,14 @@ const CANT_TELL_NEUTRAL = true;
 function aiResult(c) {
   if (!c.ai) return false;
   if (CANT_TELL_NEUTRAL && c.ai.type === "无法判断") return null;
-  return bucket(c.ai.type) === bucket(c.label);
+  return c.ai.type === c.label;
 }
 // Default round: cases where the answer alone misleads a reader, but the author's history does not.
 // Mixed on purpose: 2 pros, 1 ordinary user, 1 seller, 1 agency, so "always seller" does not win.
 const TRAPS = ["c24", "c25", "c17", "c21", "c23"];
 
 let cases = [], queue = [], total = 0, cur = null, pick = null, checked = false, busy = false, res = null, mode = "traps";
-const score = { n: 0, you: 0, ai: 0, aiN: 0 }; // aiN: rounds where the AI decided
+const score = { n: 0, you: 0, ai: 0, aiN: 0, by: {} }; // aiN: rounds where the AI decided; by: per voice {ok, n, as: {wrong pick: count}}
 const strips = {}; // case id -> Promise<strip data>
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -54,7 +54,7 @@ function show(c) {
   $("votes").textContent = c.answer.voteup != null ? t("votes", { n: c.answer.voteup }) : "";
   $("opts").replaceChildren(...TYPES.map((x) => {
     const b = document.createElement("button");
-    b.className = "opt"; b.dataset.type = x; b.textContent = t(x);
+    b.className = "opt"; b.dataset.type = x; optText(b);
     b.onclick = () => choose(x);
     return b;
   }));
@@ -65,6 +65,12 @@ function show(c) {
   $("check").disabled = false;
   $("thinking").hidden = true;
   window.scrollTo(0, 0);
+}
+
+// Option: the voice name, and under it one line on what that voice means (same lines as the extension card).
+function optText(b) {
+  const v = document.createElement("span"); v.className = "ov"; v.textContent = t("v_" + b.dataset.type);
+  b.replaceChildren(t(b.dataset.type), v);
 }
 
 // Post text: the original, or (EN) the recorded English translation. The AI always sees the Chinese original.
@@ -115,9 +121,12 @@ async function check() {
     return;
   }
   checked = true;
-  const youOk = bucket(pick) === bucket(c.label);
+  const youOk = pick === c.label;
   const aiOk = aiResult(c);
   score.n++; score.you += youOk;
+  const by = score.by[c.label] = score.by[c.label] || { ok: 0, n: 0, as: {} };
+  by.n++; by.ok += youOk;
+  if (!youOk) by.as[pick] = (by.as[pick] || 0) + 1;
   if (aiOk !== null) { score.aiN++; score.ai += aiOk; }
   drawScore();
   res = { youOk, aiOk };
@@ -226,20 +235,44 @@ function end() {
   const key = score.n < total ? "done_partial" : mode === "traps" ? "done_traps" : "done_title";
   $("doneTitle").textContent = t(key, { n: score.n });
   $("dYou").textContent = `${score.you}/${score.n}`;
-  $("dAi").textContent = `${score.ai}/${score.aiN}`;
+  drawVoices();
   // Honest baseline across every case, computed from the data, not hardcoded.
   const judged = cases.filter((c) => c.ai && aiResult(c) !== null);
   const ok = judged.filter((c) => aiResult(c)).length;
-  const exact = judged.filter((c) => c.ai.type === c.label).length;
   const unsure = cases.filter((c) => c.ai && aiResult(c) === null).length;
-  $("dAll").textContent = t("done_ai", { ok, n: judged.length, pct: Math.round((100 * ok) / judged.length), exact }) +
+  $("dAll").textContent = t("done_ai", { you: score.ai, youN: score.aiN, ok, n: judged.length, pct: Math.round((100 * ok) / judged.length) }) +
     (unsure ? t("done_unsure", { u: unsure }) : "");
   window.scrollTo(0, 0);
 }
 
+// Result by voice: which voices you recognise and which one fooled you (and as what).
+function drawVoices() {
+  const rows = TYPES.filter((x) => score.by[x]).map((x) => {
+    const b = score.by[x], r = document.createElement("div");
+    r.className = `vr ${b.ok === b.n ? "ok" : b.ok ? "mid" : "bad"}`;
+    const name = document.createElement("span"); name.textContent = t(x);
+    const n = document.createElement("b"); n.textContent = `${b.ok}/${b.n}`;
+    r.append(name, n);
+    return r;
+  });
+  $("dTypes").replaceChildren(...rows);
+  const seen = TYPES.filter((x) => score.by[x]);
+  const acc = (x) => score.by[x].ok / score.by[x].n;
+  const worst = seen.filter((x) => acc(x) < 1).sort((a, b) => acc(a) - acc(b) || score.by[b].n - score.by[a].n)[0];
+  const best = seen.filter((x) => acc(x) === 1)[0];
+  let s = "";
+  if (seen.length && !worst) s = t("ins_all");
+  else if (worst) {
+    if (best) s += t("ins_good", { a: t(best) });
+    const as = Object.entries(score.by[worst].as).sort((a, b) => b[1] - a[1])[0];
+    s += t("ins_bad", { b: t(worst), c: t(as[0]) });
+  }
+  $("dIns").textContent = s;
+}
+
 function start(m) {
   mode = m;
-  score.n = score.you = score.ai = score.aiN = 0; drawScore();
+  score.n = score.you = score.ai = score.aiN = 0; score.by = {}; drawScore();
   const pool = m === "traps" ? TRAPS.map((id) => cases.find((c) => c.id === id)).filter(Boolean) : spread(shuffle(cases.slice()));
   queue = pool.reverse(); // pop() takes from the end
   total = queue.length;
@@ -291,7 +324,7 @@ document.addEventListener("langchange", () => {
   $("topic").textContent = t(cur.topic);
   fillPost(cur);
   if (!$("level").hidden) $("level").textContent = t(cur.level);
-  document.querySelectorAll(".opt").forEach((b) => { b.textContent = t(b.dataset.type); });
+  document.querySelectorAll(".opt").forEach(optText);
   $("goods").textContent = cur.answer.cards ? t("cards_n", { n: cur.answer.cards }) : "";
   $("votes").textContent = cur.answer.voteup != null ? t("votes", { n: cur.answer.voteup }) : "";
   $("more").textContent = t($("text").classList.contains("open") ? "less" : "more");
