@@ -127,6 +127,20 @@ async function main() {
     assert.strictEqual(again.cached, true);
   }
 
+  // 4b. Two answers by the same author (two verdicts) share one Zhihu load
+  {
+    const ctx = load(makeChrome());
+    const z = fakeZhihu(), ds = fakeDeepSeek();
+    const core = ctx.createKtaCore(z.fetchRaw, { gapMs: 1, analyzeRaw: ds.analyzeRaw });
+    const ans = (id) => ({ answer_id: id, card_count: 0, product_cards: [], external_links: [], contacts: { keywords: [] }, contacts_in_signature: [] });
+    await Promise.all([
+      core.analyzeAuthor("two", ans("1"), { priority: "batch" }),
+      core.analyzeAuthor("two", ans("2"), { priority: "batch" })
+    ]);
+    assert.strictEqual(z.log.length, 3, "one Zhihu load for both answers");
+    assert.strictEqual(ds.stats.calls, 2, "one verdict per answer");
+  }
+
   // 5. A 403 blocks: every queued request fails at once, no more Zhihu requests
   {
     const chrome = makeChrome();

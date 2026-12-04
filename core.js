@@ -202,7 +202,23 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, remote = fal
       (c.contacts_in_signature || []).length > 0);
   }
 
-  async function authorData(token, onStep, force, prio) {
+  // One Zhihu load per author at a time: two answers by the same author in one batch (verdicts are
+  // per answer) share it. A second caller gets no step messages for the Zhihu part.
+  const dataInFlight = new Map(); // token -> promise of base
+  function authorData(token, onStep, force, prio) {
+    const running = dataInFlight.get(token);
+    if (running) {
+      bump(token, prio);
+      return running;
+    }
+    const p = loadAuthorData(token, onStep, force, prio);
+    const done = () => { if (dataInFlight.get(token) === p) dataInFlight.delete(token); };
+    p.then(done, done);
+    dataInFlight.set(token, p);
+    return p;
+  }
+
+  async function loadAuthorData(token, onStep, force, prio) {
     const stored = await getStored(`kta:data:${token}`);
     if (stored) return stored.base;
     const partial = partialData.get(token);
