@@ -3,9 +3,11 @@
      Run a static server at the repo root (e.g. python3 -m http.server 8766) and open
      http://localhost:8766/test/mock-question.html — the page moves itself to /question/123.
      Fake Zhihu: 0.3 s gap; fake DeepSeek: 1.5–3 s. ?block=1 makes Zhihu answer 403.
-     The page shows 7 answers, the fake question API has 12 (like Zhihu, which loads ~5 and more on scroll):
-     全部分析 should count all 12; "加载更多" puts the rest on the page, where their cards appear at once.
-     ?noapi=1 makes the answer list answer 403 (anti-crawl): only the loaded answers are analyzed. -->
+     The page shows 7 answers, the fake question API has 50 in pages of 20 (like Zhihu, which loads ~5 and more
+     on scroll): 全部分析 reads all 50, then analyzes every author; "加载更多" puts the rest on the page, where
+     their cards appear at once.
+     ?noapi=1: the answer list answers 403 (anti-crawl), only the loaded answers are analyzed.
+     ?stopat=2: the second list page answers 403, the first 20 are kept. -->
 <html lang="zh">
 <head>
 <meta charset="utf-8">
@@ -29,6 +31,7 @@
   history.replaceState(null, "", "/question/123" + location.search);
   const BLOCK = new URLSearchParams(location.search).has("block");
   const NOAPI = new URLSearchParams(location.search).has("noapi");
+  const STOPAT = Number(new URLSearchParams(location.search).get("stopat")) || 0;
   // [token, name, signature, text, product cards, AI type]
   const AUTHORS = [
     ["seller1", "数码小王", "笔记本选购咨询联系：wx1234ab", "推荐这款，点下面卡片购买支持一下。", 3, "商家或品牌"],
@@ -43,7 +46,11 @@
     ["normal2", "学生党", "大三学生", "预算有限，我选了轻薄本。", 0, "普通用户"],
     ["pro2", "测评工程师", "笔记本测评", "屏幕素质这款更好……", 0, "专业人士"],
     ["agency2", "选购指南", "某某数码工作室", "我们团队测了 30 款……", 0, "疑似机构"],
-    ["normal3", "路人乙", "", "用了两年没毛病。", 0, "普通用户"]
+    ["normal3", "路人乙", "", "用了两年没毛病。", 0, "普通用户"],
+    // Deep in the list: a filler of ordinary users, every 7th one sells
+    ...Array.from({ length: 38 }, (_, i) => i % 7 === 3
+      ? [`deepseller${i}`, `店铺${i}`, "合作请私信", "这款链接在卡片里。", 1, "商家或品牌"]
+      : [`deep${i}`, `用户${i}`, "", `第 ${i + 13} 个回答。`, 0, "普通用户"])
   ];
   const ON_PAGE = 7;
   const col = document.querySelector(".Question-mainColumn");
@@ -93,10 +100,11 @@
             window.zhihuLog.push({ kind: "question", url, at: Date.now() });
             await sleep(150);
             if (BLOCK || NOAPI) return { status: 403, contentType: "application/json", body: '{"error":{"code":40362}}' };
-            const p2 = url.includes("cursor=2");
-            const list = p2 ? AUTHORS.slice(8) : AUTHORS.slice(0, 8);
-            const body = { data: list.map((a, j) => apiAnswer(a, (p2 ? 8 : 0) + j)),
-              paging: { totals: AUTHORS.length, is_end: p2, next: p2 ? "" : "https://www.zhihu.com/api/v4/questions/123/feeds?cursor=2&limit=8" } };
+            const page = Number((url.match(/cursor=(\d+)/) || [])[1] || 1);
+            if (page === STOPAT) return { status: 403, contentType: "application/json", body: '{"error":{"code":40362}}' };
+            const from = (page - 1) * 20, end = from + 20 >= AUTHORS.length;
+            const body = { data: AUTHORS.slice(from, from + 20).map((a, j) => apiAnswer(a, from + j)),
+              paging: { totals: AUTHORS.length, is_end: end, next: end ? "" : `https://www.zhihu.com/api/v4/questions/123/feeds?cursor=${page + 1}&limit=20` } };
             return { status: 200, contentType: "application/json", body: JSON.stringify(body) };
           }
           const m = url.match(/\/members\/([^/?]+)(?:\/(answers|articles))?/);

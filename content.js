@@ -139,12 +139,15 @@
 
   // ---------- Question bar: page facts at once, then 全部分析 for the question's top answers ----------
   // Zhihu puts only ~5 answers on the page and loads more on scroll, so the bar does not stop at what is
-  // loaded: 全部分析 also reads the question's answer list (20 per click, one Zhihu request) through the
-  // service worker and analyzes those authors too. Answers off the page get their card as soon as Zhihu
-  // loads them (same cache key), and the result line covers all of them.
+  // loaded: 全部分析 reads the question's whole answer list through the service worker (20 per request,
+  // ~1.5 s each: 155 answers = 8 requests), then analyzes every author. Up to MAX_PER_CLICK answers per click,
+  // so a question with thousands of answers does not run for hours; the next click goes on from there.
+  // Answers off the page get their card as soon as Zhihu loads them (same cache key), and the result line
+  // covers all of them.
   // If Zhihu refuses the list (anti-crawl 403), the bar says so and works on the loaded answers only.
   // Line 1 (no requests, no AI until the click): product cards and contacts in signatures.
-  const BATCH = 20;
+  const PAGE = 20;            // answers per list request
+  const MAX_PER_CLICK = 300;  // ~15 min of Zhihu time at 2 requests per author
   const TYPE_ORDER = ["商家或品牌", "疑似机构", "专业人士", "普通用户"];
   const FLAGGED = new Set(["商家或品牌", "疑似机构"]);
   const questionId = () => (location.pathname.match(/^\/question\/(\d+)/) || [])[1] || null;
@@ -155,7 +158,7 @@
   function questionState(qid) {
     if (!qs || qs.qid !== qid) {
       qs = { qid, items: new Map(), verdicts: new Map(), running: false, ran: false, stop: null,
-        next: null, end: false, total: null, noApi: false };
+        next: null, end: false, total: null, noApi: false, listRead: false, listNote: "", phase: "", runTotal: 0, runDone: 0 };
     }
     return qs;
   }
@@ -223,7 +226,7 @@
       if (f.contacts_in_signature.length) signs++;
     }
     const total = s.total ?? pageTotal();
-    const parts = [s.ran && !s.noApi
+    const parts = [s.listRead
       ? `已读取 ${s.items.size} 个回答${total > s.items.size ? `（共 ${total} 个）` : ""}`
       : `本页已加载 ${s.items.size} 个回答${total > s.items.size ? `（共 ${total} 个）` : ""}`];
     if (cards) parts.push(`${cards} 个带商品卡片`);
@@ -246,10 +249,11 @@
     if (el.dataset.key === key) return; // rebuild only on change (MutationObserver loop)
     el.dataset.key = key;
     el.hidden = !off.length;
+    const extra = off.length > 10 ? [h("span", {}, `等 ${off.length} 个`)] : [];
     el.replaceChildren(...(off.length ? [h("span", {}, "未在本页加载："), ...off.slice(0, 10).map(([id, it]) =>
       h("a", { class: "kta-q-link", href: `https://www.zhihu.com/question/${s.qid}/answer/${encodeURIComponent(id)}`, target: "_blank", rel: "noopener" },
         h("span", { class: `kta-type ${core.TYPE_CLASS[it.entry.result.type] || "kta-t-unknown"}` }, it.entry.result.type),
-        it.entry.name || (it.facts && it.facts.author.name) || ""))] : []));
+        it.entry.name || (it.facts && it.facts.author.name) || "")), ...extra] : []));
   }
 
   function paintBar() {
@@ -263,31 +267,45 @@
     setText(bar.querySelector(".kta-q-facts"), factsLine(s));
     const btn = bar.querySelector(".kta-btn");
     btn.disabled = s.running || (!pending && !more);
-    setText(btn, s.running ? "分析中…"
+    setText(btn, s.running
+      ? (s.phase === "list" ? `读取回答列表… ${s.items.size}${total ? ` / ${total}` : ""}` : `分析中… ${s.runDone} / ${s.runTotal}`)
       : !s.ran ? (!more ? `全部分析（${pending}）` : total == null ? "全部分析"
-        : total > pending ? `全部分析（前 ${Math.min(total, Math.max(BATCH, pending))} 个回答）` : `全部分析（${pending}）`)
+        : `全部分析（${Math.min(total, Math.max(MAX_PER_CLICK, pending))} 个回答）`)
       : pending ? `继续分析 ${pending} 个回答`
-      : more ? `再分析 ${BATCH} 个回答`
+      : more ? "继续读取更多回答"
       : "已全部分析");
     const res = bar.querySelector(".kta-q-result");
-    const note = s.noApi ? "知乎未允许读取更多回答，只分析了本页已加载的" : "";
+    const note = s.listNote;
     setText(res, [resultLine(s), s.stop && core.MSG[s.stop], note].filter(Boolean).join(" · "));
     res.hidden = !res.textContent;
     paintMore(s, bar.querySelector(".kta-q-more"));
   }
 
-  async function loadMore(s) {
-    try {
-      const title = (document.querySelector(".QuestionHeader-title") || {}).innerText || "";
-      const r = await core.questionAnswers(s.qid, { next: s.next, limit: BATCH, title, priority: "batch" });
-      for (const f of r.answers) if (!s.items.has(f.answer_id)) s.items.set(f.answer_id, { facts: f, state: "new" });
-      s.next = r.next;
-      s.end = r.end;
-      if (r.total != null) s.total = r.total;
-    } catch (e) {
-      console.warn("[know-the-author] question answers", e);
-      if (e.code === "blocked" || e.code === "nokey") s.stop = e.code;
-      else s.noApi = true; // 403 / no list: the loaded answers only, and no more tries on this page
+  // Page after page until the list ends or MAX_PER_CLICK new answers; the bar shows the count as it grows
+  async function loadList(s) {
+    const title = (document.querySelector(".QuestionHeader-title") || {}).innerText || "";
+    const start = s.items.size;
+    let read = 0;
+    while (!s.end && s.items.size - start < MAX_PER_CLICK) {
+      try {
+        const r = await core.questionAnswers(s.qid, { next: s.next, limit: PAGE, title, priority: "batch" });
+        read += r.answers.length;
+        s.listRead = true;
+        for (const f of r.answers) if (!s.items.has(f.answer_id)) s.items.set(f.answer_id, { facts: f, state: "new" });
+        s.next = r.next;
+        s.end = r.end || !r.answers.length;
+        if (r.total != null) s.total = r.total;
+      } catch (e) {
+        console.warn("[know-the-author] question answers", e);
+        if (e.code === "blocked" || e.code === "nokey") s.stop = e.code;
+        else {
+          // 403 / no list: what was read so far (or the loaded answers only), no more tries on this page
+          s.noApi = true;
+          s.listNote = read ? `知乎中途停止了回答列表，已读取 ${s.items.size} 个` : "知乎未允许读取更多回答，只分析了本页已加载的";
+        }
+        return;
+      }
+      paintBar();
     }
   }
 
@@ -328,15 +346,22 @@
     s.stop = null;
     syncPage(s);
     paintBar();
-    // The list first (one request): then every author, page answers first, goes into the queue in order
+    // The whole list first (~1.5 s per 20 answers), then every author, page answers first, joins the queue
     const total = s.total ?? pageTotal();
     const known = total != null && s.items.size >= total;
     if (!s.noApi && !s.end && !known && (first || !pendingItems(s).length)) {
-      await loadMore(s);
+      s.phase = "list";
       paintBar();
+      await loadList(s);
     }
-    if (!s.stop) await Promise.all(pendingItems(s).map(([id, it]) => runItem(s, id, it).then(paintBar)));
+    const jobs = s.stop ? [] : pendingItems(s);
+    s.phase = "ai";
+    s.runTotal = jobs.length;
+    s.runDone = 0;
+    paintBar();
+    await Promise.all(jobs.map(([id, it]) => runItem(s, id, it).then(() => { s.runDone++; paintBar(); })));
     s.running = false;
+    s.phase = "";
     paintBar();
   }
 
