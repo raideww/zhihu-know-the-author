@@ -54,6 +54,14 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
   What is left is the 1.5 s Zhihu gap. The service worker console logs `timing <token>: zhihu … ms, ai … ms`.
   For the gap test on 2–3 authors: `"zhihuGapMs": 800` in `config.local.json` (300–5000). Default stays 1500.
 
+### Question bar (Amir, 04.12, branch `amir/question-scan`)
+
+- `card-contract:` new classes **`kta-q-bar`**, **`kta-q-line`**, **`kta-q-facts`**, **`kta-q-result`**: a bar above the answers on
+  `/question/` pages (prepended to `.Question-mainColumn`). Facts line from the page (no requests), button 全部分析
+  (`kta-btn`), result line "已分析 N 位作者：商家或品牌 3 · …". Styles in `content.css` are minimal: Tarlan to restyle.
+- 全部分析 sends every loaded answer at batch priority; each answer's card opens in its own `kta-box`.
+- `test/mock-question.html`: the bar with a fake Zhihu and DeepSeek, no key needed (open it from a static server at the repo root).
+
 ## Timeline
 
 - **04.12** — concept frozen (Amir + Ilya). After that UI is not redrawn because of concept changes.
