@@ -84,7 +84,8 @@ const reply = (content, status = 200) => async () => ({
   assert.deepStrictEqual(r.signals, ["a", "b", "开通知乎付费咨询，已有 149 次"]);
   assert.deepStrictEqual(r.signals_en, ["A", "B", "Offers Zhihu paid consultation, 149 so far"]);
   assert.strictEqual(r.type, "商家或品牌");
-  assert.strictEqual(DS.withConsultFact(raw, payload(9)), raw);
+  assert.strictEqual(DS.withConsultFact(raw, payload(0)), raw);
+  assert.deepStrictEqual(DS.withConsultFact(raw, payload(3)).signals, ["a", "b", "开通知乎付费咨询，已有 3 次"]);
   assert.strictEqual(DS.withConsultFact(raw, payload(null)), raw);
   const said = { ...raw, signals: ["开通知乎付费咨询，已有 149 次"] };
   assert.strictEqual(DS.withConsultFact(said, payload(149)), said);
@@ -100,3 +101,8 @@ const reply = (content, status = 200) => async () => ({
   assert.strictEqual(r.independent[0].text, "续航长的耳机");
 }
 console.log("ok consult fact + point start");
+
+// Rule B (team decision, #105): a repeated brand alone is not a commercial relationship
+assert.ok(DS.SYSTEM_PROMPT.includes("直接的商业关系"));
+assert.ok(DS.SYSTEM_PROMPT.includes("商品卡片只有 1 到 2 张"));
+console.log("ok rule B in prompt");

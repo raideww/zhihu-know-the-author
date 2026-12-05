@@ -17,13 +17,14 @@ const KTA_DS = (() => {
 - 最近 20 条回答里有 4 条及以上带商品卡片；
 - 简介或签名在引流：公众号、付费咨询、私信咨询、合作联系方式；
 - 当前回答带商品卡片或购物外链，并引导私信、加微信或购买。
-知乎付费咨询（author.paid_consult，consultations 是已完成的咨询次数）：很多普通答主也开通了这个功能，所以它本身不决定类型，也不算引流。consultations 达到 10 次及以上时，在 why 或 signals 里写出"开通知乎付费咨询，已有 N 次"；它可以和上面的商业信号一起作为依据，但单独出现时不改变类型。consultations 少于 10 次时不要提。
+知乎付费咨询（author.paid_consult，consultations 是已完成的咨询次数）：很多普通答主也开通了这个功能，所以它本身不决定类型，也不算引流。consultations 大于 0 时，在 why 或 signals 里写出"开通知乎付费咨询，已有 N 次"（这一条由程序补写，是中性的事实）；它可以和上面的商业信号一起作为依据，但单独出现时不改变类型。consultations 为 0 时不要提。
+直接的商业关系：卖货或带货的证据（商品卡片 3 张及以上，或商品卡片加联系方式）、自己的店铺、网站、诊所或机构、联系方式或"私信我""可以帮你""欢迎咨询"一类的邀请、机构号、MCN、付费服务。只是在多个回答里反复提到同一个品牌、网站、机构或诊所，而没有任何直接的商业关系时，这只是个人偏好，不算引流：选"普通用户"，confidence 最高 medium，why 里写"多次提到 X"即可。商品卡片只有 1 到 2 张且没有其他商业信号时，同样不算。
 例外（优先于上面几条）：有职业认证或执业资格的人，简介或签名里的付费咨询、知乎付费咨询、问诊、门诊预约只针对自己专业领域，并且没有商品卡片、没有反复推荐同一品牌或机构、当前回答也没有推荐他人的课程或机构时，这不算引流，仍选"专业人士"，why 里必须写"提供付费咨询"。
 没有任何商业信号、且最近回答有 5 条及以上时：有职业认证或执业资格选"专业人士"，否则选"普通用户"。
 最近回答少于 5 条、又没有任何商业信号时：有职业认证或执业资格选"专业人士"，confidence 为 medium；否则选"普通用户"，confidence 为 low，why 里写明"新用户，回答较少（只有 N 条）"。少于 5 条但有商业信号时，照常按商业信号判断。
 
 confidence 的标准：
-high：至少两个不同的硬性事实（商品卡片、签名里的合作联系方式、机构号、同一品牌反复出现、职业认证；"最近 10 条及以上回答都没有商业信号"也算一个硬性事实）一致，且最近回答不少于 10 条；
+high：至少两个不同的硬性事实（商品卡片、签名里的合作联系方式、机构号、职业认证；同一品牌反复出现只有同时满足上面"直接的商业关系"时才算；"最近 10 条及以上回答都没有商业信号"也算一个硬性事实）一致，且最近回答不少于 10 条；
 medium：只有一个硬性事实，或事实互相矛盾，或最近回答 5–9 条；
 low：最近回答少于 5 条（有认证或执业资格的新用户除外，见上面），或只能根据文字语气等软性迹象判断。
 最近回答少于 5 条时，confidence 最高为 medium。
@@ -59,10 +60,10 @@ why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应�
     return withConsultFact(raw, payload);
   }
 
-  // Zhihu paid consultation (知乎付费咨询) from 10 consultations is a fact from the profile, so the code
+  // Zhihu paid consultation (知乎付费咨询) from 1 consultation is a fact from the profile, so the code
   // adds it to the signals itself: the model skipped it when other signals were enough (Amir's live test, 05.12).
   // The type is not touched; the fact never decides it alone (see the prompt).
-  const CONSULT_MIN = 10;
+  const CONSULT_MIN = 1;
   function withConsultFact(raw, payload) {
     const pc = payload && payload.author && payload.author.paid_consult;
     const n = pc && Number(pc.consultations);
