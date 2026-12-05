@@ -24,9 +24,9 @@ function sum(n, running, ai) {
   <div class="kta-q-legend">${types.map((t) => `<span><i class="kta-dot ${CLS[t]}"></i><b>${n[t]}</b> ${t}</span>`).join("")}</div>${ai || ""}</div>`;
 }
 // aiSummary: up to 2 points per card, up to 3 sources then +N
-const src = (ids) => `<span class="qs">来源 ${ids.slice(0, 3).map((i) => `<button class="kta-src">回答 ${i}</button>`).join("")}${ids.length > 3 ? `<span>+${ids.length - 3}</span>` : ""}</span>`;
+const src = (ids, m) => `<span class="qs">${m ? `<span class="qm">${m}</span>` : ""}来源 ${ids.slice(0, 3).map((i) => `<button class="kta-src">回答 ${i}</button>`).join("")}${ids.length > 3 ? `<span>+${ids.length - 3}</span>` : ""}</span>`;
 const card = (g, label, cls, count, pts) => `<div class="kta-q-grp kta-q-g-${g}"><h6><span><i class="kta-dot ${cls}"></i>${label}</span><span>${count} 位作者</span></h6>
-  <ul>${pts.map(([t, s]) => `<li>${t}${src(s)}</li>`).join("")}</ul></div>`;
+  <ul>${pts.map(([t, s, m]) => `<li>${t}${src(s, m)}</li>`).join("")}</ul></div>`;
 const ai = (cards, thin, agree) => `<div class="kta-q-gsum"><div class="kta-q-ghead"><span>各类作者怎么说</span><span class="kta-q-ai">AI 总结 · 仅供参考，点编号看原回答</span></div>
   <div class="kta-q-groups">${cards.join("")}</div>${thin ? `<div class="kta-q-thin">人数太少，不单独总结：${thin}</div>` : ""}${agree ? `<div class="kta-q-agree">共同点：${agree}</div>` : ""}</div>`;
 const hint = (t) => `<div class="kta-q-hint">${t}</div>`;
@@ -39,9 +39,9 @@ const line = (facts, btn) => `<div class="kta-q-line"><span class="kta-q-facts">
 const bar = (cap, body) => `<div class="cap">${cap}</div><div class="kta-q-bar">${by}${body}</div>`;
 
 const P = {
-  u1: ["多数作者推荐先试用再买，别只看参数", [2, 9, 14, 21, 30]], u2: ["一位作者：用了半年没出问题", [12]],
-  p1: ["建议按使用场景选型号，预算有限时选中端", [4, 10]],
-  b1: ["推荐自家新款，强调售后和赠品", [1, 3, 7]], b2: ["多次提到限时优惠和私信咨询", [5, 18]]
+  u1: ["建议先看实际续航，别只看参数", [2, 9, 14, 21, 30], "5 位 · 亲身使用"], u2: ["一位作者：用了半年没出问题", [12]],
+  p1: ["预算 6000 内优先 R7 机型", [4, 10], "2 位 · 参数对比"],
+  b1: ["推荐自家新款，强调售后和赠品", [1, 3, 7], "3 位 · 推广自家"], b2: ["分歧：多位商家各推不同型号", [5, 18], "2 位"]
 };
 root.innerHTML =
   bar("1 · before the first click: facts from the page, no AI yet",
