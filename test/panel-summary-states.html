@@ -1,59 +1,66 @@
-<!DOCTYPE html><meta charset="utf-8"><title>panel summary: states for 1..100 answers</title>
-<!-- Static check of the summary panel with fake data. Rules here are what paintSummary should follow.
-     ?en = English strings, ?w=420 = narrow column. -->
+<!DOCTYPE html><meta charset="utf-8"><title>question panel: the target</title>
+<!-- The one target for the question panel. Same DOM and classes content.js builds (paintBar / paintSummary /
+     aiSummary / paintProgress / paintMore), fake data. If the real panel differs from this page, one of them is wrong.
+     ?w=420 = narrow column. -->
 <script>document.write(`<link rel="stylesheet" href="../content.css?v=${Date.now()}">`)</script>
 <style>
-body{background:#f6f6f6;font-family:-apple-system,'PingFang SC',sans-serif;margin:0;padding:20px}
-#root{margin:0 auto;display:grid;gap:14px}.lab{font:12px monospace;color:#8590a6;margin:8px 0 -6px}
-.kta-q-bar{margin:0}
+body { background: #f6f6f6; font-family: -apple-system, 'PingFang SC', sans-serif; margin: 0; padding: 20px; }
+#root { width: 690px; margin: 0 auto; }
+.cap { font: 12px ui-monospace, monospace; color: #8590a6; margin: 22px 0 6px; }
 </style>
-<body><div id="root"></div>
+<div id="root"></div>
 <script>
-const Q=new URLSearchParams(location.search),EN=Q.has('en');root.style.width=(Q.get('w')||690)+'px';
-const S=EN?{by:'Know the Author · who is answering',n1:'author analyzed',nn:'authors analyzed',run:'so far, they are',done:'and they are',
- who:'What each group says',ai:'AI summary · for reference, tap a number to see the answer',auth:['author','authors'],hint:'The summary appears once ~10 authors are checked.',
- thin:'Too few authors to summarize:',step:'Reading profiles → judging authors → writing summary',btn:'Analyzing…',done_btn:'All analyzed',
- T:['regular users','professionals','brands','organizations','unclear'],G:['Regular users','Professionals','Brands','Organizations','Unclear'],more:'more',agree:'Users and professionals agree on last year\'s models. Brands favor new releases.',cont:n=>`Check next ${n} answers`,cov:(a,b)=>`${a} of ${b} answer${b==1?'':'s'} checked`,off:'Suspicious authors not on this page',mn:['TechWang','Gadget Guru Official','LaptopDeals Shop']}
-:{by:'Know the Author · 谁在回答这个问题',n1:'位作者已查看',nn:'位作者已查看',run:'，还在继续',done:'',
- who:'各类作者怎么说',ai:'AI 总结 · 仅供参考，点编号看原回答',auth:['位作者','位作者'],note0:'按作者主页和历史回答判断，仅供参考',src:'回答 ',agreeL:'共同点：',hint:'再查几位作者后，这里会出现各类作者的观点总结。',
- thin:'人数太少，不单独总结：',step:'正在查看作者主页',btn:'分析中…',done_btn:'已全部分析',
- T:['普通用户','专业人士','商家或品牌','疑似机构号','信息不足'],G:['普通用户','专业人士','商家或品牌','疑似机构号','信息不足'],more:'更多',agree:'普通用户和专业人士都推荐去年的型号，商家更推新款。',cont:n=>`继续查下 ${n} 个回答`,cov:(a,b)=>`已查 ${a} / ${b} 个回答`,off:'2 位可疑作者不在本页',mn:['数码小王','好物推荐官','留学顾问李老师']};
-const COL=['#2f7a3e','#0f5fd6','#a65300','#c0362c','#646a73'];
-const bullets={
- en:[["Last year's models are the best value",[3,7,12,15,21]],["Wait until memory prices settle; buying now means paying a premium for the same chip",[12]],["Screen quality matters more than the CPU for most people",[4,9]],["A fourth bullet that must be cut off",[1]]],
- zh:[["去年发布的型号性价比最高",[3,7,12,15,21]],["内存涨价，建议等价格稳定后再买，现在买同样的芯片要多花钱",[12]],["对多数人来说，屏幕比 CPU 更重要",[4,9]],["第四条应该被截掉",[1]]]};
-const B=bullets[EN?'en':'zh'];
-// d: {checked,total,counts[5],sum:[nBullets per group] or null,done}
-const P=Math.round;
-function head(d,n,act){const top=act.slice().sort((x,y)=>y[0]-x[0])[0],pc=P(top[0]/n*100);
- if(EN)return `Checked <b>${n}</b> ${n==1?'author':'authors'}${d.done?'':', still going'}. ${act.length==1?'All are':pc>50?'Most are':'The largest group is'} ${S.T[top[1]]} (${pc}%).`;
- return `已查看 <b>${n}</b> 位作者${d.done?'':'，还在继续'}。${act.length==1?'全部是':pc>50?'多数是':'最多的是'}<b>${S.T[top[1]]}</b>（${pc}%）。`}
-function paint(d){
-  const n=d.counts.reduce((a,b)=>a+b,0),act=d.counts.map((c,i)=>[c,i]).filter(x=>x[0]);
-  let h=`<div class="kta-q-bar"><div class="kta-q-sum"><div style="font-size:12.5px;color:#8590a6;margin-bottom:6px">${S.by}</div>
-  <div class="kta-q-big"><span class="kta-q-bigt">${head(d,n,act)}</span></div>
-  <div class="kta-q-split">${act.map(([c,i])=>`<i style="flex:${c};background:${COL[i]}"></i>`).join('')}</div>
-  <div class="kta-q-legend">${act.map(([c,i])=>`<span><i class="kta-dot" style="background:${COL[i]}"></i><b>${c}</b> ${EN&&c==1?S.T[i].replace(/s$/,'').replace('professional','professional'):S.T[i]}</span>`).join('')}</div>${S.note0?`<div class="kta-q-thin" style="margin-top:6px">${S.note0}</div>`:''}</div>`;
-  const big=act.filter(([c])=>c>=2),thin=act.filter(([c])=>c<2);
-  if(d.sum&&big.length){
-    h+=`<div class="kta-q-gsum"><div class="kta-q-ghead"><span>${S.who}</span><span class="kta-q-ai">${S.ai}</span></div><div class="kta-q-groups">`+
-    big.map(([c,i])=>{const bl=B.slice(0,Math.min(2,d.sum[i]||2));return `<div class="kta-q-grp"><h6><span><i class="kta-dot" style="background:${COL[i]}"></i>${S.G[i]}</span><span>${c} ${S.auth[c==1?0:1]}</span></h6><ul>${bl.map(([t,s])=>`<li>${t}<span class="qs">${EN?'from':'来源'} ${s.slice(0,3).map(x=>`<button class="kta-src">${EN?'#':'回答 '}${x}</button>`).join('')}${s.length>3?`<span style="color:#8590a6">+${s.length-3}</span>`:''}</span></li>`).join('')}</ul></div>`}).join('')+`</div>`;
-    if(thin.length)h+=`<div class="kta-q-thin">${S.thin} ${thin.map(([c,i])=>`${S.G[i]} ${c}${EN?'':' 位'}`).join(EN?', ':'、')}</div>`;
-    if(d.note)h+=`<div class="kta-q-agree">${S.agreeL||''}${S.agree}</div>`;
-    h+=`</div>`;
-  }else if(!d.done)h+=`<div class="kta-q-hint">${S.hint}</div>`;
-  h+=d.done?`<div class="kta-q-prog">${d.rest?`<button class="kta-btn">${S.cont(d.rest)}</button>`:`<button class="kta-btn" disabled>${S.done_btn}</button>`}<span class="kta-q-thin">${S.cov(d.checked,d.total)}</span></div>${d.off?`<div class="kta-q-more"><span>${S.off}</span>${S.mn.slice(0,d.off).map(x=>`<a class="kta-q-link" href="#">${x}</a>`).join('')}</div>`:''}`:
-   `<div class="kta-q-prog"><span class="kta-spinner"></span><div class="kta-q-pbar"><div><i style="width:${Math.round(d.checked/d.total*100)}%"></i></div><span>${S.step} · ${d.checked}/${d.total}</span></div><button class="kta-btn" disabled>${S.btn}</button></div>`;
-  return h+`</div>`;
+if (/w=(\d+)/.test(location.search)) root.style.width = RegExp.$1 + "px";
+const CLS = { 普通用户: "kta-t-normal", 专业人士: "kta-t-pro", 商家或品牌: "kta-t-biz", 疑似机构: "kta-t-org", 无法判断: "kta-t-unknown" };
+const by = `<div class="kta-q-by">Know the Author · 谁在回答这个问题</div>`;
+
+// paintSummary: headline, proportion bar, legend
+function sum(n, running, ai) {
+  const types = Object.keys(n), total = types.reduce((a, t) => a + n[t], 0);
+  const top = types.reduce((a, t) => (n[t] > n[a] ? t : a));
+  const lead = types.length === 1 ? "全部是" : n[top] / total > 0.5 ? "多数是" : "最多的是";
+  return `<div class="kta-q-sum"><div class="kta-q-big"><span class="kta-q-bigt">已查看 <b>${total}</b> 位作者${running ? "，还在继续" : ""}。${lead}<b>${top}</b>（${Math.round(n[top] / total * 100)}%）。</span></div>
+  <div class="kta-q-split">${types.map((t) => `<i class="${CLS[t]}" style="flex:${n[t]}"></i>`).join("")}</div>
+  <div class="kta-q-legend">${types.map((t) => `<span><i class="kta-dot ${CLS[t]}"></i><b>${n[t]}</b> ${t}</span>`).join("")}</div>${ai || ""}</div>`;
 }
-const SC=[
- ['1 answer, 1 author, done',{checked:1,total:1,counts:[1,0,0,0,0],sum:null,done:1}],
- ['2 authors, different types, done',{checked:2,total:2,counts:[1,0,1,0,0],sum:null,done:1}],
- ['8 of 52, running, no summary yet',{checked:8,total:52,counts:[5,1,2,0,0],sum:null}],
- ['31 of 52, running, summary, 2 thin groups',{checked:31,total:52,counts:[19,5,5,1,1],sum:[3,2,1],note:1}],
- ['100 answers, done, all groups, long text, 5+ sources',{checked:100,total:100,counts:[61,18,14,4,3],sum:[3,3,3,2,2],done:1,note:1}],
- ['50 of 100 checked, partial: continue button + off-page authors',{checked:50,total:100,counts:[29,9,10,1,1],sum:[3,3,3],done:1,rest:50,off:3,note:1}],
- ['100 answers, all one type',{checked:100,total:100,counts:[100,0,0,0,0],sum:[3],done:1}],
- ['100 answers, 2 groups only',{checked:100,total:100,counts:[70,0,30,0,0],sum:[3,0,3],done:1}]];
-root.innerHTML=SC.map(([l,d])=>`<div class="lab">${l}</div>${paint(d)}`).join('');
+// aiSummary: up to 2 points per card, up to 3 sources then +N
+const src = (ids) => `<span class="qs">来源 ${ids.slice(0, 3).map((i) => `<button class="kta-src">回答 ${i}</button>`).join("")}${ids.length > 3 ? `<span>+${ids.length - 3}</span>` : ""}</span>`;
+const card = (g, label, cls, count, pts) => `<div class="kta-q-grp kta-q-g-${g}"><h6><span><i class="kta-dot ${cls}"></i>${label}</span><span>${count} 位作者</span></h6>
+  <ul>${pts.map(([t, s]) => `<li>${t}${src(s)}</li>`).join("")}</ul></div>`;
+const ai = (cards, thin, agree) => `<div class="kta-q-gsum"><div class="kta-q-ghead"><span>各类作者怎么说</span><span class="kta-q-ai">AI 总结 · 仅供参考，点编号看原回答</span></div>
+  <div class="kta-q-groups">${cards.join("")}</div>${thin ? `<div class="kta-q-thin">人数太少，不单独总结：${thin}</div>` : ""}${agree ? `<div class="kta-q-agree">共同点：${agree}</div>` : ""}</div>`;
+const hint = (t) => `<div class="kta-q-hint">${t}</div>`;
+// paintProgress: running = spinner + bar + step + disabled button; done = button + coverage
+const prog = (pc, step) => `<div class="kta-q-prog"><span class="kta-spinner"></span><div class="kta-q-pbar"><div><i style="width:${pc}%"></i></div><span>${step}</span></div><button class="kta-btn" disabled>分析中…</button></div>`;
+const done = (btn, cov, off) => `<div class="kta-q-prog"><button class="kta-btn" ${off ? "disabled" : ""}>${btn}</button><span class="kta-q-thin">${cov}</span></div>`;
+// paintMore: off-page flagged authors (verdict = colour dot) and 预判 ones, max 10 then "等 N 个"
+const more = (list, extra) => `<div class="kta-q-more"><span>不在本页的回答：</span>${list.map(([t, name]) => `<a class="kta-q-link" href="#">${CLS[t] ? `<span class="kta-type ${CLS[t]}">${t}</span>` : `<span class="kta-chip">预判 · ${t}</span>`}${name}</a>`).join("")}${extra ? `<span>等 ${extra} 个</span>` : ""}</div>`;
+const line = (facts, btn) => `<div class="kta-q-line"><span class="kta-q-facts">${facts}</span><button class="kta-btn">${btn}</button></div>`;
+const bar = (cap, body) => `<div class="cap">${cap}</div><div class="kta-q-bar">${by}${body}</div>`;
+
+const P = {
+  u1: ["多数作者推荐先试用再买，别只看参数", [2, 9, 14, 21, 30]], u2: ["一位作者：用了半年没出问题", [12]],
+  p1: ["建议按使用场景选型号，预算有限时选中端", [4, 10]],
+  b1: ["推荐自家新款，强调售后和赠品", [1, 3, 7]], b2: ["多次提到限时优惠和私信咨询", [5, 18]]
+};
+root.innerHTML =
+  bar("1 · before the first click: facts from the page, no AI yet",
+    line("本页已加载 7 个回答（共 92 个） · 3 个带商品卡片 · 3 个作者签名含联系方式", "全部分析（先查 50 位作者）")) +
+  bar("2 · running, 8 of 52, too early for a summary",
+    sum({ 普通用户: 5, 专业人士: 1, 商家或品牌: 2 }, 1, hint("再查几位作者后，这里会出现各类作者的观点总结。")) + prog(15, "正在查看作者主页 · 8/52")) +
+  bar("3 · running, the summary is being written",
+    sum({ 普通用户: 19, 专业人士: 5, 商家或品牌: 5, 疑似机构: 1 }, 1, hint("正在概括各类作者的说法…")) + prog(60, "正在查看作者主页 · 31/52")) +
+  bar("4 · first click done (51 of 92): summary, next-click button, off-page authors",
+    sum({ 普通用户: 32, 专业人士: 2, 商家或品牌: 14, 疑似机构: 2, 无法判断: 1 }, 0,
+      ai([card("independent", "普通用户", "kta-t-normal", 32, [P.u1, P.u2]), card("professional", "专业人士", "kta-t-pro", 2, [P.p1]),
+        card("interested", "品牌与机构", "kta-t-biz", 16, [P.b1, P.b2])], "", "普通用户和专业人士都建议按需求选，品牌更强调促销")) +
+    done("继续查下 40 个回答", "已查 51 / 92 个回答") +
+    more([["商家或品牌", "seller3"], ["疑似机构", "agency2"], ["商家或品牌", "deepseller3"], ["商家或品牌", "deepseller10"], ["商家或品牌", "deepseller17"],
+      ["商家或品牌", "deepseller24"], ["2 张商品卡片", "好物推荐官"], ["商家或品牌", "deepseller38"], ["商家或品牌", "deepseller45"], ["商家或品牌", "deepseller52"]], 23)) +
+  bar("5 · all done, one group too small for a card",
+    sum({ 普通用户: 70, 专业人士: 1, 商家或品牌: 28, 疑似机构: 1 }, 0,
+      ai([card("independent", "普通用户", "kta-t-normal", 70, [P.u1]), card("interested", "品牌与机构", "kta-t-biz", 29, [P.b1, P.b2])],
+        "专业人士 1 位", "")) + done("已全部分析", "已查 100 / 100 个回答", 1)) +
+  bar("6 · all done, one type only",
+    sum({ 普通用户: 12 }, 0, ai([card("independent", "普通用户", "kta-t-normal", 12, [P.u1, P.u2])])) + done("已全部分析", "已查 12 / 12 个回答", 1));
 </script>
