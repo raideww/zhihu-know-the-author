@@ -21,7 +21,7 @@ const KTA = (() => {
   const LATIN_RE = /\b[A-Za-z][A-Za-z0-9&]{2,}\b/g;
   const LATIN_STOP = new Set([
     "the", "and", "for", "you", "app", "pdf", "http", "https", "www", "com", "cn", "html",
-    "not", "are", "with", "this", "that", "from", "have", "was", "but", "can", "all", "ok",
+    "not", "are", "with", "this", "that", "from", "have", "was", "but", "can", "all", "ok", "some",
     "zhihu", "gpa", "ielts", "toefl", "gre", "gmat", "sat", "act", "phd", "msc", "mba", "ai", "iphone",
     // Technical tokens that topped repeated_names on live laptop / headphone authors (2026-12-02)
     "pro", "max", "air", "mini", "plus", "ultra", "lite", "neo", "res", "hifi", "enc", "anc", "ldac", "aac",
