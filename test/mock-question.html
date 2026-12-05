@@ -150,12 +150,16 @@
                   const G = { "普通用户": "independent", "专业人士": "professional", "商家或品牌": "interested", "疑似机构": "interested" };
                   const by = { independent: [], professional: [], interested: [] };
                   for (const it of m.items) if (G[it.type]) by[G[it.type]].push(it.id);
-                  const pts = { independent: ["多位作者推荐先试用再买，别只看参数", "一位作者：用了半年没出问题"],
-                    professional: ["建议按使用场景选型号，预算有限时选中端"], interested: ["推荐自家新款，强调售后和赠品"] };
+                  // { text, basis } per point; n = number of sources, as KTA_DS.normalizeSummary counts it (#99)
+                  const pts = { independent: [["建议先看实际续航，别只看参数", "亲身使用"], ["分歧：有人推荐先试用，有人直接买", null]],
+                    professional: [["预算 6000 内优先 R7 机型", "参数对比"]], interested: [["推荐自家新款，强调售后和赠品", "推广自家"]] };
                   const data = { counts: {}, note: { text: "普通用户和专业人士都建议按需求选，品牌更强调促销", en: "" } };
                   for (const g of Object.keys(by)) {
                     data.counts[g] = by[g].length;
-                    data[g] = by[g].length ? pts[g].map((text, i) => ({ text, en: "", src: by[g].slice(i, i + 2) })) : [];
+                    data[g] = by[g].length ? pts[g].map(([text, basis], i) => {
+                      const src = by[g].slice(i, i + 2);
+                      return { text, en: "", n: src.length, basis, src, quoted: true };
+                    }) : [];
                   }
                   send({ ok: true, data });
                 }
