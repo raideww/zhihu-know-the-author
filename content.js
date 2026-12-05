@@ -163,6 +163,7 @@
   // Authors deep-checked per click (~70 Zhihu requests, ~2.5 min with the queue's burst-then-slow pace).
   // A live run of ~100 authors in a row was blocked by Zhihu (04.12); the next click does the next 50.
   const AUTHORS_PER_CLICK = 50;
+  const POOL = 6; // authors checked at once; the shared queue paces Zhihu requests anyway
   const TYPE_ORDER = ["商家或品牌", "疑似机构", "专业人士", "普通用户"];
   const FLAGGED = new Set(["商家或品牌", "疑似机构"]);
   const questionId = () => (location.pathname.match(/^\/question\/(\d+)/) || [])[1] || null;
@@ -419,6 +420,13 @@
     return n;
   }
 
+  // " · 约 2 分钟" from the pace so far; nothing until 3 authors are done (too noisy before)
+  function timeLeft(s) {
+    if (s.runDone < 3 || s.runDone >= s.runTotal) return "";
+    const ms = (s.runTotal - s.runDone) * (Date.now() - s.runStart) / s.runDone;
+    return ms < 60000 ? " · 不到 1 分钟" : ` · 约 ${Math.round(ms / 60000)} 分钟`;
+  }
+
   // Progress row, shown once 全部分析 has been clicked: spinner + bar + step while running (the button reads
   // "分析中…"), then the next-click button or "已全部分析" with the coverage line.
   function paintProgress(s, el, btn, total, pending, more) {
@@ -427,23 +435,38 @@
     const checked = [...s.items.values()].filter((it) => it.state === "done").length;
     const step = s.phase === "list" && !s.runTotal
       ? `正在读取回答列表 · ${s.items.size}${total ? `/${total}` : ""}`
-      : `正在查看作者主页 · ${s.runDone}/${s.runTotal}`;
-    const pc = s.runTotal ? Math.round((s.runDone / s.runTotal) * 100) : 0;
+      : `正在查看作者主页 · ${s.runDone}/${s.runTotal}${timeLeft(s)}`;
+    // never backwards: the total grows while the list loads, which would pull the bar back
+    const pc = s.pcShown = Math.max(s.pcShown || 0, s.runTotal ? Math.round((s.runDone / s.runTotal) * 100) : 0);
     // when the list has ended, what Zhihu actually listed (its count can be higher; the result line says why)
     const of = s.end ? s.items.size : Math.max(total ?? 0, s.items.size);
     const nohist = [...s.items.values()].filter((it) => it.state === "nohist").length;
     const cover = `已查 ${checked} / ${of} 个回答${nohist ? ` · ${nohist} 个回答的作者历史读不到，可在该回答下重试` : ""}`;
-    const key = s.running ? `run:${step}` : `done:${btn.textContent}:${cover}`;
-    if (el.dataset.key === key && btn.parentNode === el) return; // rebuild only on change (MutationObserver loop)
-    el.dataset.key = key;
-    if (s.running) {
-      const bar = h("i", {});
-      bar.style.width = `${pc}%`;
-      el.replaceChildren(h("span", { class: "kta-spinner" }),
-        h("div", { class: "kta-q-pbar" }, h("div", {}, bar), h("span", {}, step)), btn);
-    } else {
-      el.replaceChildren(btn, h("span", { class: "kta-q-thin" }, cover));
+    btn.hidden = s.running; // the stop button stands in for it while running
+    const key = s.running ? "run" : `done:${btn.textContent}:${cover}`;
+    if (el.dataset.key !== key || btn.parentNode !== el) { // rebuild only on change (MutationObserver loop)
+      el.dataset.key = key;
+      if (s.running) {
+        const stop = h("button", { class: "kta-q-stop", type: "button", title: "已开始的作者会查完，其余留到下次" }, "停止");
+        stop.addEventListener("click", (ev) => { ev.stopPropagation(); s.cancel = true; paintBar(); });
+        el.replaceChildren(h("span", { class: "kta-spinner" }),
+          h("div", { class: "kta-q-pbar" }, h("div", {}, h("i", {})), h("span", {})), stop, btn);
+      } else {
+        el.replaceChildren(btn, h("span", { class: "kta-q-thin" }, cover));
+      }
     }
+    if (!s.running) return;
+    // Same bar, new width: it glides over about one author's time, so it creeps instead of jumping.
+    const bar = el.querySelector(".kta-q-pbar i");
+    if (bar.style.width !== `${pc}%`) {
+      const avg = s.runDone ? (Date.now() - s.runStart) / s.runDone : 1500;
+      bar.style.transitionDuration = `${Math.round(Math.min(6000, Math.max(400, avg)))}ms`;
+      bar.style.width = `${pc}%`;
+    }
+    setText(el.querySelector(".kta-q-pbar span"), s.cancel ? "正在停止，已开始的作者查完就停" : step);
+    const stop = el.querySelector(".kta-q-stop");
+    stop.disabled = !!s.cancel;
+    setText(stop, s.cancel ? "停止中…" : "停止");
   }
 
   // Answers not on the page yet, with a link to each: sellers and agencies by the AI, and before the AI has
@@ -502,7 +525,7 @@
     const title = (document.querySelector(".QuestionHeader-title") || {}).innerText || "";
     const start = s.items.size;
     let read = 0;
-    while (!s.end && s.items.size - start < MAX_PER_CLICK) {
+    while (!s.end && !s.cancel && s.items.size - start < MAX_PER_CLICK) {
       try {
         const r = await core.questionAnswers(s.qid, { next: s.next, limit: PAGE, title, priority: "list" });
         read += r.answers.length;
@@ -575,16 +598,35 @@
     paintBar();
     s.runTotal = 0;
     s.runDone = 0;
+    s.pcShown = 0;
+    s.cancel = false;
+    s.runStart = Date.now();
     // Up to AUTHORS_PER_CLICK authors per click, each with the full check; the rest stay for the next click.
     // Which ones: answers on screen, then authors the list shows signs for (cards, contacts in signature,
     // org, advertiser), then the rest of the page, then the list in Zhihu's order. The first two run at
     // "batchFirst" and pass clean authors queued earlier. Another answer by a chosen author is free.
     // While the list loads only answers on screen start; the rest are chosen once the whole list is known.
-    const runs = [];
+    // A few authors at a time (enough to keep Zhihu's queue busy), so 停止 can leave the rest for next click.
+    const runs = [], todo = [];
+    let active = 0;
+    const pump = () => {
+      while (active < POOL && todo.length && !s.cancel && !s.stop) {
+        const [id, it, priority] = todo.shift();
+        active++;
+        runs.push(runItem(s, id, it, priority).then(() => {
+          active--;
+          s.runDone++;
+          // a first summary once SUMMARY_MID authors are checked, so the panel says something during a long run
+          if (!s.summary && !s.summaryBusy && s.verdicts.size >= SUMMARY_MID && s.runDone < s.runTotal) runSummary(s);
+          pump();
+          paintBar();
+        }));
+      }
+    };
     const started = new Set();
     const chosen = new Set(); // authors of this click
     const launch = (onScreenOnly = false) => {
-      if (s.stop) return;
+      if (s.stop || s.cancel) return;
       const rank = (id) => {
         const box = boxOf(id);
         const r = box && box.closest(".AnswerItem").getBoundingClientRect();
@@ -603,13 +645,9 @@
         }
         started.add(id);
         s.runTotal++;
-        runs.push(runItem(s, id, it, r <= 1 ? "batchFirst" : "batch").then(() => {
-          s.runDone++;
-          // a first summary once SUMMARY_MID authors are checked, so the panel says something during a long run
-          if (!s.summary && !s.summaryBusy && s.verdicts.size >= SUMMARY_MID && s.runDone < s.runTotal) runSummary(s);
-          paintBar();
-        }));
+        todo.push([id, it, r <= 1 ? "batchFirst" : "batch"]);
       }
+      pump();
       paintBar();
     };
     // The list's first page comes first (one request, ~1.7 s): its author objects let page answers get the
@@ -623,9 +661,17 @@
     }
     s.phase = "ai";
     launch();
-    await Promise.all(runs);
+    while (runs.length) await Promise.all(runs.splice(0)); // pump() adds more while these finish
     s.running = false;
+    s.cancel = false; // the authors not started stay "new": the button offers them next
     s.phase = "";
+    // done while the user is on another tab: a quiet ✓ in the tab title until they come back
+    if (document.hidden && !document.title.startsWith("✓ ")) {
+      document.title = `✓ ${document.title}`;
+      document.addEventListener("visibilitychange", () => {
+        document.title = document.title.replace(/^✓ /, "");
+      }, { once: true });
+    }
     paintBar();
     if (s.stop !== "nokey") runSummary(s); // after the last verdict; not awaited (the button is free again)
   }
