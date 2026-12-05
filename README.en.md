@@ -1,6 +1,6 @@
 # Know the Author · 知其人
 
-> When you read advice on Zhihu or Zhihu Zhida, see **who is saying it** at a glance: are they certified, does the certificate fit the question, and do they have a stake.
+> When you read advice on Zhihu or Zhihu Zhida (now AI Kanshan in the Zhihu app), see **who is saying it** at a glance: are they certified, does the certificate fit the question, and do they have a stake.
 >
 > Zhihu Hackathon S3 entry. **Not an official Zhihu product.**
 
@@ -28,6 +28,10 @@ In shopping, medical and legal questions, a wrong answer costs money or health. 
 
 Zhihu gives every certified author the same check mark. What users actually need, whether the author fits the question and whether they gain from the advice, is not on the page.
 
+**The rules require disclosure; the page doesn't show it.** China's *Online Review Activity Rules* (《网络测评活动规范》, CAC and SAMR, June 2026), Art. 3: reviewers who are commissioned, sponsored, or have an interest in the reviewed product must disclose it prominently ([Xinhua](https://www.news.cn/20260608/d07a75611643461c89963889783f8d5f/c.html)). When there is no disclosure, readers have to dig through the author's profile themselves; Know the Author does that for them and shows the evidence.
+
+**Users have asked for this.** In the repo of the popular 知乎增强 userscript, a user asked for a way to "filter out marketing accounts' answers" with hand-written keyword rules (e.g. hide authors whose bio contains 考研) ([XIU2/UserScript #431](https://github.com/XIU2/UserScript/issues/431), 2024-02-13). Keywords also hit students and doctors; we hide nothing and show the evidence instead. This is evidence of demand, not of effect.
+
 ## Solution
 
 <!-- Amir: the full overview lives in docs/idea.md; keep a 3–5 line summary here -->
@@ -37,6 +41,8 @@ A browser extension that shows **facts** about the author next to Zhihu answers,
 1. **Expert or not:** certificate, verified workplace, or "claims a title without a certificate".
 2. **Right field:** does the certificate's field match the question's field.
 3. **Stake:** product cards, or funnelling readers to their own WeChat, official account, clinic or law firm (judged by AI in context, not by keywords).
+
+**How this differs from other credibility tools:** they check whether *the statement* is right; we check whether *the person saying it* is selling. A content check reads the passage; Know the Author reads the author's last 20 answers for product cards, funnels and repeated brands, right on the Zhihu or Zhida page you are reading, with no copy-paste into another app. The two stack: a well-written answer can still come from someone with a stake.
 
 **Status (2026-12-05):** Zhihu question pages: every answer gets a "查看作者背景" (check the author) button, and "全部分析" (analyse all) at the top checks every author at once. The extension reads the author's profile and last 20 answers, counts product cards, contacts, external links and repeated brands in code, then DeepSeek returns the author type (ordinary user / professional / business or brand / likely organisation), a one-line reason with numbers, and whether the certificate fits the question. **Zhihu Zhida:** every cited author's name gets a "背景" (background) tag, and a panel under the answer lists all cited authors; clicking runs the same analysis. Labels in search results are not built yet.
 
