@@ -36,6 +36,8 @@ const reply = (content, status = 200) => async () => ({
   assert.ok(DS.SYSTEM_PROMPT.includes('选"普通用户"，confidence 为 low'));
   assert.ok(DS.SYSTEM_PROMPT.includes('"最近 10 条及以上回答都没有商业信号"也算一个硬性事实'));
   assert.ok(DS.SYSTEM_PROMPT.includes("不要提到本提示里的规则"));
+  // 05.12 (validation 06): a self-described job without a certificate is 普通用户
+  assert.ok(DS.SYSTEM_PROMPT.includes("自述有……背景，但没有认证"));
   // Plain words for readers, English copy for the demo
   assert.ok(DS.SYSTEM_PROMPT.includes("不要出现数据里的字段名"));
   const en = DS.normalize({ type: "专业人士", why: "中文", signals: ["a"], why_en: "English", signals_en: ["b"] });

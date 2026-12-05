@@ -32,6 +32,16 @@ const c = KTA.findContacts("联系电话 13812345678，邮箱 a@b.cn，加我微
 assert.ok(c.found && c.phones === 1 && c.emails === 1 && c.keywords.includes("微信"));
 assert.ok(!KTA.findContacts("今天天气不错").found);
 assert.strictEqual(KTA.isExternalDomain(KTA.domainOf("https://zhuanlan.zhihu.com/p/1")), false);
+// 2026-12-05 (validation 06): 微信 / QQ / 公众号 in an ordinary sentence is not a contact
+for (const txt of ["你给公司的领导群发一条微信，叙说自己的遭遇", "我还是微信双开，大家都知道微信是占内存的怪物",
+  "工资的微信转账记录也都算数", "飞书群、微信、私聊、会议纪要", "进了微信群也没人说话"]) {
+  assert.ok(!KTA.findContacts(txt).found, txt);
+}
+for (const txt of ["有问题加微信 abc12345", "微信：niujin123", "关注公众号【牛津学长】", "微信搜 乐鼠基地", "公众号:CC的安全岛",
+  "VX: drxg999", "欢迎私信我", "QQ 123456789", "扫码关注公众号", "公众号/小红书/抖音/微博/头条 同名"]) {
+  assert.ok(KTA.findContacts(txt).found, txt);
+}
+
 
 // ---- 2026-12-02: cases from the live test on Ilya's topics ----
 
