@@ -67,11 +67,10 @@ The jury gets a zip whose `config.local.json` points to a DeepSeek proxy (Alibab
 ## Tests
 
 ```bash
-node test/lib.test.js
-node test/deepseek.test.js
+for f in test/*.test.js; do node "$f" || echo "FAILED: $f"; done
 ```
 
-Checks the counting on a synthetic UNILINK-style history (14 of 20 answers promotional).
+No dependencies, plain Node 18+. `lib.test.js` checks the counting on a synthetic UNILINK-style history (14 of 20 answers promotional); `deepseek.test.js` the prompt's post-processing; `core.test.js` the cache and card; `zhida.test.js` matching citations to authors; `proxy.test.js` the jury proxy; `live-to-payloads.test.js` the full and light payloads.
 
 ### Live e2e test
 

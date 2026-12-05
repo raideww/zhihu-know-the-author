@@ -10,6 +10,8 @@
 
 **Track:** AI × Knowledge & Exploration · **Team:** Hollows
 
+<p align="center"><img src="demo/site/img/on-zhihu.jpg" width="560" alt="The author card under a Zhihu answer: business or brand, with the product card and the WeChat contact in the bio as evidence"></p>
+
 ---
 
 ## Problem
@@ -34,8 +36,6 @@ Zhihu gives every certified author the same check mark. What users actually need
 
 ## Solution
 
-<!-- Amir: the full overview lives in docs/idea.md; keep a 3–5 line summary here -->
-
 A browser extension that shows **facts** about the author next to Zhihu answers, search results and Zhida sources, with no single trust score:
 
 1. **Expert or not:** certificate, verified workplace, or "claims a title without a certificate".
@@ -45,6 +45,8 @@ A browser extension that shows **facts** about the author next to Zhihu answers,
 **How this differs from other credibility tools:** they check whether *the statement* is right; we check whether *the person saying it* is selling. A content check reads the passage; Know the Author reads the author's last 20 answers for product cards, funnels and repeated brands, right on the Zhihu or Zhida page you are reading, with no copy-paste into another app. The two stack: a well-written answer can still come from someone with a stake.
 
 **Status (2026-12-05):** Zhihu question pages: every answer gets a "查看作者背景" (check the author) button, and "全部分析" (analyse all) at the top checks every author at once. The extension reads the author's profile and last 20 answers, counts product cards, contacts, external links and repeated brands in code, then DeepSeek returns the author type (ordinary user / professional / business or brand / likely organisation), a one-line reason with numbers, and whether the certificate fits the question. **Zhihu Zhida:** every cited author's name gets a "背景" (background) tag, and a panel under the answer lists all cited authors; clicking runs the same analysis. Labels in search results are not built yet.
+
+<p align="center"><img src="demo/site/img/voices-demo.jpg" width="560" alt="Analyse all on a question page: the share of each author type and what each type says, every point linking to the original answer"></p>
 
 See [docs/idea.en.md](docs/idea.en.md).
 
@@ -70,7 +72,7 @@ Development notes: [docs/dev/README.md](docs/dev/README.md).
 | [Expert badges: medicine and law](docs/validation/02-expert-badges.en.md) | ✅ done | badges are rare, hidden in search, sometimes off-topic |
 | [MVP test: author type](docs/mvp-test.en.md) | ✅ first round done | 17 authors: commercial 6 / 6 caught, ordinary 0 / 8 mislabelled; median wait 6.7 s |
 | [MVP field test: 5 new threads](docs/validation/03-mvp-field-test.en.md) | ✅ done | 29 authors: commercial 8 / 10 caught, ordinary 1 / 18 mislabelled; median 7.5 s; 2 bugs found |
-| [Live check: 125 authors cited by Zhida](docs/validation/06-live-125.md) | ✅ done | 117 scored: 98 agree (84%), sellers 43 / 46 caught; in 4 disagreements the AI found selling our labels missed. Note: the test read the full cited answer; on Zhida the extension currently reads only the citation snippet |
+| [Live check: 125 authors cited by Zhida](docs/validation/06-live-125.md) | ✅ done | 117 scored: latest run (05.12) 104 agree (89%), sellers 48 / 49 caught; the first run was 98 (84%). The rules were tuned on these same authors, so the number is optimistic; on manual review, 3 of our labels were wrong and the AI was right. Note: the test read the full cited answer; on Zhida the extension currently reads only the citation snippet |
 | [Accuracy and user tests](docs/validation/README.en.md#planned-tests) | thresholds fixed | — |
 
 Rule: write the threshold and "what we do if it fails" first, then run the test. Publish results either way.
@@ -104,9 +106,9 @@ The extension sends requests with the user's logged-in Zhihu account (on Zhida, 
 
 | Member | Role |
 |---|---|
-| Amir | Product and MVP |
-| Tarlan | Validation and repository |
-| Ilya | — |
+| Amir | Product and extension: Zhihu / Zhida data, analysis flow, jury proxy |
+| Tarlan | UI and site: card design, landing page, Play page, demo video |
+| Ilya | Prompt and validation: AI rules, signal counting, the 125-author live check |
 
 ## License
 
