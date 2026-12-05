@@ -109,3 +109,11 @@ assert.strictEqual(KTA.scanHtml('<a data-draft-node="block" data-draft-type="mcn
 console.log("live-case tests passed");
 console.log("lib tests passed");
 console.log(JSON.stringify(stats, null, 1));
+
+// 2026-12-05: Zhihu paid consultation widget reaches the payload
+{
+  const a = KTA.normalizeProfile({ name: "x", widgets: [{ widgetType: "paid_consult", title: "付费咨询", description: "46 次咨询", score: 5 }] }, "t");
+  assert.deepStrictEqual(a.paid_consult, { consultations: 46, score: 5 });
+  assert.strictEqual(KTA.normalizeProfile({ name: "y", widgets: [] }, "t").paid_consult, null);
+  assert.ok(KTA.PROFILE_INCLUDE.includes("widgets"));
+}

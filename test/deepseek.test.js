@@ -29,7 +29,7 @@ const reply = (content, status = 200) => async () => ({
   assert.ok(DS.SYSTEM_PROMPT.includes("数据互相矛盾时"));
   assert.strictEqual(DS.normalize({ type: "不知道" }).type, "无法判断");
   // A licensed professional with paid consulting in their own field is not a seller
-  assert.ok(DS.SYSTEM_PROMPT.includes("例外（优先于上面三条）"));
+  assert.ok(DS.SYSTEM_PROMPT.includes("例外（优先于上面几条）"));
   assert.ok(DS.SYSTEM_PROMPT.includes('why 里必须写"提供付费咨询"'));
   // New users: a credential keeps 专业人士; a clean history counts as one hard fact; no rule talk to readers
   assert.ok(DS.SYSTEM_PROMPT.includes('选"专业人士"，confidence 为 medium'));
