@@ -35,7 +35,7 @@ badge_fit：只有当 author.verification 里有职业认证（如医师、律�
 
 why 和 signals 是给普通读者看的：用通俗的中文，不要出现数据里的字段名或英文代码（如 with_product_cards、contacts_in_profile、history_stats、headline、top词），而要写成"最近 20 条回答里有 8 条带商品卡片""签名里留了微信"这样的话。
 why 和 signals 直接写事实，不要提到本提示里的规则（不要写"例外""规则""条件"之类的说法）。
-why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应，同样不用字段名。英文里不能出现任何汉字（如"引流"要译成 promotion / steering readers to a seller），人名、品牌名用拼音或通用英文名。
+why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应，同样不用字段名。英文里除了放在引号里的人名、品牌名、账号名，不能出现汉字（如"引流"要译成 promotion / steering readers to a seller）。
 
 以 json 格式输出：
 {"type":"作者类型","confidence":"low|medium|high","why":"一句话，不超过40字，引用具体数据","signals":["依据1","依据2"],"why_en":"the same sentence in English","signals_en":["evidence 1","evidence 2"],"badge_fit":null}`;
@@ -69,22 +69,25 @@ why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应�
     return Array.isArray(v) && v.length === 0 ? { ...raw, confidence: "medium" } : raw;
   }
 
-  // The English fields must not contain Chinese (a raw "引流" leaked into signals_en). Known words are translated,
-  // anything else is dropped from the English text.
+  // A raw "引流" leaked into signals_en. Known words are translated; Chinese outside quotes is dropped.
+  // Names, brands and accounts in quotes ("小明测评") stay as written.
   const EN_WORDS = { "引流": "promotion", "带货": "affiliate selling", "私信": "private messages", "付费咨询": "paid consultation" };
   const CJK = /[\u3400-\u9fff]/;
   function scrubEn(t) {
     if (typeof t !== "string" || !CJK.test(t)) return t;
     let o = t;
     for (const [k, v] of Object.entries(EN_WORDS)) o = o.split(k).join(v);
-    return o.replace(/[“"「『(（][^“”"」』)）]*?[”"」』)）]/g, (m) => (CJK.test(m) ? "" : m)).replace(/[\u3400-\u9fff]+/g, "").replace(/\s{2,}/g, " ").replace(/\s+([,.;:])/g, "$1").trim();
+    // names, brands and accounts inside quotes stay as written; Chinese outside quotes is dropped
+    return o.split(/((?:"[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’|「[^」]*」))/)
+      .map((part, k) => (k % 2 ? part : part.replace(/[\u3400-\u9fff]+/g, "")))
+      .join("").replace(/\s{2,}/g, " ").replace(/\s+([,.;:])/g, "$1").trim();
   }
   function scrubEnglish(raw) {
     if (!raw || typeof raw !== "object") return raw;
     return {
       ...raw,
       why_en: scrubEn(raw.why_en),
-      signals_en: Array.isArray(raw.signals_en) ? raw.signals_en.map(scrubEn) : raw.signals_en
+      signals_en: Array.isArray(raw.signals_en) ? raw.signals_en.map(scrubEn).filter(Boolean) : raw.signals_en
     };
   }
 
