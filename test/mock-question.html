@@ -7,7 +7,8 @@
      on scroll): 全部分析 reads all 92, then checks 50 authors (sellers first), the next click the rest;
      "加载更多" puts the rest on the page, where the cards of checked answers appear at once.
      ?noapi=1: the answer list answers 403 (anti-crawl), only the loaded answers are analyzed.
-     ?stopat=2: the second list page answers 403, the first 20 are kept. -->
+     ?stopat=2: the second list page answers 403, the first 20 are kept.
+     After the last verdict a fake AI summary (2 s) appears under the legend; ?nosum=1 makes it fail (nothing shown). -->
 <html lang="zh">
 <head>
 <meta charset="utf-8">
@@ -32,6 +33,7 @@
   const BLOCK = new URLSearchParams(location.search).has("block");
   const NOAPI = new URLSearchParams(location.search).has("noapi");
   const STOPAT = Number(new URLSearchParams(location.search).get("stopat")) || 0;
+  const NOSUM = new URLSearchParams(location.search).has("nosum");
   // [token, name, signature, text, product cards, AI type]
   const AUTHORS = [
     ["seller1", "数码小王", "笔记本选购咨询联系：wx1234ab", "推荐这款，点下面卡片购买支持一下。", 3, "商家或品牌"],
@@ -133,6 +135,27 @@
           onDisconnect: { addListener: (f) => D.push(f) },
           postMessage: async (m) => {
             try {
+              // Fake KTA_DS.summarize: same shape, points cite the first answers of each group
+              if (m.op === "summarize") {
+                window.summaryCalls = (window.summaryCalls || []).concat([m.items]);
+                await sleep(2000);
+                if (NOSUM) send({ ok: false, code: "deepseek", detail: "mock failure" });
+                else {
+                  const G = { "普通用户": "independent", "专业人士": "professional", "商家或品牌": "interested", "疑似机构": "interested" };
+                  const by = { independent: [], professional: [], interested: [] };
+                  for (const it of m.items) if (G[it.type]) by[G[it.type]].push(it.id);
+                  const pts = { independent: ["多位作者推荐先试用再买，别只看参数", "一位作者：用了半年没出问题"],
+                    professional: ["建议按使用场景选型号，预算有限时选中端"], interested: ["推荐自家新款，强调售后和赠品"] };
+                  const data = { counts: {}, note: { text: "普通用户和专业人士都建议按需求选，品牌更强调促销", en: "" } };
+                  for (const g of Object.keys(by)) {
+                    data.counts[g] = by[g].length;
+                    data[g] = by[g].length ? pts[g].map((text, i) => ({ text, en: "", src: by[g].slice(i, i + 2) })) : [];
+                  }
+                  send({ ok: true, data });
+                }
+                setTimeout(() => { open = false; D.forEach((f) => f()); }, 5);
+                return;
+              }
               if (m.op === "question") {
                 send({ ok: true, data: await engine.questionAnswers(m.qid, { next: m.next, limit: m.limit, title: m.title, priority: m.priority }) });
                 setTimeout(() => { open = false; D.forEach((f) => f()); }, 5);

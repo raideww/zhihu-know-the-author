@@ -1,0 +1,66 @@
+<!DOCTYPE html><meta charset="utf-8"><title>question panel: the target</title>
+<!-- The one target for the question panel. Same DOM and classes content.js builds (paintBar / paintSummary /
+     aiSummary / paintProgress / paintMore), fake data. If the real panel differs from this page, one of them is wrong.
+     ?w=420 = narrow column. -->
+<script>document.write(`<link rel="stylesheet" href="../content.css?v=${Date.now()}">`)</script>
+<style>
+body { background: #f6f6f6; font-family: -apple-system, 'PingFang SC', sans-serif; margin: 0; padding: 20px; }
+#root { width: 690px; margin: 0 auto; }
+.cap { font: 12px ui-monospace, monospace; color: #8590a6; margin: 22px 0 6px; }
+</style>
+<div id="root"></div>
+<script>
+if (/w=(\d+)/.test(location.search)) root.style.width = RegExp.$1 + "px";
+const CLS = { 普通用户: "kta-t-normal", 专业人士: "kta-t-pro", 商家或品牌: "kta-t-biz", 疑似机构: "kta-t-org", 无法判断: "kta-t-unknown" };
+const by = `<div class="kta-q-by">Know the Author · 谁在回答这个问题</div>`;
+
+// paintSummary: headline, proportion bar, legend
+function sum(n, running, ai) {
+  const types = Object.keys(n), total = types.reduce((a, t) => a + n[t], 0);
+  const top = types.reduce((a, t) => (n[t] > n[a] ? t : a));
+  const lead = types.length === 1 ? "全部是" : n[top] / total > 0.5 ? "多数是" : "最多的是";
+  return `<div class="kta-q-sum"><div class="kta-q-big"><span class="kta-q-bigt">已查看 <b>${total}</b> 位作者${running ? "，还在继续" : ""}。${lead}<b>${top}</b>（${Math.round(n[top] / total * 100)}%）。</span></div>
+  <div class="kta-q-split">${types.map((t) => `<i class="${CLS[t]}" style="flex:${n[t]}"></i>`).join("")}</div>
+  <div class="kta-q-legend">${types.map((t) => `<span><i class="kta-dot ${CLS[t]}"></i><b>${n[t]}</b> ${t}</span>`).join("")}</div>${ai || ""}</div>`;
+}
+// aiSummary: up to 2 points per card, up to 3 sources then +N
+const src = (ids) => `<span class="qs">来源 ${ids.slice(0, 3).map((i) => `<button class="kta-src">回答 ${i}</button>`).join("")}${ids.length > 3 ? `<span>+${ids.length - 3}</span>` : ""}</span>`;
+const card = (g, label, cls, count, pts) => `<div class="kta-q-grp kta-q-g-${g}"><h6><span><i class="kta-dot ${cls}"></i>${label}</span><span>${count} 位作者</span></h6>
+  <ul>${pts.map(([t, s]) => `<li>${t}${src(s)}</li>`).join("")}</ul></div>`;
+const ai = (cards, thin, agree) => `<div class="kta-q-gsum"><div class="kta-q-ghead"><span>各类作者怎么说</span><span class="kta-q-ai">AI 总结 · 仅供参考，点编号看原回答</span></div>
+  <div class="kta-q-groups">${cards.join("")}</div>${thin ? `<div class="kta-q-thin">人数太少，不单独总结：${thin}</div>` : ""}${agree ? `<div class="kta-q-agree">共同点：${agree}</div>` : ""}</div>`;
+const hint = (t) => `<div class="kta-q-hint">${t}</div>`;
+// paintProgress: running = spinner + bar + step + disabled button; done = button + coverage
+const prog = (pc, step) => `<div class="kta-q-prog"><span class="kta-spinner"></span><div class="kta-q-pbar"><div><i style="width:${pc}%"></i></div><span>${step}</span></div><button class="kta-btn" disabled>分析中…</button></div>`;
+const done = (btn, cov, off) => `<div class="kta-q-prog"><button class="kta-btn" ${off ? "disabled" : ""}>${btn}</button><span class="kta-q-thin">${cov}</span></div>`;
+// paintMore: off-page flagged authors (verdict = colour dot) and 预判 ones, max 10 then "等 N 个"
+const more = (list, extra) => `<div class="kta-q-more"><span>不在本页的回答：</span>${list.map(([t, name]) => `<a class="kta-q-link" href="#">${CLS[t] ? `<span class="kta-type ${CLS[t]}">${t}</span>` : `<span class="kta-chip">预判 · ${t}</span>`}${name}</a>`).join("")}${extra ? `<span>等 ${extra} 个</span>` : ""}</div>`;
+const line = (facts, btn) => `<div class="kta-q-line"><span class="kta-q-facts">${facts}</span><button class="kta-btn">${btn}</button></div>`;
+const bar = (cap, body) => `<div class="cap">${cap}</div><div class="kta-q-bar">${by}${body}</div>`;
+
+const P = {
+  u1: ["多数作者推荐先试用再买，别只看参数", [2, 9, 14, 21, 30]], u2: ["一位作者：用了半年没出问题", [12]],
+  p1: ["建议按使用场景选型号，预算有限时选中端", [4, 10]],
+  b1: ["推荐自家新款，强调售后和赠品", [1, 3, 7]], b2: ["多次提到限时优惠和私信咨询", [5, 18]]
+};
+root.innerHTML =
+  bar("1 · before the first click: facts from the page, no AI yet",
+    line("本页已加载 7 个回答（共 92 个） · 3 个带商品卡片 · 3 个作者签名含联系方式", "全部分析（先查 50 位作者）")) +
+  bar("2 · running, 8 of 52, too early for a summary",
+    sum({ 普通用户: 5, 专业人士: 1, 商家或品牌: 2 }, 1, hint("再查几位作者后，这里会出现各类作者的观点总结。")) + prog(15, "正在查看作者主页 · 8/52")) +
+  bar("3 · running, the summary is being written",
+    sum({ 普通用户: 19, 专业人士: 5, 商家或品牌: 5, 疑似机构: 1 }, 1, hint("正在概括各类作者的说法…")) + prog(60, "正在查看作者主页 · 31/52")) +
+  bar("4 · first click done (51 of 92): summary, next-click button, off-page authors",
+    sum({ 普通用户: 32, 专业人士: 2, 商家或品牌: 14, 疑似机构: 2, 无法判断: 1 }, 0,
+      ai([card("independent", "普通用户", "kta-t-normal", 32, [P.u1, P.u2]), card("professional", "专业人士", "kta-t-pro", 2, [P.p1]),
+        card("interested", "品牌与机构", "kta-t-biz", 16, [P.b1, P.b2])], "", "普通用户和专业人士都建议按需求选，品牌更强调促销")) +
+    done("继续查下 40 个回答", "已查 51 / 92 个回答") +
+    more([["商家或品牌", "seller3"], ["疑似机构", "agency2"], ["商家或品牌", "deepseller3"], ["商家或品牌", "deepseller10"], ["商家或品牌", "deepseller17"],
+      ["商家或品牌", "deepseller24"], ["2 张商品卡片", "好物推荐官"], ["商家或品牌", "deepseller38"], ["商家或品牌", "deepseller45"], ["商家或品牌", "deepseller52"]], 23)) +
+  bar("5 · all done, one group too small for a card",
+    sum({ 普通用户: 70, 专业人士: 1, 商家或品牌: 28, 疑似机构: 1 }, 0,
+      ai([card("independent", "普通用户", "kta-t-normal", 70, [P.u1]), card("interested", "品牌与机构", "kta-t-biz", 29, [P.b1, P.b2])],
+        "专业人士 1 位", "")) + done("已全部分析", "已查 100 / 100 个回答", 1)) +
+  bar("6 · all done, one type only",
+    sum({ 普通用户: 12 }, 0, ai([card("independent", "普通用户", "kta-t-normal", 12, [P.u1, P.u2])])) + done("已全部分析", "已查 12 / 12 个回答", 1));
+</script>

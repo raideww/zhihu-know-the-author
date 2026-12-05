@@ -101,11 +101,42 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
   10 minutes (second answer by the same author, DeepSeek retry, the "缓存" label, Zhida panel showing a known author).
   The options page loses the demo prefetch and 清空缓存 (they only made sense with the 24 h store).
   - Estimate: ~1.7 s per clean author instead of ~4.5–8 s; 155 answers ≈ 4–5 min instead of ~8–20.
-- `card-contract:` new classes **`kta-q-more`** (line "未在本页加载：" with sellers/agencies whose answers are not on the
+- `card-contract:` new classes **`kta-q-more`** (line "不在本页的回答：" with sellers/agencies whose answers are not on the
   page yet) and **`kta-q-link`** (one link per answer, holding a `kta-type kta-t-*` label + name). Minimal styles: Tarlan to restyle.
 - **Fewer Zhihu requests per author:** the profile now asks for `articles_count` (`lib.js` PROFILE_INCLUDE). When the profile
   says 0 articles (or 0 answers) that request is answered empty in the queue, without a call or a gap: most authors cost
   2 requests (~3 s) instead of 3 (~4.5 s), so 20 authors in 全部分析 save ~30 s.
+
+### AI summary in the question bar (Amir, 05.12, branch `amir/panel-summary`, on top of Tarlan's PR #83)
+
+- After the last verdict of a 全部分析 click, **one** DeepSeek call: `KTA_DS.summarize(question, items)` (Ilya, `deepseek.js`).
+  `items` = one answer per checked author, `{id: answer id, type, text: first 500 chars of facts.text}` — the author's
+  answer **on this question** (already in the bar's state, no extra Zhihu request). Max 50, taken round-robin across the
+  groups so a small group is not crowded out after a second click. Same items as last time → no new call.
+- Groups: 普通用户 → `independent`, 专业人士 → `professional`, 商家或品牌 + 疑似机构 → `interested` (shown as 品牌与机构).
+- Path: content.js → port op `{op: "summarize", question, items}` → background.js (key, or proxy `{"task": "summarize", ...}`,
+  timeout 75 s) → `{ok, data}`. Kept in memory only (`s.summary`), never stored. Failed call → no summary, panel as before.
+- **Proxy:** re-upload `proxy/dist/kta-proxy.zip` after Ilya's `deepseek.js` is merged; FC function timeout must be ≥ 70 s
+  (summarize may take up to 60 s).
+- When: a first summary once 10 authors are checked (mid-run), the final one after the last verdict. A failed call keeps
+  the earlier summary, if any; with none, nothing is shown.
+- `card-contract:` (05.12, names from Tarlan's #88 CSS and `test/panel-summary-states.html`):
+  - Headline in `kta-q-bigt`: one sentence "已查看 N 位作者。多数是普通用户（61%）。" ("多数是" only above 50%, else
+    "最多的是"; "全部是" for one type; "，还在继续" while running). `kta-q-num` is no longer used.
+  - Under the legend, **`kta-q-gsum`**: **`kta-q-ghead`** ("各类作者怎么说" + `kta-q-ai` label "AI 总结 · 仅供参考，点编号看原回答"),
+    **`kta-q-groups`** > **`kta-q-grp`** + `kta-q-g-{independent,professional,interested}` > `h6` (`kta-dot kta-t-*` + group name |
+    "N 位作者", or "32 / 72 位作者" when the AI read part of the group) + `ul > li` (max 2 points; `title` = English) with
+    `span.qs` "来源 " + up to 3 `button.kta-src` "回答 3" (answer position; click scrolls to it, or opens it off-page), then "+N".
+    **`kta-q-thin`**: "人数太少，不单独总结：品牌与机构 1 位" (groups under 2 authors get no card). **`kta-q-agree`**: "共同点：…".
+    **`kta-q-hint`** before the first summary ("再查几位作者后…") and while it is being written ("正在概括各类作者的说法…").
+    Three groups (普通用户 / 专业人士 / 品牌与机构), not five.
+  - **`kta-q-prog`** (after the first click): while running `kta-spinner` + `kta-q-pbar` (`div > i` width %, `span`
+    "正在查看作者主页 · 8/52" or "正在读取回答列表 · n/N") + the `kta-btn` disabled "分析中…"; when done the `kta-btn`
+    ("继续查下 N 个回答" / "继续读取更多回答" / "已全部分析") + `kta-q-thin` "已查 a / b 个回答". The button moves here from `kta-q-line`.
+    Spinner, not the `pc.webp` mascot: the image is Zhihu's (rights unclear) and would need `web_accessible_resources`.
+  - **`kta-q-by`** (05.12, Tarlan's target page): first line of `kta-q-bar`, "Know the Author · 谁在回答这个问题".
+  - Old names `kta-q-ai` (block), `kta-q-ai-wait`, `kta-q-ai-head`, `kta-q-cards`, `kta-q-card`, `kta-q-card-t`, `kta-q-src`, `kta-q-note` are gone.
+- Check: `test/mock-question.html` shows a fake summary 2 s after the last verdict; `?nosum=1` makes it fail.
 
 ## Group summary on the question panel (05.12, Tarlan's plan: Ilya → Amir → Tarlan)
 - **`KTA_DS.summarize(question, items, apiKey)`** (`deepseek.js`, Ilya, PR #85). `items: [{ id, type, text }]`, where `text` = `facts.text`
