@@ -72,7 +72,7 @@ Development notes: [docs/dev/README.md](docs/dev/README.md).
 | [Expert badges: medicine and law](docs/validation/02-expert-badges.en.md) | ✅ done | badges are rare, hidden in search, sometimes off-topic |
 | [MVP test: author type](docs/mvp-test.en.md) | ✅ first round done | 17 authors: commercial 6 / 6 caught, ordinary 0 / 8 mislabelled; median wait 6.7 s |
 | [MVP field test: 5 new threads](docs/validation/03-mvp-field-test.en.md) | ✅ done | 29 authors: commercial 8 / 10 caught, ordinary 1 / 18 mislabelled; median 7.5 s; 2 bugs found |
-| [Live check: 125 authors cited by Zhida](docs/validation/06-live-125.md) | ✅ done | 117 scored: latest run (05.12) 104 agree (89%), sellers 48 / 49 caught; the first run was 98 (84%). The rules were tuned on these same authors, so the number is optimistic; on manual review, 3 of our labels were wrong and the AI was right. Note: the test read the full cited answer; on Zhida the extension currently reads only the citation snippet |
+| [Live check: 125 authors cited by Zhida](docs/validation/06-live-125.md) | ✅ done | 117 scored: with the fixed rules (run 6, 05.12) the AI agrees with the hand check on whether the author sells for 109 (93%) and catches 48 of 49 sellers; the first run was 98 (84%). The rules were tuned on these same authors, so 93% is optimistic and new authors are not tested yet. Of the 8 disagreements left, a hand review found 4 where the AI was right and our label was wrong. Note: the test read the full cited answer; on Zhida the extension currently reads only the citation snippet |
 | [Accuracy and user tests](docs/validation/README.en.md#planned-tests) | thresholds fixed | — |
 
 Rule: write the threshold and "what we do if it fails" first, then run the test. Publish results either way.

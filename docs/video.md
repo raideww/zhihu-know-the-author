@@ -39,15 +39,15 @@ are sold with a "讯飞×DeepSeek" feature and the same ad line repeats), but vi
 | 30–45 s | Q2: 全部分析 on the question page (加速), the bar fills up | 整个问题也能一起查：这个耳机问题下，已查的 22 位作者里 21 位在卖货。 |
 | 45–55 s | Scroll to 「各类作者怎么说」 | 再按作者类型，把各方的观点分开总结。 |
 | 55–65 s | Q3: the running question, mostly 普通用户 | 换个问题，结果就不一样：膝盖问题的 7 位作者里 6 位是普通用户。 |
-| 65–80 s | Number card (text on a plain background) | `<number from Ilya's rerun>` 例：在直答引用的 117 位作者上，AI 与人工核对一致 N%，认出 X/Y 位卖家。 |
+| 65–80 s | Number card (text on a plain background) | 在直答引用的 117 位作者上，“是否在卖货”的判断与人工核对一致 93%，认出 48 / 49 位卖家。（规则在同一批作者上调整过） |
 | 80–90 s | Principles + links | 不打分，不隐藏回答，只给事实和链接。不反对推广，反对隐藏的推广。know-the-author.pages.dev |
 
 English version of the subtitles, if needed: ask Claude to translate this table in one pass.
 
 ## The number card
-Wait for Ilya's rerun of the 125 authors with #112/#113 (the live proxy has both since 05.12 15:12). Until then
-`main` says 104/117 (89%), sellers 48/49, measured on the same authors the rules were tuned on. Whatever lands,
-use the same wording as README and site (#51).
+Ilya's rerun (run 6, #117, wording fixed in #120): 109/117 (93%) agree on selling vs not, sellers 48/49. The rules were
+tuned on these same authors, so the caveat stays on the card, in small text. The exact type matches 98/117; don't say
+"93% accurate" without "是否在卖货". Same wording as README and site (#51).
 
 ## Recording and editing
 - macOS: Cmd+Shift+5 → "Record Selected Portion", only the browser window. OBS or Screen Studio work too.
