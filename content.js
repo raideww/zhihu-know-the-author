@@ -400,9 +400,10 @@
           h("span", { title: read && read < total ? `AI 读了其中 ${read} 位作者的回答` : "" }, `${read && read < total ? `${read} / ${total}` : total} 位作者`)),
         h("ul", {}, ...pts.slice(0, SUMMARY_BULLETS).map((p) => {
           const src = (p.src || []).filter((id) => pos.has(id));
-          // "5 位 · 亲身使用" (#99: n = authors behind the point, basis = what they rest on); "1 位" says nothing
+          // "5 位作者 · 亲身使用" (#99: n = authors behind the point, basis = what they rest on; "作者" so it is not
+          // read as a mismatch with the group's "45 位作者"). "1 位作者" says nothing
           // next to "唯一一位", so the count shows from 2. The " ·" before 来源 comes from the CSS (.qm::after).
-          const meta = [p.n >= 2 ? `${p.n} 位` : null, p.basis || null].filter(Boolean).join(" · ");
+          const meta = [p.n >= 2 ? `${p.n} 位作者` : null, p.basis || null].filter(Boolean).join(" · ");
           return h("li", { title: p.en || "" }, p.text, src.length || meta ? h("span", { class: "qs" },
             meta ? h("span", { class: src.length ? "qm" : "" }, meta) : null, // no dangling " ·" without sources
             src.length ? "来源 " : null,
