@@ -457,7 +457,7 @@
     el.dataset.key = key;
     el.hidden = !off.length;
     const extra = off.length > 10 ? [h("span", {}, `等 ${off.length} 个`)] : [];
-    el.replaceChildren(...(off.length ? [h("span", {}, "未在本页加载："), ...off.slice(0, 10).map(([id, it]) =>
+    el.replaceChildren(...(off.length ? [h("span", {}, "不在本页的回答："), ...off.slice(0, 10).map(([id, it]) =>
       h("a", { class: "kta-q-link", href: `https://www.zhihu.com/question/${s.qid}/answer/${encodeURIComponent(id)}`, target: "_blank", rel: "noopener" },
         it.state === "done"
           ? h("span", { class: `kta-type ${core.TYPE_CLASS[it.entry.result.type] || "kta-t-unknown"}` }, it.entry.result.type)
@@ -632,6 +632,7 @@
     const btn = h("button", { class: "kta-btn", type: "button" }, "全部分析");
     btn.addEventListener("click", (ev) => { ev.stopPropagation(); runAll(); });
     const bar = h("div", { class: "kta-q-bar", "data-qid": qid },
+      h("div", { class: "kta-q-by" }, "Know the Author · 谁在回答这个问题"),
       h("div", { class: "kta-q-sum", hidden: "" }),
       h("div", { class: "kta-q-line" },
         h("span", { class: "kta-q-facts", title: "来自页面和知乎回答列表，未经 AI 判断" }), btn),
