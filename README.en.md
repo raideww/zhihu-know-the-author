@@ -6,7 +6,7 @@
 
 [中文](README.md) · **English**
 
-[Live demo](https://know-the-author.pages.dev) · Video (coming soon) · [Product overview](docs/idea.en.md) · [MVP test](docs/mvp-test.en.md) · [Validation](docs/validation/README.en.md)
+[Live demo](https://know-the-author.pages.dev) · [Demo video](https://know-the-author.pages.dev/know-the-author-demo.mp4) · [Product overview](docs/idea.en.md) · [MVP test](docs/mvp-test.en.md) · [Validation](docs/validation/README.en.md)
 
 **Track:** AI × Knowledge & Exploration · **Team:** Hollows
 
