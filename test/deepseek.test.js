@@ -106,3 +106,18 @@ console.log("ok consult fact + point start");
 assert.ok(DS.SYSTEM_PROMPT.includes("直接的商业关系"));
 assert.ok(DS.SYSTEM_PROMPT.includes("商品卡片只有 1 到 2 张"));
 console.log("ok rule B in prompt");
+
+// bare job title without a badge: high is capped at medium; English fields get no Chinese
+{
+  const pl = (v) => ({ author: { verification: v } });
+  const hi = { type: "专业人士", confidence: "high" };
+  assert.strictEqual(DS.capUnbadgedPro(hi, pl([])).confidence, "medium");
+  assert.strictEqual(DS.capUnbadgedPro(hi, pl(["律师执业证"])), hi);
+  assert.strictEqual(DS.capUnbadgedPro({ type: "普通用户", confidence: "high" }, pl([])).confidence, "high");
+  const s = DS.scrubEnglish({ why_en: "Seller (引流)", signals_en: ["Steers readers via 引流 posts", "Mentions 西圣 twice", "plain"] });
+  assert.ok(![s.why_en, ...s.signals_en].some((t) => /[㐀-鿿]/.test(t)));
+  assert.ok(s.signals_en[0].includes("promotion"));
+  assert.strictEqual(s.signals_en[2], "plain");
+}
+assert.ok(DS.SYSTEM_PROMPT.includes("英文里不能出现任何汉字"));
+console.log("ok cap unbadged pro + scrub english");
