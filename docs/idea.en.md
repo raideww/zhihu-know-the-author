@@ -17,7 +17,7 @@ When reading advice on Zhihu, one click shows **who is saying it**: an ordinary 
 2. On click, it reads the author's profile (badges, bio, organisation flag) and last 20 answers.
 3. Code counts first: how many answers have product cards, contacts (WeChat / QQ / phone / e-mail) or external links, which brand or organisation names repeat, how concentrated the topics are.
 4. DeepSeek gets these numbers and returns the author type, confidence and one-line reason, e.g. "17 of 20 answers link the same form, UNILINK mentioned 17 times".
-5. The card shows the type, the reason, 2–4 signals and a link to the profile. The same author is served from cache for 24 hours.
+5. The card shows the type, the reason, 2–4 signals and a link to the profile. Author data and verdicts are not saved locally; they stay in extension memory for 10 minutes.
 6. In Zhihu Zhida, every cited author gets a "背景" (background) tag next to their name, and all cited authors are listed under the answer; a click runs the same analysis.
 
 Try it on 26 real cases in the [live demo](https://know-the-author.pages.dev/play); the verdicts come from the same code as the extension.
