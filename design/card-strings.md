@@ -8,9 +8,9 @@ Please check each Chinese line: is it natural, clear in 5 seconds, neutral in to
 
 | Type | 中文 | English | Better version |
 |---|---|---|---|
-| 普通用户 | 真实使用体验，未发现卖货或导流 | First-hand experience, no selling found | |
+| 普通用户 | 最近的回答中未发现卖货或导流 | No selling or funnelling found in recent answers | was 「真实使用体验，未发现卖货或导流」: we never check that an experience is 真实 (#55) |
 | 专业人士 | 专业视角，有相关职业背景 | Expert view, relevant professional background | |
-| 商家或品牌 | 卖家视角，推荐可能偏向自家商品 | Seller's view, may favour their own products | |
+| 商家或品牌 | 有商业利益，推荐可能有偏向 | Has a commercial stake; recommendations may be biased | was 「卖家视角，推荐可能偏向自家商品」: most sellers earn commission or funnel readers, not sell their own goods (#58) |
 | 疑似机构 | 机构视角，可能在为某家机构引流 | Agency view, may steer readers to one organisation | |
 
 ## Evidence level (was 判断把握：低 / 中 / 高)

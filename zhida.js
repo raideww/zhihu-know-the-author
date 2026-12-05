@@ -78,7 +78,7 @@
     } else {
       tag.textContent = "背景";
     }
-    tag.title = st.status === "done" ? (st.entry.result.why || "") : "查看作者背景";
+    tag.title = st.status === "done" ? `AI 判断：${st.entry.result.why || st.entry.result.type}` : "查看作者背景";
   }
 
   function paintBox(box, token, st) {

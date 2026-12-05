@@ -20,12 +20,13 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
     "普通用户": "Ordinary user", "专业人士": "Professional", "商家或品牌": "Seller or brand",
     "疑似机构": "Likely an agency", "无法判断": "Can't tell",
     "依据": "Evidence", "较少": "thin", "一般": "some", "充分": "strong",
-    "真实使用体验，未发现卖货或导流": "First-hand experience, no selling found",
+    "最近的回答中未发现卖货或导流": "No selling or funnelling found in recent answers",
     "专业视角，有相关职业背景": "Expert view, relevant professional background",
-    "卖家视角，推荐可能偏向自家商品": "Seller's view, may favour their own products",
+    "有商业利益，推荐可能有偏向": "Has a commercial stake; recommendations may be biased",
     "机构视角，可能在为某家机构引流": "Agency view, may steer readers to one organisation",
     "缓存": "cached", "作者主页 ›": "Author profile ›", "认证与问题": "Credential vs question",
     "对口": "matches", "跨领域": "different field",
+    "AI 判断": "AI verdict", "DeepSeek 根据下方事实给出的判断": "Verdict by DeepSeek from the facts below",
     "未翻译": "AI explanation in Chinese only (recorded before English output)"
   };
   const L = (zh) => (lang === "en" && EN[zh]) || zh;
@@ -323,6 +324,17 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
     return out;
   }
 
+  // A profile read can succeed and still come back without the badge the answer list showed
+  // (validation 06, A29: a lawyer's licence present in the first read, empty in the second).
+  // Badge fields and the advertiser flag the profile lacks are taken from the hint.
+  function keepHintBadge(profile, hint) {
+    const hasBadge = (o) => !!(o && ((o.badge_v2 && (o.badge_v2.detail_badges || []).length) || (o.badge || []).length));
+    const out = { ...profile };
+    if (!hasBadge(profile) && hasBadge(hint)) { out.badge = hint.badge; out.badge_v2 = hint.badge_v2; }
+    if (hint.is_advertiser && !profile.is_advertiser) out.is_advertiser = true;
+    return out;
+  }
+
   async function loadLight(token, onStep, prio, hint, current) {
     const q = { token, prio, seq: queueSeq++ };
     onStep && onStep(L("读取最近回答…"));
@@ -339,7 +351,8 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
     const pArticles = few ? fetchArticles(token, q) : Promise.resolve({ articles: null, failed: false });
     pArticles.catch(() => {});
     if (pProfile) onStep && onStep(L("读取作者资料…"));
-    const profile = (pProfile && (await pProfile)) || { ...hint, answer_count: n };
+    const fetched = pProfile && (await pProfile);
+    const profile = fetched ? keepHintBadge(fetched, hint) : { ...hint, answer_count: n };
     if (few) onStep && onStep(L("读取最近文章…"));
     const { articles, failed } = await pArticles;
     return { base: KTA.buildPayload({ token, profile, history, articles, current: null }), failed };
@@ -529,9 +542,9 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
   const CONF = { low: "较少", medium: "一般", high: "充分" };
   // What this voice gives the reader: the card's lead line, so a reader picks whose answers to read.
   const VOICE = {
-    "普通用户": "真实使用体验，未发现卖货或导流",
+    "普通用户": "最近的回答中未发现卖货或导流",
     "专业人士": "专业视角，有相关职业背景",
-    "商家或品牌": "卖家视角，推荐可能偏向自家商品",
+    "商家或品牌": "有商业利益，推荐可能有偏向",
     "疑似机构": "机构视角，可能在为某家机构引流"
   };
 
@@ -583,6 +596,8 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
           h("span", { class: `kta-type ${TYPE_CLASS[r.type] || "kta-t-unknown"}` }, L(r.type)),
           h("span", { class: "kta-conf", "data-level": CONF[r.confidence] ? r.confidence : "low" },
             `${L("依据")}${lang === "en" ? ": " : "："}${L(CONF[r.confidence] || "较少")}`, h("i", { class: "kta-bar" })),
+          // AI labelling (标识办法, #78): the verdict is model output about a named person, say so on the card
+          h("span", { class: "kta-ai", title: L("DeepSeek 根据下方事实给出的判断") }, L("AI 判断")),
           entry.cached ? h("span", { class: "kta-cached" }, L("缓存")) : null,
           // Only when the author has a verification. AI judgement, to be validated on test 02 cases.
           r.badge_fit && entry.verification && entry.verification.length

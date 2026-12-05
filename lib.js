@@ -3,6 +3,10 @@
 
 const KTA = (() => {
   const CONTACT_RE = /(微信|威信|薇信|V信|v信|VX|vx|Vx|QQ|qq|扣扣|加我|私信我|公众号)/g;
+  // In answer text a bare 微信 / QQ / 公众号 is usually just a word ("给 HR 发微信要工资", validation 06 A42/A06).
+  // It counts as a contact only with a cue: an invitation before it, or an ID / 号 / 群号 / 二维码 right after it.
+  const CONTACT_CUE_BEFORE_RE = /(加|添加|联系|私信|搜索|搜|关注|扫码|扫一扫|找我|戳)[^。！？\n]{0,4}$/;
+  const CONTACT_CUE_AFTER_RE = /^(号|群号|二维码|名片|同号|[:：]|\s*[:：]?\s*(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{5,})/;
   const PHONE_RE = /(?<!\d)1[3-9]\d{9}(?!\d)/g;
   const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
   // Author signature / profile only: words like 咨询 or 合作 are too common inside answer text.
@@ -54,11 +58,15 @@ const KTA = (() => {
     return s.length > n ? s.slice(0, n) + "…" : s;
   }
 
-  function findContacts(text) {
+  // loose: count every keyword (signatures and profiles, where the word alone is an invitation)
+  function findContacts(text, { loose = false } = {}) {
     text = String(text || "");
     const keywords = new Set();
     const snippets = [];
     for (const m of text.matchAll(CONTACT_RE)) {
+      const invite = m[1] === "加我" || m[1] === "私信我";
+      if (!loose && !invite && !CONTACT_CUE_BEFORE_RE.test(text.slice(Math.max(0, m.index - 8), m.index)) &&
+        !CONTACT_CUE_AFTER_RE.test(text.slice(m.index + m[0].length, m.index + m[0].length + 24))) continue;
       keywords.add(m[1]);
       if (snippets.length < 3) {
         snippets.push(text.slice(Math.max(0, m.index - 12), m.index + m[0].length + 18).replace(/\s+/g, " "));
@@ -78,7 +86,7 @@ const KTA = (() => {
   // Contacts in the author's signature / profile, with seller words and bare IDs.
   function findProfileContacts(text) {
     text = String(text || "");
-    const base = findContacts(text);
+    const base = findContacts(text, { loose: true });
     const keywords = new Set(base.keywords);
     const snippets = base.snippets.slice();
     for (const re of [PROFILE_WORD_RE, ID_AFTER_RE]) {

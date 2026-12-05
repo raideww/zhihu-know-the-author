@@ -335,6 +335,21 @@ async function main() {
     assert.strictEqual(z.log.length, n);
   }
 
+  // 11b. A profile read that succeeds without a badge keeps the badge from the hint (validation 06, A29)
+  {
+    const item = (html) => ({ question: { id: 1, title: "q" }, content: html, created_time: 1 });
+    const seller = { data: Array.from({ length: 20 }, () => item(`<p>回答</p><a data-draft-type="mcn-link-card" href="https://x">卡</a>`)), paging: { totals: 60 } };
+    const z = fakeZhihu({ history: () => seller, profile: { badge_v2: { detail_badges: [] }, badge: [] } });
+    const sent = [];
+    const ds = fakeDeepSeek();
+    const core = load(makeChrome()).createKtaCore(z.fetchRaw, { gapMs: GAP, analyzeRaw: async (p) => { sent.push(p); return ds.analyzeRaw(p); } });
+    const badge_v2 = { detail_badges: [{ description: "法律职业资格证书持证人" }] };
+    await core.analyzeAuthor("lawyer1", null, { priority: "batch", hint: { name: "L", is_advertiser: true, badge_v2 } });
+    assert.strictEqual(z.log.filter((x) => x.kind === "profile").length, 1, "profile was read");
+    assert.strictEqual(JSON.stringify(sent[0].author.verification), JSON.stringify(["法律职业资格证书持证人"]), "badge survives an empty profile");
+    assert.strictEqual(sent[0].author.is_advertiser, true);
+  }
+
   // 12. batchFirst (on screen / signs in the list) passes clean batch authors queued earlier, not a click
   {
     const ctx = load(makeChrome());

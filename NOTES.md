@@ -29,7 +29,7 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
 - **Card fields** (what logic returns, what UI shows): author type, confidence, signals, "why" explanation, verdict text (plain language, EN + ZH). Adding/removing a field = commit message `card-contract: …` + line here.
 - **Markup changes:** Tarlan may restructure the card's HTML inside `content.js`/`zhida.js` only in the render part, with commit message `ui: card markup …`. Logic changes there → `logic: …`.
 - `card-contract:` **no "can't tell" verdict** (team decision, 03.12): the card shows four types. `result.type === "无法判断"` means a broken model reply: `core.js` shows the error "分析失败，请重试" with 重试 and does not cache it. A failed history load shows "作者历史没有加载出来，请重试". Fewer than 5 answers and no selling signals = 普通用户, confidence at most medium (prompt rule).
-- `card-contract:` class **`kta-voice`** (04.12, Tarlan): the card's lead line, what kind of voice the author is ("卖家视角，推荐可能偏向自家商品"). Static text per type in `core.js` (`VOICE`), no new field from logic. Confidence now reads "依据：较少 / 一般 / 充分".
+- `card-contract:` class **`kta-voice`** (04.12, Tarlan): the card's lead line, what kind of voice the author is ("有商业利益，推荐可能有偏向"; was 「卖家视角…自家商品」 until 12-05, #58). Static text per type in `core.js` (`VOICE`), no new field from logic. Confidence now reads "依据：较少 / 一般 / 充分".
 - **Where the card is actually built:** the result card itself (`renderResult`, `renderLoading`, `renderError`) is in `core.js`, shared by `content.js` and `zhida.js`. `content.js` builds the button and page chips, `zhida.js` the panel. So the render part of `core.js` is in the shared zone too.
 
 ### Contract additions not yet merged to main (from PR #4 and PR #8)
