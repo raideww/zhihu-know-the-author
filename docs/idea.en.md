@@ -24,7 +24,7 @@ Try it on 26 real cases in the [live demo](https://know-the-author.pages.dev/pla
 
 ## Role of AI
 
-Code does the counting. AI does one job: put badges, bio and counts together, decide whether the signals mean a commercial stake, and explain it in one sentence with numbers. A professional background alone is not a stake; with weak evidence the answer is "cannot tell". Keyword rules gave many false positives in validation (see [expert badges](validation/02-expert-badges.en.md)), so the stake is judged by AI in context.
+Code does the counting. AI does one job: put badges, bio and counts together, decide whether the signals mean a commercial stake, and explain it in one sentence with numbers. A professional background alone is not a stake; the model chooses only among the 4 types (fewer than 5 answers and no commercial signals defaults to "ordinary user" with low confidence if uncertified, never "cannot tell"). Keyword rules gave many false positives in validation (see [expert badges](validation/02-expert-badges.en.md)), so the stake is judged by AI in context.
 
 ## Value for Zhihu
 
