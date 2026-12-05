@@ -130,6 +130,11 @@ console.log("ok empty scrubbed signal dropped");
 {
   const s = DS.scrubEnglish({ why_en: "x", signals_en: ["recommends the '星河' headphone brand", "lists the public account \"小明测评\" for traffic 引流", "全是中文"] });
   assert.strictEqual(s.signals_en[0], "recommends the '星河' headphone brand");
+  // apostrophes are not quote marks: the Chinese between "author's" and "it's" is still removed (#114 review)
+  const ap = DS.scrubEnglish({ why_en: "the author's bio has 微信号 so it's promotion", signals_en: ["the author’s 主页 says it’s a shop"] });
+  assert.ok(!/[\u3400-\u9fff]/.test(ap.why_en), ap.why_en);
+  assert.ok(!/[\u3400-\u9fff]/.test(ap.signals_en[0]), ap.signals_en[0]);
+  assert.strictEqual(DS.scrubEnglish({ why_en: "sells 'Galaxy' and the author's '星河' brand", signals_en: [] }).why_en, "sells 'Galaxy' and the author's '星河' brand");
   assert.strictEqual(s.signals_en[1], "lists the public account \"小明测评\" for traffic promotion");
   assert.strictEqual(s.signals_en.length, 2);
 }
