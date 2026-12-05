@@ -417,7 +417,7 @@
       cards.length ? h("div", { class: "kta-q-groups" }, ...cards) : null,
       split.length ? h("div", { class: "kta-q-thin" }, `说法各不相同，没有两位以上一致的观点：${split.join("、")}`) : null,
       thin.length ? h("div", { class: "kta-q-thin" }, `人数太少，不单独总结：${thin.join("、")}`) : null,
-      d.note && d.note.text ? h("div", { class: "kta-q-agree" }, `共同点：${d.note.text}`) : null)];
+      d.note && d.note.text ? h("div", { class: "kta-q-agree" }, `共同点：${d.note.text.replace(/^一致[:：]\s*/, "")}`) : null)];
   }
 
   // Answers the next click would check: those of the next AUTHORS_PER_CLICK authors, in list order
