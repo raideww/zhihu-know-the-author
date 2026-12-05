@@ -101,7 +101,7 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
   10 minutes (second answer by the same author, DeepSeek retry, the "缓存" label, Zhida panel showing a known author).
   The options page loses the demo prefetch and 清空缓存 (they only made sense with the 24 h store).
   - Estimate: ~1.7 s per clean author instead of ~4.5–8 s; 155 answers ≈ 4–5 min instead of ~8–20.
-- `card-contract:` new classes **`kta-q-more`** (line "未在本页加载：" with sellers/agencies whose answers are not on the
+- `card-contract:` new classes **`kta-q-more`** (line "不在本页的回答：" with sellers/agencies whose answers are not on the
   page yet) and **`kta-q-link`** (one link per answer, holding a `kta-type kta-t-*` label + name). Minimal styles: Tarlan to restyle.
 - **Fewer Zhihu requests per author:** the profile now asks for `articles_count` (`lib.js` PROFILE_INCLUDE). When the profile
   says 0 articles (or 0 answers) that request is answered empty in the queue, without a call or a gap: most authors cost
@@ -134,6 +134,7 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
     "正在查看作者主页 · 8/52" or "正在读取回答列表 · n/N") + the `kta-btn` disabled "分析中…"; when done the `kta-btn`
     ("继续查下 N 个回答" / "继续读取更多回答" / "已全部分析") + `kta-q-thin` "已查 a / b 个回答". The button moves here from `kta-q-line`.
     Spinner, not the `pc.webp` mascot: the image is Zhihu's (rights unclear) and would need `web_accessible_resources`.
+  - **`kta-q-by`** (05.12, Tarlan's target page): first line of `kta-q-bar`, "Know the Author · 谁在回答这个问题".
   - Old names `kta-q-ai` (block), `kta-q-ai-wait`, `kta-q-ai-head`, `kta-q-cards`, `kta-q-card`, `kta-q-card-t`, `kta-q-src`, `kta-q-note` are gone.
   - `.qs` is styled only in `test/panel-summary-states.html` so far: it needs to move into `content.css` (Tarlan).
 - Check: `test/mock-question.html` shows a fake summary 2 s after the last verdict; `?nosum=1` makes it fail.
