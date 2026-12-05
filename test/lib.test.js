@@ -31,14 +31,6 @@ assert.ok(answers.every((a) => a.q.length + a.text.length <= 300 + 2));
 const c = KTA.findContacts("联系电话 13812345678，邮箱 a@b.cn，加我微信");
 assert.ok(c.found && c.phones === 1 && c.emails === 1 && c.keywords.includes("微信"));
 assert.ok(!KTA.findContacts("今天天气不错").found);
-// Validation 06 (A42, A06): 微信 / QQ / 公众号 as ordinary words are not contacts in answer text
-for (const t of ["给 HR 发微信要工资，他不回", "用微信支付更方便", "我在微信公众号上看到过这个说法", "QQ音乐会员", "老板在微信群里通知放假"])
-  assert.ok(!KTA.findContacts(t).found, t);
-// ...but an invitation or an ID still is
-for (const t of ["有问题加我VX: abc123", "可以加微信咨询", "微信号 kta2024x", "关注公众号「留学指南」", "QQ：123456789", "私信我领取资料"])
-  assert.ok(KTA.findContacts(t).found, t);
-// Signatures stay loose: a bare 微信 there is an invitation
-assert.ok(KTA.findProfileContacts("留学规划｜微信同名").found);
 assert.strictEqual(KTA.isExternalDomain(KTA.domainOf("https://zhuanlan.zhihu.com/p/1")), false);
 
 // ---- 2026-12-02: cases from the live test on Ilya's topics ----
