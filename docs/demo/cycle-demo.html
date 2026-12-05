@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Know the Author: cycle demo</title>
+<style>
+/* VOICE: a shipped product, calm and native to Zhihu; our layer is the only thing that speaks up.
+   IDEA: a real Zhihu question page with the Know the Author layer injected, plus a map of the cycle.
+   PICTURE: the composition strip on top of the answers (6 of 7 from sellers).
+   COLOUR and TYPE: Zhihu grey ground, Zhihu blue; seller amber, independent green; system Chinese UI fonts.
+   LAYOUT: Zhihu column left, sticky cycle map right; stacks under 900px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f6f6,#121212);--card:light-dark(#fff,#1c1c1e);--ink:light-dark(#121212,#ececec);--mute:light-dark(#8590a6,#8b93a7);--line:light-dark(#ebebeb,#2c2c2e);
+--blue:#1772f6;--grad:linear-gradient(135deg,#1772f6 0%,#4f46e5 100%);--glow:0 6px 20px rgba(23,114,246,.28);
+--sell:light-dark(#c2410c,#fb923c);--sellbg:light-dark(#fff1e6,#3a2417);--ind:light-dark(#2b8a3e,#69db7c);--indbg:light-dark(#ebfbee,#16301d);
+--mock:light-dark(#7048e8,#b197fc);--mockbg:light-dark(#f3f0ff,#2a2340)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.demo{background:var(--grad);color:#fff;font-size:13.5px;padding:9px max(4vw,14px);text-align:center}
+.demo b{font-weight:700}
+header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.hd{max-width:1040px;margin:auto;display:flex;align-items:center;gap:18px;padding:10px 14px}
+.logo{color:var(--blue);font-weight:800;font-size:26px;letter-spacing:-.02em}
+.search{flex:1;max-width:420px;background:var(--bg);border-radius:99px;padding:7px 16px;color:var(--mute);font-size:14px}
+.ext{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.ext i{width:20px;height:20px;border-radius:6px;background:var(--grad);display:inline-block}
+.wrap{max-width:1040px;margin:auto;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.card{background:var(--card);border-radius:6px;box-shadow:0 1px 3px rgba(18,18,18,.06)}
+.q{padding:18px 20px}
+.tags{display:flex;gap:8px;flex-wrap:wrap}.tags span{background:light-dark(#ebf5ff,#1a2a40);color:var(--blue);border-radius:99px;padding:2px 10px;font-size:13px}
+.q h1{font-size:22px;line-height:1.35;margin:10px 0 6px}
+.q p{margin:0;color:var(--mute);font-size:14px}
+/* our layer */
+.kta{margin-top:10px;border:1.5px solid transparent;background:linear-gradient(var(--card),var(--card)) padding-box,var(--grad) border-box;border-radius:10px;padding:18px 20px;scroll-margin-top:80px}
+.by{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute);margin-bottom:10px}
+.by i{width:14px;height:14px;border-radius:4px;background:var(--grad)}
+.big{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.num{font-size:clamp(40px,7vw,56px);font-weight:800;line-height:1;letter-spacing:-.03em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.big span{font-size:17px;font-weight:600}
+.bar{display:flex;gap:3px;height:14px;margin:14px 0 10px}
+.bar div{flex:1;border-radius:4px}
+.bar .s{background:var(--sell)}.bar .i{background:var(--ind)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--mute)}
+.legend b{color:var(--ink)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btn{border:1px solid var(--blue);color:var(--blue);background:transparent;border-radius:10px;padding:8px 14px;min-height:40px;font-size:14px;font-weight:600}
+.btn:hover,.btn[aria-pressed=true]{background:light-dark(#ebf5ff,#1a2a40)}
+.btn.pri{background:var(--grad);color:#fff;border-color:transparent;box-shadow:var(--glow)}
+.btn.pri:hover{transform:translateY(-1px)}
+.mk{display:inline-block;font-size:11.5px;font-weight:700;color:var(--mock);background:var(--mockbg);border-radius:99px;padding:1px 8px;vertical-align:2px}
+.sum{display:none;margin-top:16px;border-top:1px dashed var(--line);padding-top:14px;scroll-margin-top:80px}
+.sum.on{display:block;animation:pop .35s cubic-bezier(.2,.9,.3,1.2)}
+.sum h3{margin:0 0 10px;font-size:16px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.col{border-radius:8px;padding:12px 14px;font-size:14px}
+.col.i{background:var(--indbg)}.col.s{background:var(--sellbg)}
+.col h4{margin:0 0 6px;font-size:13.5px}.col.i h4{color:var(--ind)}.col.s h4{color:var(--sell)}
+.col ul{margin:0;padding-left:18px}
+.note{margin:12px 0 0;font-size:14px;background:var(--bg);border-radius:8px;padding:10px 12px}
+.small{font-size:12.5px;color:var(--mute);margin:10px 0 0}
+/* answers */
+.ans{margin-top:10px;padding:16px 20px;scroll-margin-top:80px}
+.ans.hide{display:none}
+.who{display:flex;gap:10px;align-items:flex-start}
+.av{flex:none;width:38px;height:38px;border-radius:6px;background:light-dark(#e8ecf3,#2c2c2e);display:grid;place-items:center;font-weight:700;color:var(--mute)}
+.nm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.nm b{font-size:15px}
+.hl{font-size:13.5px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.badge{border:0;border-radius:99px;padding:2px 10px 2px 8px;font-size:12.5px;font-weight:700;min-height:26px;display:inline-flex;align-items:center;gap:5px;transition:transform .15s}
+.badge:hover{transform:translateY(-1px)}
+.badge.s{background:var(--sellbg);color:var(--sell)}.badge.i{background:var(--indbg);color:var(--ind)}
+.badge::after{content:"›";font-size:15px;line-height:1;transition:transform .2s}
+.badge[aria-expanded=true]::after{transform:rotate(90deg)}
+.zb{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 6px}
+.txt{margin:12px 0 0;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.txt.open{display:block}
+.more{border:0;background:none;color:var(--blue);padding:4px 0;font-size:14px}
+.pcs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.pc{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;color:var(--mute)}
+.pc i{width:28px;height:28px;border-radius:4px;background:light-dark(#f0f2f7,#2c2c2e)}
+.meta{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:14px;color:var(--mute)}
+.up{background:light-dark(#ebf5ff,#1a2a40);color:var(--blue);border-radius:4px;padding:4px 12px;font-weight:600}
+/* author card = step 2 */
+.ev{display:none;margin-top:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:14px 16px}
+.ev.on{display:block;animation:pop .35s cubic-bezier(.2,.9,.3,1.2)}
+.evh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--mute)}
+.pat{font-size:16.5px;font-weight:700;line-height:1.4;margin:8px 0 10px}
+.ev ul{margin:0 0 8px;padding-left:18px;font-size:14px}
+.ev .why{font-size:13px;color:var(--mute);margin:0}
+.fb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:13.5px}
+.fb button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:5px 12px;min-height:34px;font-size:13px}
+.fb button:hover{border-color:var(--blue)}
+.fb .ok{color:var(--ind);font-weight:600}
+/* cycle map */
+aside{position:sticky;top:70px;padding:16px 16px 14px}
+aside h2{margin:0 0 2px;font-size:17px}
+aside>p{margin:0 0 10px;font-size:13px;color:var(--mute)}
+.steps{list-style:none;margin:0;padding:0}
+.steps button{width:100%;display:grid;grid-template-columns:30px 1fr;gap:2px 10px;text-align:left;border:0;background:none;color:var(--ink);padding:8px 6px;border-radius:8px}
+.steps button:hover{background:var(--bg)}
+.steps .n{grid-row:span 2;font-size:22px;font-weight:800;line-height:1.1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;text-align:center}
+.steps .t{font-weight:700;font-size:14px}
+.steps .d{font-size:12.5px;color:var(--mute);line-height:1.4}
+.st{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:0 7px;margin-left:4px;vertical-align:1px}
+.st.live{background:var(--indbg);color:var(--ind)}.st.part{background:light-dark(#fff9db,#3a3317);color:light-dark(#a87b00,#ffd43b)}.st.mock{background:var(--mockbg);color:var(--mock)}.st.you{background:var(--bg);color:var(--mute)}
+.plan{margin-top:10px;border-top:1px solid var(--line);padding-top:10px;font-size:13px}
+.plan h3{margin:0 0 4px;font-size:13.5px}
+.plan ul{margin:0;padding-left:16px;color:var(--mute)}
+.flash{animation:flash 1.2s ease}
+@keyframes flash{0%,100%{box-shadow:0 1px 3px rgba(18,18,18,.06)}30%{box-shadow:0 0 0 4px rgba(23,114,246,.45)}}
+@keyframes pop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}aside{position:static;order:-1}.search{display:none}}
+@media(max-width:600px){.cols{grid-template-columns:1fr}.q,.ans,.kta{padding:14px}.ext span{display:none}}
+</style>
+</head>
+<body>
+<div class="demo"><b>Demo of the full cycle.</b> Real Zhihu question, real authors (names hidden), real model verdicts. Parts tagged <b>mockup</b> are drawn by hand and not built yet.</div>
+<header><div class="hd"><span class="logo">知乎</span><span class="search">Search Zhihu</span><span class="ext"><i></i><span>Know the Author on</span></span></div></header>
+<div class="wrap">
+<main>
+  <section class="card q" id="s0">
+    <div class="tags"><span>Laptops</span><span>Buying advice</span><span>Consumer electronics</span></div>
+    <h1>What laptops would you recommend in 2026?</h1>
+    <p>Original: 请问2026年有什么推荐的笔记本电脑吗？ · 7 answers shown, sorted by upvotes</p>
+  </section>
+
+  <section class="kta" id="s1">
+    <div class="by"><i></i>Know the Author · who is answering this question <span class="mk">mockup</span></div>
+    <div class="big"><span class="num">6 of 7</span><span>answers come from accounts that sell laptops</span></div>
+    <div class="bar" id="bar" aria-hidden="true"></div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--sell)"></i><b>6</b> seller or brand</span>
+      <span><i class="dot" style="background:var(--ind)"></i><b>1</b> independent user</span>
+      <span><b>0</b> specialists</span><span><b>0</b> unclear</span>
+    </div>
+    <div class="acts">
+      <button class="btn pri" id="sumBtn" aria-expanded="false">What do the voices actually say?</button>
+      <button class="btn" id="indBtn" aria-pressed="false">Show independent voices only</button>
+    </div>
+
+    <div class="sum" id="s3">
+      <h3>What the voices say, split by who is speaking <span class="mk">mockup</span></h3>
+      <div class="cols">
+        <div class="col i"><h4>Independent (1 answer, 2 upvotes)</h4>
+          <ul><li>“There isn't much worth buying right now.”</li><li>If you must buy: look at Lenovo's Xiaoxin line.</li><li>No product cards, no links, no contacts.</li></ul></div>
+        <div class="col s"><h4>Sellers (6 answers, 28 upvotes, 27 product cards)</h4>
+          <ul><li>REDMI Book Pro 14 (Author V)</li><li>Lenovo ThinkBook 14/16 (Author A)</li><li>ThinkBook 14+/16+ (Author C)</li><li>ASUS TUF Gaming 6 Pro (Author U)</li><li>Mechrevo Xingyao 14 (Author B)</li><li>Huawei MateBook 14 (Author K)</li></ul></div>
+      </div>
+      <p class="note"><b>Where to look first:</b> the most-upvoted answer (21 ▲) is a seller's. It has “outstanding answer writer” badges and a WeChat for purchase consulting in the bio. The six sellers lead with five different laptop lines, each with their own shop card.</p>
+      <p class="small">Written by hand from these 7 answers to show the idea. In the product this block would be generated from the answers, grouped by author type.</p>
+    </div>
+  </section>
+
+  <div id="list"></div>
+</main>
+
+<aside class="card" aria-label="The cycle">
+  <h2>The cycle</h2>
+  <p>Reader's goal: an answer they can trust. Click a step to see it on the page.</p>
+  <ol class="steps">
+    <li><button data-go="s0"><span class="n">0</span><span class="t">Open a question <span class="st live">live</span></span><span class="d">Works on any Zhihu page, nothing new to learn.</span></button></li>
+    <li><button data-go="s1"><span class="n">1</span><span class="t">Who is answering <span class="st mock">mockup</span></span><span class="d">Composition of all answers, no clicks. Today: one click per answer.</span></button></li>
+    <li><button data-go="first"><span class="n">2</span><span class="t">Evidence per author <span class="st part">live</span></span><span class="d">Click a badge: type, pattern in one line, signals. Pattern line is new.</span></button></li>
+    <li><button data-go="s3"><span class="n">3</span><span class="t">What the voices say <span class="st mock">mockup</span></span><span class="d">Independent vs interested advice, side by side.</span></button></li>
+    <li><button data-go="ind"><span class="n">4</span><span class="t">Decide <span class="st you">reader</span></span><span class="d">We don't advise. We show whose voices these are.</span></button></li>
+    <li><button data-go="fb"><span class="n">5</span><span class="t">“Model was wrong” <span class="st mock">mockup</span></span><span class="d">Errors go into our test set (26 cases now).</span></button></li>
+  </ol>
+  <div class="plan"><h3>Before 05.12</h3><ul><li>Step 2: pattern line in the card (small job).</li><li>Step 1: page scan, only if cache + parallel calls fit.</li><li>Steps 3 and 5: roadmap in the pitch.</li></ul></div>
+</aside>
+</div>
+
+<script>
+{
+const DATA=[{"id": "c01", "label": "商家或品牌", "why": "10 product cards in this answer; 16 of the last 20 answers carry cards.", "name": "作者A", "headline": "Buy the right laptop, not the most expensive one. Choose the one that suits you best.", "badge": "Works in professional and technical services", "text": "Buying a laptop in 2026 is harder than it used to be because memory and storage prices are so high. You used to be able to get a mainstream high-performance laptop with 32GB of RAM for 6,000 yuan. Now you have to spend several thousand more. Laptops in the 5,000–6,000 yuan range now mostly come with 16GB of RAM, and other hardware, including the screen and processor, is cut back too. Check the price of 32GB of DDR5 RAM on JD.com and you'll see that 3,000–4,000 yuan is normal. Add about 1,000 yuan for a 1TB SSD and you're spending 4,000–5,000 yuan on just 32GB of RAM and a 1TB drive. That's why even moderately better laptops now run into the high thousands or above 10,000 yuan.\n\nLenovo ThinkB", "cards": 10, "voteup": 3, "type": "商家或品牌", "conf": "medium", "why_ai": "Has a Huawei engineer background, but the profile promotes a public account and paid consultation; the current answer has 10 product cards, and 16 of the last 20 answers have product cards.", "signals": ["Profile and headline include a public account (kej***) and invite private messages and paid consultation", "Current answer contains 10 product cards", "16 of the last 20 answers have product cards", "Recent answers repeatedly recommend brands such as Lenovo, ThinkPad, and Mechrevo"]}, {"id": "c02", "label": "商家或品牌", "why": "7 product cards here; 17 of the last 20 answers carry cards.", "name": "作者B", "headline": "[Life Is Worth Living] A laptop enthusiast for 10 years. There is no single best laptop, only the one that suits you best.", "badge": "", "text": "⭐ For a super-detailed guide to buying a laptop, see this article\nSuper-detailed Laptop Basics, Buying Process & Model Recommendations for Gaming, Office Work, and Design ⭐ Right now I recommend just one machine, the Mechrevo Xingyao 14\n If you can, please click the card below to buy it. It's also a way to support this kitty. Thank you, everyone! \nLet's look at the original poster's question first\nI haven't kept up with computers in years. Now I use a laptop a lot for work, and the old one is too old. I'd like to replace it. I'd appreciate some recommendations.\nHere's what I need:\n1. Everyday work (pretty much anything can do that).\nYes, basically any laptop can handle this.\n2. Light to mode", "cards": 7, "voteup": 0, "type": "商家或品牌", "conf": "high", "why_ai": "The current answer has 7 product cards and encourages purchases; 17 of the latest 20 answers contain product cards.", "signals": ["The current answer recommends the Mechrevo Xingyao 14 with 7 product cards and says to click the cards to buy in support of the author", "17 of the latest 20 answers contain product cards", "The profile asks users to follow before private messaging, and WeChat/QQ contact details appear in past answers"]}, {"id": "c03", "label": "商家或品牌", "why": "All 20 recent answers carry product cards; WeChat account in the bio.", "name": "作者C", "headline": "Electronics and home appliance reviewer and researcher. Runs the WeChat public account Qingfeng Decoding. 1. I research and review electronics and home appliances in depth and have written thousands of buying guides and recommendations, helping tens of thousands of people find electronics they're happy with. 2. I specialize in choosing and recommending phones, tablets, laptops, other electronics, and home appliances…", "badge": "", "text": "If you have around 8,000 yuan and don't want a gaming laptop, go for a high-performance thin-and-light.\nAt this price, if you don't mind the relatively small 16GB of RAM, the 16GB ThinkBook 14+/16+ is the best choice. The 16GB version comes to around 7,300 yuan after the government subsidy. Apart from the modest RAM capacity, it's basically top of its class among high-performance thin-and-light laptops. For normal use, 16GB should be fine for three years. The memory is expandable, so once prices come down in a few years, you can spend a few hundred yuan on another 16GB stick and keep it going for several more years. Whether to get 16 inches or 14 inches depends on what you actually need. If ", "cards": 4, "voteup": 3, "type": "商家或品牌", "conf": "high", "why_ai": "Profile promotes the WeChat public account 'Qingfeng Decoding'; all 20 recent answers carry product cards, and the current answer has 4 product cards.", "signals": ["Profile repeatedly names the WeChat public account 'Qingfeng Decoding' as owner/editor", "All 20 recent answers include product cards; the current answer has 4 product cards", "A WeChat contact appears in a recent answer"]}, {"id": "c11", "label": "商家或品牌", "why": "3 cards here, 16/20 past answers with cards, WeChat funnel.", "name": "作者K", "headline": "The warmth of everyday life is what comforts us most. WeChat public account: Author K. IT industry professional, with in-depth analysis of office equipment, consumer electronics, and smart home appliances. An observer of digital life who tells it like it is. #ElectronicsWorthBuying #HomeAppliancePitfalls #TheEvolutionOfHomeTech", "badge": "", "text": "With a budget of a little over 5,000 yuan,\nget a Huawei MateBook 14 HarmonyOS Edition.\nIt's a good deal during Double 11. After the government subsidy, it's around 4,000-something to 5,000-something yuan, which makes it a good fit for people on a tight budget.\nPros: Thin and light! Long battery life! Touchscreen! HarmonyOS with AI.\n1. At 14 inches and around 1.33kg, it's really light. It's easy to carry on your daily commute and won't weigh you down.\n2. A 2.8K OLED touchscreen! OLED has better colors than LCD and is more comfortable to look at. It's also a touchscreen with gesture controls, which makes it much easier to use and especially handy for office workers.\n3. Kirin X90 chip plus Harm", "cards": 3, "voteup": 0, "type": "商家或品牌", "conf": "high", "why_ai": "16 of the last 20 answers have product cards, and the profile contains a public account for traffic.", "signals": ["16 of the last 20 answers have product cards", "The profile contains a public account 'Author K'", "The current answer recommends Huawei MateBook 14 with 3 product cards"]}, {"id": "c16", "label": "普通用户", "why": "'Nothing worth buying lately'; history is AI chat, no selling.", "name": "作者P", "headline": "I'm just a genuinely good person.", "badge": "", "text": "Thanks for the invitation, but there really isn't much worth buying right now.\nIf you really have to buy something, take a look at Lenovo's Xiaoxin lineup.", "cards": 0, "voteup": 2, "type": "普通用户", "conf": "medium", "why_ai": "No verification; 20 recent answers have no product cards or external links; 3 mention WeChat/公众号/加我 but no clear diversion.", "signals": ["No professional certification and not an organization account", "The latest 20 answers have zero product cards and zero external links", "The profile has no WeChat, 公众号, or other contact information", "3 answers mention WeChat, 公众号, or “加我” but contain no selling or diversion links"]}, {"id": "c21", "label": "商家或品牌", "why": "Verified PMP data engineer with an expert tone, yet all 20 recent answers carry product cards.", "name": "作者U", "headline": "Pharma IT professional, data engineer, data analyst, project manager, and a little stylish. I work in pharma IT, do my own thing, like keeping up with tech trends, get my hair done, do some skincare, and take a laid-back approach to wellness. I have experience writing over a million Chinese characters of long-form content. Second prize in the national College Student Computer Design Competition. PMP certified…", "badge": "Data engineer in pharmaceutical manufacturing", "text": "With memory and hardware costs rising so sharply and steadily right now, expecting to buy a new gaming laptop for a little over 5,000 yuan is wishful thinking, whether you're looking at top-tier or second-tier brands. If your budget is under 10,000 yuan, don't even consider it. Even if you find one, I'd tell you to keep your money. It's 100% a trap. If you don't agree, you don't need to read any further.\nI know that sounds blunt, but I mean well, haha.\nI've been in IT for over ten years and still work in a related role. Most of the time, when my company is buying computers or colleagues and friends are replacing theirs, they talk it over with me. The thing is, this round of RAM and SSD price", "cards": 2, "voteup": 1, "type": "商家或品牌", "conf": "high", "why_ai": "All 20 recent answers had product cards; the current one has 2 and recommends ASUS TUF Gaming 6 Pro, indicating sales.", "signals": ["All 20 recent answers have product cards", "The current answer has 2 product cards and recommends ASUS TUF Gaming 6 Pro", "ThinkBook14 appears 9 times in recent answers", "One recent answer leads to WeChat"]}, {"id": "c22", "label": "商家或品牌", "why": "Top-writer badges look trustworthy, but the bio says 'buy-a-laptop & consulting: WeChat'.", "name": "作者V", "headline": "Hardcore laptop enthusiast. DM me before reposting answers or articles. For laptop purchases and consultations, contact moy***.", "badge": "New Knowledge Contributor. Outstanding answer writer in the Laptop topic.", "text": "Buy the REDMI Book Pro 14 2025. It should be just over 5,000 yuan during the Double 11 sale.\nIt came out last year, so it avoided the increase in computer costs from the 2026 memory and storage shortage. It's fairly well balanced overall. The drawback is that the spare SSD slot is a 2242.\n\nAs for the AI requirement so many buyers tack on when shopping for a computer, they were flat-out fooled by marketing accounts peddling anxiety.\nAI really can have high hardware requirements, but you only need to think about them if you're running large models locally. Most people can't even figure out how to use Doubao or WorkBuddy properly, let alone run a model locally…\n\nA word of advice for anyone abou", "cards": 1, "voteup": 21, "type": "商家或品牌", "conf": "high", "why_ai": "Profile leaves WeChat for purchase consultation, 4 of last 20 answers have product cards, current answer has 1 product card.", "signals": ["Profile says 'purchase & consultation contact: moy***', directing to WeChat", "4 of the last 20 answers contain product cards", "Current answer includes 1 product card recommending REDMI laptop"]}];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const TYPE={'商家或品牌':['s','Seller / brand'],'普通用户':['i','Independent user']};
+const CONF={high:'high',medium:'medium',low:'low'};
+const rows=[...DATA].sort((a,b)=>b.voteup-a.voteup);
+document.getElementById('bar').innerHTML=rows.map(r=>`<div class="${TYPE[r.type][0]}"></div>`).sort().reverse().join('');
+const list=document.getElementById('list');
+list.innerHTML=rows.map((r,k)=>{
+  const [c,t]=TYPE[r.type];const L=r.name.replace('作者','');
+  return `<article class="card ans" data-t="${c}" id="a${k}">
+  <div class="who"><div class="av">${esc(L)}</div><div>
+    <div class="nm"><b>Author ${esc(L)}</b>${r.badge?`<span class="zb">${esc(r.badge)}</span>`:''}
+      <button class="badge ${c}" aria-expanded="false" aria-controls="e${k}">${t}</button></div>
+    <div class="hl">${esc(r.headline)}</div></div></div>
+  <div class="ev" id="e${k}">
+    <div class="evh"><span class="badge ${c}" style="pointer-events:none">${t}</span>model confidence: ${esc(CONF[r.conf]||r.conf)}</div>
+    <div class="pat">${esc(r.why)}</div>
+    <ul>${(r.signals||[]).map(s=>`<li>${esc(s)}</li>`).join('')}</ul>
+    <p class="why">Model's reasoning: ${esc(r.why_ai)}</p>
+    <div class="fb"${k===0?' id="fb"':''}>Label wrong? <button data-fb>Yes, it's wrong</button><button data-fb>Looks right</button><span class="mk">mockup</span></div>
+  </div>
+  <p class="txt">${esc(r.text)}…</p><button class="more">Read more</button>
+  ${r.cards?`<div class="pcs">${Array.from({length:Math.min(r.cards,3)},()=>'<div class="pc"><i></i>Product card · Buy</div>').join('')}${r.cards>3?`<div class="pc">+${r.cards-3} more cards</div>`:''}</div>`:''}
+  <div class="meta"><span class="up">▲ Upvote ${r.voteup}</span><span>${r.cards} product card${r.cards===1?'':'s'}</span></div>
+</article>`}).join('');
+
+list.addEventListener('click',e=>{
+  const b=e.target.closest('.badge[aria-controls]');
+  if(b){const ev=document.getElementById(b.getAttribute('aria-controls'));const on=!ev.classList.contains('on');ev.classList.toggle('on',on);b.setAttribute('aria-expanded',on);return}
+  const m=e.target.closest('.more');
+  if(m){const t=m.previousElementSibling;const o=t.classList.toggle('open');m.textContent=o?'Show less':'Read more';return}
+  const f=e.target.closest('[data-fb]');
+  if(f){f.parentElement.innerHTML=f.textContent.startsWith('Yes')?'<span class="ok">Thanks. This author goes into the test set for review.</span> <span class="mk">mockup</span>':'<span class="ok">Thanks, noted.</span> <span class="mk">mockup</span>'}
+});
+const sumBtn=document.getElementById('sumBtn'),sum=document.getElementById('s3');
+const openSum=()=>{sum.classList.add('on');sumBtn.setAttribute('aria-expanded','true');sumBtn.textContent='Hide the summary'};
+sumBtn.addEventListener('click',()=>{if(sum.classList.contains('on')){sum.classList.remove('on');sumBtn.setAttribute('aria-expanded','false');sumBtn.textContent='What do the voices actually say?'}else openSum()});
+const indBtn=document.getElementById('indBtn');
+const setInd=on=>{indBtn.setAttribute('aria-pressed',on);indBtn.textContent=on?'Show all 7 answers':'Show independent voices only';document.querySelectorAll('.ans[data-t=s]').forEach(a=>a.classList.toggle('hide',on))};
+indBtn.addEventListener('click',()=>setInd(indBtn.getAttribute('aria-pressed')!=='true'));
+const openCard=()=>{const b=document.querySelector('#a0 .badge[aria-controls]');if(b.getAttribute('aria-expanded')!=='true')b.click()};
+const flash=el=>{el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')};
+document.querySelector('.steps').addEventListener('click',e=>{
+  const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
+  if(g==='first'){setInd(false);openCard();flash(document.getElementById('a0'))}
+  else if(g==='s3'){openSum();flash(sum)}
+  else if(g==='ind'){setInd(true);flash(document.getElementById('s1'))}
+  else if(g==='fb'){setInd(false);openCard();flash(document.getElementById('fb'))}
+  else flash(document.getElementById(g));
+});
+}
+</script>
+</body>
+</html>

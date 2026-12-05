@@ -11,6 +11,7 @@ Rule: fix the threshold and "what we do if it fails" first, then run the test. P
 | 03 | [MVP field test: 5 new threads](03-mvp-field-test.en.md) | ✅ done | commercial 8 / 10, ordinary mislabelled 1 / 18, median 7.5 s; lost button and card over-count to fix |
 | 04 | [Live check on Ilya's topics: data layer](04-live-ilya-topics.en.md) | ✅ done (no AI) | commercial 10 / 12 visible on the open page, control 0 / 6; missed signatures, no articles, wrong 403 block, fixed here |
 | 05 | [Prompt evaluation: 26 cases + 19 live authors](05-prompt-eval.en.md) | ✅ done | cases 20 → 26 / 26 (prompt edited on them); live authors 18 / 19; new-user rule not tested |
+| 06 | [Speed: collection and AI in real conditions](06-speed.en.md) | ✅ done | one author click ~9.5 s; whole thread of 10 ~57 s, of which Zhihu ~48 s; AI 10 in parallel 8.3 s |
 | — | [MVP test: author type](../mvp-test.en.md) | ✅ first round done | commercial 6 / 6 caught, ordinary 0 / 8 mislabelled |
 | — | [Accuracy test](#accuracy-test) | thresholds fixed | — |
 | — | [User test](#user-test) | thresholds fixed | — |
