@@ -1,0 +1,52 @@
+<!DOCTYPE html><meta charset="utf-8"><title>panel v3 (cycle-demo structure)</title>
+<script>document.write(`<link rel="stylesheet" href="../content.css?v=${Date.now()}">`)</script>
+<style>
+body{background:#f6f6f6;font-family:-apple-system,'PingFang SC',sans-serif;margin:0;padding:20px}
+#root{width:690px;margin:0 auto;display:grid;gap:12px}
+.v3 .by{font-size:12.5px;color:#8590a6;margin-bottom:6px}
+.v3 .big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.v3 .num{font-size:44px;font-weight:800;line-height:1;letter-spacing:-.03em;background:linear-gradient(135deg,#1772f6,#4f46e5);-webkit-background-clip:text;background-clip:text;color:transparent}
+.v3 .big span.t{font-size:16px;font-weight:600;color:#121212}
+.v3 .bar{display:flex;gap:3px;height:12px;margin:14px 0 10px}
+.v3 .bar i{display:block;border-radius:4px}
+.v3 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px;color:#646a73}
+.v3 .legend b{color:#121212}
+.v3 .dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+.v3 .acts{display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+.v3 .prog{height:6px;border-radius:3px;background:#eef1f6;margin-top:12px;overflow:hidden}
+.v3 .prog i{display:block;height:100%;background:linear-gradient(135deg,#1772f6,#4f46e5)}
+.v3 .note{font-size:12.5px;color:#8590a6}
+.v3 .mh{margin-top:12px;padding-top:12px;border-top:1px solid #ebebeb;font-size:13px;font-weight:600}
+.v3 .kta-q-more{border:0;margin-top:8px;padding:0}
+</style>
+<div id="root"></div>
+<script>
+const T=(c,t)=>`<span class="kta-type kta-t-${c}">${t}</span>`,C=t=>`<span class="kta-chip">预判 · ${t}</span>`,L=(x,n)=>`<a class="kta-q-link" href="#">${x}${n}</a>`;
+const btn=(t,d)=>`<button class="kta-btn" ${d?'disabled':''}>${t}</button>`;
+const split=(a,b,c)=>`<div class="bar" aria-hidden="true"><i style="flex:${a};background:#2f7a3e"></i><i style="flex:${b};background:#a65300"></i>${c?`<i style="flex:${c};background:#c0362c"></i>`:''}</div>`;
+const legend=(a,b,c,d)=>`<div class="legend"><span><i class="dot" style="background:#2f7a3e"></i><b>${a}</b> 独立用户</span><span><i class="dot" style="background:#a65300"></i><b>${b}</b> 商业推广</span><span><i class="dot" style="background:#c0362c"></i><b>${c}</b> 机构号</span>${d?`<span><i class="dot" style="background:#646a73"></i><b>${d}</b> 无法判断</span>`:''}</div>`;
+root.innerHTML=`
+<div class="kta-q-bar v3"><div class="by">Know the Author · 谁在回答这个问题</div>
+<div class="big"><span class="num">3 / 7</span><span class="t">个已加载的回答带商品卡片</span></div>
+<div class="legend" style="margin-top:8px"><span>3 位作者签名留了联系方式 · 问题共 92 个回答</span></div>
+<div class="acts">${btn('查前 50 位作者')}<span class="note">每次最多 50 位，知乎限速</span></div></div>
+
+<div class="kta-q-bar v3"><div class="by">Know the Author · 正在分析</div>
+<div class="big"><span class="num">17 / 52</span><span class="t">位作者已查</span></div>
+<div class="prog"><i style="width:33%"></i></div>
+<div class="acts">${btn('分析中…',1)}<span class="note">知乎限速，约还需 2 分钟</span></div></div>
+
+<div class="kta-q-bar v3"><div class="by">Know the Author · 已分析 52 位作者</div>
+<div class="big"><span class="num">21 / 52</span><span class="t">位作者在推广商品或机构</span></div>
+${split(31,14,7)}${legend(31,14,7)}
+<div class="acts">${btn('继续查下 40 个回答')}<span class="note">知乎未允许读取更多回答，只分析了本页已加载的</span></div>
+<div class="mh">2 位可疑作者不在本页</div>
+<div class="kta-q-more">${L(T('biz','商业'),'数码小王')}${L(C('2 张商品卡片'),'好物推荐官')}</div></div>
+
+<div class="kta-q-bar v3"><div class="by">Know the Author · 已全部分析</div>
+<div class="big"><span class="num">37 / 98</span><span class="t">位作者在推广商品或机构</span></div>
+${split(61,28,9)}${legend(61,28,9)}
+<div class="acts">${btn('已全部分析',1)}<span class="note">知乎中途停止了回答列表，只读到 120 个</span></div>
+<div class="mh">23 位可疑作者不在本页 <span style="font-weight:400;color:#646a73">（显示前 10 位）</span></div>
+<div class="kta-q-more">${['数码小王','好物推荐官','留学顾问李老师','某某教育咨询','品牌官方旗舰店','硬件工程师阿杰'].map((n,i)=>i%2?L(C('机构号'),n):L(T('biz','商业'),n)).join('')}<span>等 17 位</span></div></div>`;
+</script>
