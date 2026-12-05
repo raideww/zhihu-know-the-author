@@ -117,9 +117,9 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
   It throws on failure → the panel shows nothing.
 - **Proxy (Amir):** task `{"task": "summarize", question, items}` → `DS.summarize(...)` + redeploy. Needed before wiring.
 - **Wiring (Amir, content.js):** call after ~10 checked authors and again at the end; keep in `s.summary`; include it in `data-key`.
-- **Cards (Tarlan, PR #83 + CSS):** count per group, 1–3 lines, the note line, "AI summary" label, source numbers.
+- **Cards (Tarlan, PR #83 + CSS):** count per group, at most 2 short lines (≤ ~20 characters each, Tarlan 05.12), the note line (≤ 30), "AI summary" label, source numbers.
 - **Checked** on the 10 直答 questions of validation 06 (`demo/tools/eval-summary.js`): 10/10, 73 points, 0 words outside
-  the cited answers, ~13 s per call (5–31 s).
+  the cited answers, ~13 s per call (5–31 s). Short version (05.12 rerun): 10/10, 40 points, avg 18.5 characters, max 29.
 - Groups come from the verdicts, so a wrong verdict means a wrong group. The 专业人士 rule was tightened on 05.12
   (branch `ilya/prompt-pro-wechat`): a stated job without a certificate is 普通用户.
 

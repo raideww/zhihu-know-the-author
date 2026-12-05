@@ -59,11 +59,11 @@ const reply = (content, status = 200) => async () => ({
       note: { zh: "不同", en: "differ" }
     }, input.answers, ids, counts);
     assert.deepStrictEqual(s.independent[0].src, ["a1", "a2"]);
-    assert.strictEqual(s.independent[1].text, "一位作者：推荐B");
+    assert.strictEqual(s.independent[1].text, "一位：推荐B");
     assert.strictEqual(s.independent[1].en, "One author: Recommends B");
     assert.strictEqual(s.independent.length, 2); // wrong-group source dropped
     assert.deepStrictEqual(s.professional.map((p) => p.text), ["唯一一位专业人士建议D"]);
-    assert.deepStrictEqual(s.interested.map((p) => p.text), ["唯一一位作者：推荐E"]);
+    assert.deepStrictEqual(s.interested.map((p) => p.text), ["唯一一位：推荐E"]);
     assert.deepStrictEqual(s.counts, { independent: 2, professional: 1, interested: 1 });
     assert.ok(s.note && s.dropped === 2);
   }
