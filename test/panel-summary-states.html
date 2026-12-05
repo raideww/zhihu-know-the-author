@@ -1,0 +1,59 @@
+<!DOCTYPE html><meta charset="utf-8"><title>panel summary: states for 1..100 answers</title>
+<!-- Static check of the summary panel with fake data. Rules here are what paintSummary should follow.
+     ?en = English strings, ?w=420 = narrow column. -->
+<script>document.write(`<link rel="stylesheet" href="../content.css?v=${Date.now()}">`)</script>
+<style>
+body{background:#f6f6f6;font-family:-apple-system,'PingFang SC',sans-serif;margin:0;padding:20px}
+#root{margin:0 auto;display:grid;gap:14px}.lab{font:12px monospace;color:#8590a6;margin:8px 0 -6px}
+.kta-q-bar{margin:0}.qs{display:block;margin-top:3px;font-size:12px;color:#8590a6}.qs .kta-src{border:0;background:none;padding:0 6px 0 0;color:#1772f6}
+</style>
+<body><div id="root"></div>
+<script>
+const Q=new URLSearchParams(location.search),EN=Q.has('en');root.style.width=(Q.get('w')||690)+'px';
+const S=EN?{by:'Know the Author · who is answering',n1:'author analyzed',nn:'authors analyzed',run:'so far, they are',done:'and they are',
+ who:'What each group says',ai:'AI summary · for reference, tap a number to see the answer',auth:['author','authors'],hint:'The summary appears once ~10 authors are checked.',
+ thin:'Too few authors to summarize:',step:'Reading profiles → judging authors → writing summary',btn:'Analyzing…',done_btn:'All analyzed',
+ T:['regular users','professionals','brands','organizations','unclear'],G:['Regular users','Professionals','Brands','Organizations','Unclear'],more:'more',agree:'Users and professionals agree on last year\'s models. Brands favor new releases.',cont:n=>`Check next ${n} answers`,cov:(a,b)=>`${a} of ${b} answer${b==1?'':'s'} checked`,off:'Suspicious authors not on this page',mn:['TechWang','Gadget Guru Official','LaptopDeals Shop']}
+:{by:'Know the Author · 谁在回答这个问题',n1:'位作者已查看',nn:'位作者已查看',run:'，还在继续',done:'',
+ who:'各类作者怎么说',ai:'AI 总结 · 仅供参考，点编号看原回答',auth:['位作者','位作者'],note0:'按作者主页和历史回答判断，仅供参考',src:'回答 ',agreeL:'共同点：',hint:'再查几位作者后，这里会出现各类作者的观点总结。',
+ thin:'人数太少，不单独总结：',step:'正在查看作者主页',btn:'分析中…',done_btn:'已全部分析',
+ T:['普通用户','专业人士','商家或品牌','疑似机构号','信息不足'],G:['普通用户','专业人士','商家或品牌','疑似机构号','信息不足'],more:'更多',agree:'普通用户和专业人士都推荐去年的型号，商家更推新款。',cont:n=>`继续查下 ${n} 个回答`,cov:(a,b)=>`已查 ${a} / ${b} 个回答`,off:'2 位可疑作者不在本页',mn:['数码小王','好物推荐官','留学顾问李老师']};
+const COL=['#2f7a3e','#0f5fd6','#a65300','#c0362c','#646a73'];
+const bullets={
+ en:[["Last year's models are the best value",[3,7,12,15,21]],["Wait until memory prices settle; buying now means paying a premium for the same chip",[12]],["Screen quality matters more than the CPU for most people",[4,9]],["A fourth bullet that must be cut off",[1]]],
+ zh:[["去年发布的型号性价比最高",[3,7,12,15,21]],["内存涨价，建议等价格稳定后再买，现在买同样的芯片要多花钱",[12]],["对多数人来说，屏幕比 CPU 更重要",[4,9]],["第四条应该被截掉",[1]]]};
+const B=bullets[EN?'en':'zh'];
+// d: {checked,total,counts[5],sum:[nBullets per group] or null,done}
+const P=Math.round;
+function head(d,n,act){const top=act.slice().sort((x,y)=>y[0]-x[0])[0],pc=P(top[0]/n*100);
+ if(EN)return `Checked <b>${n}</b> ${n==1?'author':'authors'}${d.done?'':', still going'}. ${act.length==1?'All are':pc>50?'Most are':'The largest group is'} ${S.T[top[1]]} (${pc}%).`;
+ return `已查看 <b style="font-size:22px;color:#1772f6">${n}</b> 位作者${d.done?'':'，还在继续'}。${act.length==1?'全部是':pc>50?'多数是':'最多的是'}<b>${S.T[top[1]]}</b>（${pc}%）。`}
+function paint(d){
+  const n=d.counts.reduce((a,b)=>a+b,0),act=d.counts.map((c,i)=>[c,i]).filter(x=>x[0]);
+  let h=`<div class="kta-q-bar"><div class="kta-q-sum"><div style="font-size:12.5px;color:#8590a6;margin-bottom:6px">${S.by}</div>
+  <div class="kta-q-big"><span class="kta-q-bigt" style="font-size:17px;line-height:1.5">${head(d,n,act)}</span></div>
+  <div class="kta-q-split">${act.map(([c,i])=>`<i style="flex:${c};background:${COL[i]}"></i>`).join('')}</div>
+  <div class="kta-q-legend">${act.map(([c,i])=>`<span><i class="kta-dot" style="background:${COL[i]}"></i><b>${c}</b> ${EN&&c==1?S.T[i].replace(/s$/,'').replace('professional','professional'):S.T[i]}</span>`).join('')}</div>${S.note0?`<div class="kta-q-thin" style="margin-top:6px">${S.note0}</div>`:''}</div>`;
+  const big=act.filter(([c])=>c>=2),thin=act.filter(([c])=>c<2);
+  if(d.sum&&big.length){
+    h+=`<div class="kta-q-gsum"><div class="kta-q-ghead"><span>${S.who}</span><span class="kta-q-ai">${S.ai}</span></div><div class="kta-q-groups">`+
+    big.map(([c,i])=>{const bl=B.slice(0,Math.min(2,d.sum[i]||2));return `<div class="kta-q-grp"><h6><span><i class="kta-dot" style="background:${COL[i]}"></i>${S.G[i]}</span><span>${c} ${S.auth[c==1?0:1]}</span></h6><ul>${bl.map(([t,s])=>`<li>${t}<span class="qs">${EN?'from':'来源'} ${s.slice(0,3).map(x=>`<button class="kta-src">${EN?'#':'回答 '}${x}</button>`).join('')}${s.length>3?`<span style="color:#8590a6">+${s.length-3}</span>`:''}</span></li>`).join('')}</ul></div>`}).join('')+`</div>`;
+    if(thin.length)h+=`<div class="kta-q-thin">${S.thin} ${thin.map(([c,i])=>`${S.G[i]} ${c}${EN?'':' 位'}`).join(EN?', ':'、')}</div>`;
+    if(d.note)h+=`<div class="kta-q-agree">${S.agreeL||''}${S.agree}</div>`;
+    h+=`</div>`;
+  }else if(!d.done)h+=`<div class="kta-q-hint">${S.hint}</div>`;
+  h+=d.done?`<div class="kta-q-prog">${d.rest?`<button class="kta-btn">${S.cont(d.rest)}</button>`:`<button class="kta-btn" disabled>${S.done_btn}</button>`}<span class="kta-q-thin" style="margin:0">${S.cov(d.checked,d.total)}</span></div>${d.off?`<div class="kta-q-more"><span>${S.off}</span>${S.mn.slice(0,d.off).map(x=>`<a class="kta-q-link" href="#">${x}</a>`).join('')}</div>`:''}`:
+   `<div class="kta-q-prog"><img class="kta-q-mas" src="../demo/site/img/pc.webp" alt=""><div class="kta-q-pbar"><div><i style="width:${Math.round(d.checked/d.total*100)}%"></i></div><span>${S.step} · ${d.checked}/${d.total}</span></div><button class="kta-btn" disabled>${S.btn}</button></div>`;
+  return h+`</div>`;
+}
+const SC=[
+ ['1 answer, 1 author, done',{checked:1,total:1,counts:[1,0,0,0,0],sum:null,done:1}],
+ ['2 authors, different types, done',{checked:2,total:2,counts:[1,0,1,0,0],sum:null,done:1}],
+ ['8 of 52, running, no summary yet',{checked:8,total:52,counts:[5,1,2,0,0],sum:null}],
+ ['31 of 52, running, summary, 2 thin groups',{checked:31,total:52,counts:[19,5,5,1,1],sum:[3,2,1],note:1}],
+ ['100 answers, done, all groups, long text, 5+ sources',{checked:100,total:100,counts:[61,18,14,4,3],sum:[3,3,3,2,2],done:1,note:1}],
+ ['50 of 100 checked, partial: continue button + off-page authors',{checked:50,total:100,counts:[29,9,10,1,1],sum:[3,3,3],done:1,rest:50,off:3,note:1}],
+ ['100 answers, all one type',{checked:100,total:100,counts:[100,0,0,0,0],sum:[3],done:1}],
+ ['100 answers, 2 groups only',{checked:100,total:100,counts:[70,0,30,0,0],sum:[3,0,3],done:1}]];
+root.innerHTML=SC.map(([l,d])=>`<div class="lab">${l}</div>${paint(d)}`).join('');
+</script>
