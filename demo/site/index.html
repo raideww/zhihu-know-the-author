@@ -94,11 +94,11 @@
   .hero p { font-size: 19px; line-height: 1.6; }
   .shot { --py: 0px; transform: translateY(var(--py)); }
   .shot::before { display: none; }
-  .shot .frame { position: relative; width: min(100%, calc((100svh - 170px) * .9157)); margin-left: auto; border-radius: 14px; transform: perspective(1400px) rotateY(-8deg) rotateX(3deg); transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+  .shot .frame { position: relative; width: min(100%, calc((100svh - 170px) * 1.3175)); margin-left: auto; border-radius: 14px; transform: perspective(1400px) rotateY(-8deg) rotateX(3deg); transition: transform .6s cubic-bezier(.2,.8,.2,1); }
   .shot:hover .frame { transform: none; }
   .shot .frame img, .shot:hover .frame img { transform: none; margin: 0; width: 100%; height: auto; max-height: none; box-shadow: 0 40px 80px -20px rgba(18,18,18,.35), 0 0 0 1px rgba(18,18,18,.05); }
   .shot .beam { position: absolute; left: 0; right: 0; top: 0; height: 18%; border-radius: 14px; background: linear-gradient(180deg, transparent, rgba(23,114,246,.16) 70%, rgba(79,70,229,.55) 98%, transparent); border-bottom: 2px solid rgba(79,70,229,.9); opacity: 0; pointer-events: none; animation: kta-scan 1.7s cubic-bezier(.45,0,.3,1) .7s 1 both; }
-  .shot .hit { position: absolute; top: 47%; left: 13%; right: 13%; bottom: 36.5%; border-radius: 10px; box-shadow: 0 0 0 3px #4f46e5, 0 0 34px rgba(79,70,229,.55); opacity: 0; pointer-events: none; animation: kta-hit 1.6s ease-out 2.4s 1 both; }
+  .shot .hit { position: absolute; top: 36%; left: 14.5%; right: 6%; bottom: 28.5%; border-radius: 10px; box-shadow: 0 0 0 3px #4f46e5, 0 0 34px rgba(79,70,229,.55); opacity: 0; pointer-events: none; animation: kta-hit 1.6s ease-out 2.4s 1 both; }
   @keyframes kta-scan { 0% { top: 0; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { top: 82%; opacity: 0; } }
   @keyframes kta-hit { 0% { opacity: 0; transform: scale(1.04); } 30% { opacity: 1; transform: none; } 100% { opacity: .9; } }
   .hero > div > * { animation: kta-up .7s cubic-bezier(.2,.8,.2,1) both; }
@@ -183,14 +183,14 @@
     </div>
     <div class="hint" data-zh="试玩「这是谁的声音？」：5 条最容易看走眼的知乎真实回答，你先猜是谁在说话，再看 AI 的判断。玩完可以挑战全部 26 个案例。" data-en="Play “Whose voice is this?”: 5 real Zhihu answers that fool most readers. Guess who is speaking, then see the AI's call. Then try all 26 cases."></div>
     </div>
-    <figure class="shot"><div class="frame"><img src="img/voices-demo.jpg?v=1" width="900" height="912" alt="问题页上的插件：顶部「全部分析」汇总所有答主，卖货答主被标为商家或品牌，普通答主被标为普通用户" data-zh-alt="问题页上的插件：顶部「全部分析」汇总所有答主，卖货答主被标为商家或品牌，普通答主被标为普通用户" data-en-alt="The extension on a question page: the Analyze all bar sums up every author; the seller is labelled business or brand, the ordinary author ordinary user"><span class="beam" aria-hidden="true"></span><span class="hit" aria-hidden="true"></span></div>
+    <figure class="shot"><div class="frame"><img src="img/voices-demo.jpg?v=4" width="830" height="630" alt="问题页上的插件：统计各类作者的占比，再按类型概括「各类作者怎么说」，每条都能点回原回答" data-zh-alt="问题页上的插件：统计各类作者的占比，再按类型概括「各类作者怎么说」，每条都能点回原回答" data-en-alt="The extension on a question page: share of each author type, then what each type says, every point linking back to the original answer"><span class="beam" aria-hidden="true"></span><span class="hit" aria-hidden="true"></span></div>
       <figcaption data-zh="效果演示：测试页面，卡片内容为模拟数据" data-en="Demo on a test page; card content is mock data"></figcaption></figure>
   </section>
 
   <section class="proof slide" id="proof"><div class="proof-in">
     <div class="stat"><b>117</b><span data-zh="位直答引用的真实作者" data-en="real authors cited by Zhida"></span></div>
-    <div class="stat"><b>43</b><span data-zh="个卖家被 AI 识别出来（共 46 个）" data-en="of 46 sellers caught by the AI"></span></div>
-    <p data-zh="与按硬事实做的人工标注相比，AI 一致率 84%（98/117）；4 处分歧是 AI 找到了我们漏标的带货事实。每个判断都附上理由和数字，你自己决定信不信。" data-en="Against labels written from hard facts, the AI agreed on 84% (98/117); in 4 disagreements it found selling our labels had missed. Every call comes with its reason and numbers, so you decide whether to trust it."></p>
+    <div class="stat"><b>44</b><span data-zh="个卖家被 AI 识别出来（共 46 个）" data-en="of 46 sellers caught by the AI"></span></div>
+    <p data-zh="与按硬事实做的人工标注相比，AI 一致率 85%（99/117）。每个判断都附上理由和数字，你自己决定信不信。" data-en="Against labels written from hard facts, the AI agreed on 85% (99/117). Every call comes with its reason and numbers, so you decide whether to trust it."></p>
   </div></section>
 
   <section class="slide s-l">
@@ -213,7 +213,7 @@
   <div class="steps3">
     <div class="card step"><b>1</b><span data-zh="在知乎回答下（或知乎直答引用的作者旁）点「查看作者背景」；在问题页点「全部分析」，一次看清所有答主。" data-en="Click 'Check the author' under any Zhihu answer or next to an author cited by Zhida. On a question page, 'Analyze all' checks every author at once."></span></div>
     <div class="card step"><b>2</b><span data-zh="插件读取作者资料和最近 20 条回答，用代码统计商品卡片、联系方式、外链和反复出现的品牌。" data-en="The extension reads the profile and last 20 answers, and counts product cards, contacts, links and repeated brands in code."></span></div>
-    <div class="card step"><b>3</b><span data-zh="DeepSeek 根据这些证据说出这是谁的声音，并给出一句带数字的理由。问题页上 10 位作者约 1 分钟分析完。" data-en="DeepSeek turns that evidence into whose voice it is, with a one-line reason and numbers. On a question page, 10 authors take about a minute."></span></div>
+    <div class="card step"><b>3</b><span data-zh="DeepSeek 根据这些证据说出这是谁的声音，并给出一句带数字的理由。再按类型概括各类作者怎么说。问题页每 1.5 秒查一位，一次最多 100 位，随时可停。" data-en="DeepSeek turns that evidence into whose voice it is, with a one-line reason and numbers. Then it sums up what each type says. On a question page it checks one author every 1.5 s, up to 100 per run, and you can stop any time."></span></div>
   </div>
   <div class="card">
     <div class="small" data-zh="四种声音" data-en="Four voices"></div>
@@ -224,6 +224,18 @@
       <span class="t" style="background:#c0362c" data-zh="疑似机构" data-en="Likely an agency">疑似机构</span>
     </div>
   </div>
+
+  </section>
+
+  <section class="slide s-l" id="new">
+  <h2 class="sec" data-zh="新功能" data-en="New"></h2>
+  <div class="steps3 news">
+    <div class="card step"><b>01</b><span data-zh="各类作者怎么说：按普通用户、专业人士、品牌与机构分别概括，每条标出几位作者、依据，点编号看原回答。" data-en="What each type says: regular users, professionals and brands get separate cards. Each point shows how many authors, the basis, and links to the original answers."></span></div>
+    <div class="card step"><b>02</b><span data-zh="进度条平滑推进，随时点「停止」；还没查完时，点「继续查下 N 个回答」接着分析。" data-en="A smooth progress bar with a Stop button at any time. If it did not finish, 'Check next N answers' picks up where it left off."></span></div>
+    <div class="card step"><b>03</b><span data-zh="检查作者主页上的付费咨询信息，一并计入判断。" data-en="Checks the author's profile for paid-consultation offers and counts them in the call."></span></div>
+  </div>
+  <div class="card"><p data-zh="为什么要分开：2026 年一项针对 Amazon 的研究发现，AI 评论摘要会放大虚假评论，因为假评论措辞相似、反复出现。我们先按作者类型分组，再各自概括，商家的重复话术不会盖过普通用户。" data-en="Why separate: a 2026 study of Amazon found AI review summaries overrepresent fake reviews, because fakes repeat the same words. We group by author type first and summarize each group, so sellers' repeated pitches don't drown out ordinary users."></p>
+  <div class="small"><a href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7370198" target="_blank" rel="noopener">Zhai &amp; Ching, SSRN 2026</a></div></div>
 
   </section>
 
