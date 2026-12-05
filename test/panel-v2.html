@@ -1,0 +1,45 @@
+<!DOCTYPE html><meta charset="utf-8"><title>panel v2 proposal</title>
+<script>document.write(`<link rel="stylesheet" href="../content.css?v=${Date.now()}">`)</script>
+<style>
+body{background:#f6f6f6;font-family:-apple-system,'PingFang SC',sans-serif;margin:0;padding:20px}
+#root{width:690px;margin:0 auto;display:grid;gap:12px}
+.v2 h4{margin:0;font-size:15px;font-weight:700;color:#121212}
+.v2 .sub{color:#646a73;font-size:13px;margin-top:2px}
+.v2 .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.v2 .prog{height:6px;border-radius:3px;background:#eef1f6;margin:10px 0 0;overflow:hidden}
+.v2 .prog i{display:block;height:100%;background:linear-gradient(135deg,#1772f6,#4f46e5)}
+.v2 .hint{margin-top:10px;padding:8px 12px;border-radius:8px;background:#fff8ee;color:#8a4b00;font-size:13px}
+.v2 .split{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:12px 0 10px;gap:2px}
+.v2 .split i{display:block}
+.v2 .tiles{display:flex;gap:10px}
+.v2 .tile{flex:1;padding:8px 12px;border-radius:8px;background:#f6f8fb}
+.v2 .tile b{display:block;font-size:26px;line-height:1.1;font-weight:800}
+.v2 .tile span{font-size:12px;color:#646a73}
+.v2 .warn{margin-top:10px;font-size:12px;color:#646a73}
+.v2 .mh{margin-top:12px;padding-top:12px;border-top:1px solid #ebebeb;font-size:13px;font-weight:600;color:#121212}
+.v2 .mh small{font-weight:400;color:#646a73}
+.v2 .kta-q-more{border:0;margin-top:8px;padding:0}
+</style>
+<body><div id="root"></div>
+<script>
+const T=(c,t)=>`<span class="kta-type kta-t-${c}">${t}</span>`,C=t=>`<span class="kta-chip">预判 · ${t}</span>`,L=(x,n)=>`<a class="kta-q-link" href="#">${x}${n}</a>`;
+const btn=(t,d)=>`<button class="kta-btn" ${d?'disabled':''}>${t}</button>`;
+root.innerHTML=`
+<div class="kta-q-bar v2"><div class="top"><div><h4>先查谁，看这里</h4><div class="sub">本页 7 个回答里，3 个带商品卡片，3 位作者签名留了联系方式</div></div>${btn('分析前 50 位作者')}</div>
+<div class="sub" style="margin-top:8px">问题共 92 个回答 · 需要读完整个列表才能全查</div></div>
+
+<div class="kta-q-bar v2"><div class="top"><div><h4>正在分析 17 / 52 位作者</h4><div class="sub">知乎限速，约还需 2 分钟</div></div>${btn('分析中…',1)}</div><div class="prog"><i style="width:33%"></i></div></div>
+
+<div class="kta-q-bar v2"><div class="top"><div><h4>已分析 52 位作者</h4><div class="sub">共 92 个回答，还有 40 个没查</div></div>${btn('继续查下 40 个')}</div>
+<div class="split"><i style="width:60%;background:#2f7a3e"></i><i style="width:27%;background:#a65300"></i><i style="width:13%;background:#c0362c"></i></div>
+<div class="tiles"><div class="tile"><b style="color:#2f7a3e">31</b><span>独立用户</span></div><div class="tile"><b style="color:#a65300">14</b><span>商业推广</span></div><div class="tile"><b style="color:#c0362c">7</b><span>机构号</span></div></div>
+<div class="warn">知乎未允许读取更多回答，只分析了本页已加载的。</div>
+<div class="mh">还有 2 位可疑作者不在本页 <small>（点开看原回答）</small></div>
+<div class="kta-q-more">${L(T('biz','商业'),'数码小王')}${L(C('2 张商品卡片'),'好物推荐官')}</div></div>
+
+<div class="kta-q-bar v2"><div class="top"><div><h4>已全部分析 · 98 位作者</h4><div class="sub">知乎中途停止了回答列表，只读到 120 个</div></div>${btn('已全部分析',1)}</div>
+<div class="split"><i style="width:62%;background:#2f7a3e"></i><i style="width:28%;background:#a65300"></i><i style="width:10%;background:#c0362c"></i></div>
+<div class="tiles"><div class="tile"><b style="color:#2f7a3e">61</b><span>独立用户</span></div><div class="tile"><b style="color:#a65300">28</b><span>商业推广</span></div><div class="tile"><b style="color:#c0362c">9</b><span>机构号</span></div></div>
+<div class="mh">23 位可疑作者不在本页 <small>（显示前 10 位）</small></div>
+<div class="kta-q-more">${['数码小王','好物推荐官','留学顾问李老师','某某教育咨询','品牌官方旗舰店','硬件工程师阿杰'].map((n,i)=>i%2?L(C('机构号'),n):L(T('biz','商业'),n)).join('')}<span>等 17 位</span></div></div>`;
+</script>
