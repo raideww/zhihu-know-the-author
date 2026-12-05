@@ -8,7 +8,10 @@
      "加载更多" puts the rest on the page, where the cards of checked answers appear at once.
      ?noapi=1: the answer list answers 403 (anti-crawl), only the loaded answers are analyzed.
      ?stopat=2: the second list page answers 403, the first 20 are kept.
-     After the last verdict a fake AI summary (2 s) appears under the legend; ?nosum=1 makes it fail (nothing shown). -->
+     After the last verdict a fake AI summary (2 s) appears under the legend; ?nosum=1 makes it fail (nothing shown).
+     ?nohist=1: the answer history of 路人甲 and 硬件工程师 cannot be read (closed profile): their cards show the error,
+     the bar does not offer them again and its coverage line says so.
+     ?hidden=9: Zhihu's count says 9 more answers than its list returns (folded / deleted): the result line explains. -->
 <html lang="zh">
 <head>
 <meta charset="utf-8">
@@ -34,6 +37,8 @@
   const NOAPI = new URLSearchParams(location.search).has("noapi");
   const STOPAT = Number(new URLSearchParams(location.search).get("stopat")) || 0;
   const NOSUM = new URLSearchParams(location.search).has("nosum");
+  const NOHIST = new URLSearchParams(location.search).has("nohist") ? new Set(["normal1", "pro1"]) : new Set();
+  const HIDDEN = Number(new URLSearchParams(location.search).get("hidden")) || 0;
   // [token, name, signature, text, product cards, AI type]
   const AUTHORS = [
     ["seller1", "数码小王", "笔记本选购咨询联系：wx1234ab", "推荐这款，点下面卡片购买支持一下。", 3, "商家或品牌"],
@@ -72,7 +77,7 @@
   AUTHORS.slice(0, ON_PAGE).forEach(addAnswer);
   const meta = document.createElement("meta");
   meta.setAttribute("itemprop", "answerCount");
-  meta.content = String(AUTHORS.length);
+  meta.content = String(AUTHORS.length + HIDDEN);
   document.head.append(meta);
   // The question API: page 1 = answers 0–7, page 2 = the rest (cursor paging like /feeds)
   const apiAnswer = ([token, name, sign, text, cards], i) => ({ target_type: "answer", target: {
@@ -106,13 +111,14 @@
             if (page === STOPAT) return { status: 403, contentType: "application/json", body: '{"error":{"code":40362}}' };
             const from = (page - 1) * 20, end = from + 20 >= AUTHORS.length;
             const body = { data: AUTHORS.slice(from, from + 20).map((a, j) => apiAnswer(a, from + j)),
-              paging: { totals: AUTHORS.length, is_end: end, next: end ? "" : `https://www.zhihu.com/api/v4/questions/123/feeds?cursor=${page + 1}&limit=20` } };
+              paging: { totals: AUTHORS.length + HIDDEN, is_end: end, next: end ? "" : `https://www.zhihu.com/api/v4/questions/123/feeds?cursor=${page + 1}&limit=20` } };
             return { status: 200, contentType: "application/json", body: JSON.stringify(body) };
           }
           const m = url.match(/\/members\/([^/?]+)(?:\/(answers|articles))?/);
           window.zhihuLog.push({ token: m[1], kind: m[2] || "profile", at: Date.now() });
           await sleep(150);
           if (BLOCK) return { status: 403, contentType: "application/json", body: "{}" };
+          if (m[2] === "answers" && NOHIST.has(m[1])) return { status: 200, contentType: "application/json", body: "{}" }; // no data: KtaError "history"
           // History: 20 answers; sellers' carry product cards (the light check then also reads the profile)
           const seller = TYPE[m[1]] === "商家或品牌";
           const hist = { data: Array.from({ length: 20 }, (_, i) => ({ question: { id: i, title: "问题" }, created_time: i,
