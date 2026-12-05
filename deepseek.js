@@ -49,12 +49,33 @@ why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应�
   // One retry: on 2026-12-01 one of 18 calls returned content that was not valid JSON.
   // opts.reasoningEffort: "low" (default, the extension) or "medium" / "high" for prompt evaluation
   async function ask(payload, apiKey, model = DEFAULT_MODEL, opts = {}) {
+    let raw;
     try {
-      return await askOnce(SYSTEM_PROMPT, payload, apiKey, model, opts);
+      raw = await askOnce(SYSTEM_PROMPT, payload, apiKey, model, opts);
     } catch (e) {
       if (!(e instanceof SyntaxError)) throw e;
-      return askOnce(SYSTEM_PROMPT, payload, apiKey, model, opts);
+      raw = await askOnce(SYSTEM_PROMPT, payload, apiKey, model, opts);
     }
+    return withConsultFact(raw, payload);
+  }
+
+  // Zhihu paid consultation (知乎付费咨询) from 10 consultations is a fact from the profile, so the code
+  // adds it to the signals itself: the model skipped it when other signals were enough (Amir's live test, 05.12).
+  // The type is not touched; the fact never decides it alone (see the prompt).
+  const CONSULT_MIN = 10;
+  function withConsultFact(raw, payload) {
+    const pc = payload && payload.author && payload.author.paid_consult;
+    const n = pc && Number(pc.consultations);
+    if (!raw || typeof raw !== "object" || !(n >= CONSULT_MIN)) return raw;
+    const zh = Array.isArray(raw.signals) ? raw.signals.filter((s) => typeof s === "string") : [];
+    if (zh.some((s) => s.includes("付费咨询")) || String(raw.why || "").includes("付费咨询")) return raw;
+    const en = Array.isArray(raw.signals_en) ? raw.signals_en.filter((s) => typeof s === "string") : [];
+    const aligned = en.length === zh.length;
+    return {
+      ...raw,
+      signals: [...zh.slice(0, 3), `开通知乎付费咨询，已有 ${n} 次`],
+      signals_en: aligned ? [...en.slice(0, 3), `Offers Zhihu paid consultation, ${n} so far`] : en
+    };
   }
 
   // Separate request that only translates a recorded verdict's text, for verdicts made before the
@@ -87,7 +108,7 @@ independent（普通用户）、professional（专业人士）、interested（�
 - 每条要点要包含一个具体的东西：一个型号、一个价格或一个条件（例如"续航""公立三甲医院""欠薪超三个月"）。最多写 1 个型号或价格，必须原样出自 src 里的回答。说不出具体内容的空话（如"按需求选择"）不要写。
 - 如果同组作者在同一件事上意见相反，可以写一条以"分歧："开头的要点，src 写双方的编号。
 - 要点文字里不要出现输入的编号（如"1建议""7认为"），用"有人……，有人……"。
-- 要点已经放在各组的卡片里，开头不要再写"普通用户""专业人士""品牌与机构""两位""多位"，直接写内容（人数由 src 计算）。
+- 要点已经放在各组的卡片里，开头不要再写"普通用户""专业人士""品牌与机构""两位""多位""多人""很多人""不少人""大家"，也不要写"推荐"开头的概括，直接写内容（人数由 src 计算，界面上会显示）。
 - 每组最多 3 条，按说这话的作者人数从多到少排列。每条不超过 40 个字（英文不超过 25 个词）。
 - quote：从 src 里任意一个回答中原样摘一句话片段（6 到 15 个字，一字不改），证明这条要点出自回答。
 - basis：这条要点的依据，只能是 "亲身使用"（作者说自己用过、做过）、"参数对比"（比较规格、价格、数据）或 "推广自家"（推荐自己的产品、店铺、课程或服务），判断不了就写 null。
@@ -150,6 +171,7 @@ independent（普通用户）、professional（专业人士）、interested（�
       for (const p of Array.isArray(r[g]) ? r[g] : []) {
         const ns = [...new Set((Array.isArray(p && p.src) ? p.src : []).map(Number).filter((n) => (byN.get(n) || {}).group === g))];
         let text = p && typeof p.zh === "string" ? p.zh.slice(0, 60) : "";
+        text = text.replace(/^(很多人|不少人|多位|多人|大家)(都)?(推荐|认为|觉得|提到|说)?[：:，,]?/, "");
         const single = count === 1;
         const ok = text && ns.length && (single ? !/都|多位|大家|普遍/.test(text) : ns.length >= 2);
         if (!ok || points.length >= (single ? 1 : 3)) { out.dropped++; continue; }
@@ -229,7 +251,7 @@ independent（普通用户）、professional（专业人士）、interested（�
     };
   }
 
-  return { SYSTEM_PROMPT, SUMMARY_PROMPT, TYPES, DEFAULT_MODEL, ask, translateVerdict, normalize, summarize, summaryInput, normalizeSummary };
+  return { SYSTEM_PROMPT, SUMMARY_PROMPT, withConsultFact, TYPES, DEFAULT_MODEL, ask, translateVerdict, normalize, summarize, summaryInput, normalizeSummary };
 })();
 
 if (typeof module !== "undefined") module.exports = KTA_DS;
