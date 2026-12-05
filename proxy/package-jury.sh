@@ -11,6 +11,7 @@ cd "$(dirname "$0")/.."
 OUT="proxy/dist/know-the-author-jury"
 rm -rf "$OUT" "$OUT.zip" && mkdir -p "$OUT"
 cp manifest.json background.js deepseek.js lib.js core.js content.js content.css zhida.js zhida.css options.html options.js "$OUT/"
+cp -R icons "$OUT/"
 printf '{"proxyUrl": "%s", "proxyToken": "%s"}\n' "$URL" "$TOKEN" > "$OUT/config.local.json"
 if grep -Eq "sk-[A-Za-z0-9]{20,}" "$OUT"/*.js "$OUT"/*.json; then
   echo "Refusing: a DeepSeek key (sk-...) ended up in the package" >&2; rm -rf "$OUT"; exit 1
