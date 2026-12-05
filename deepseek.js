@@ -17,7 +17,7 @@ const KTA_DS = (() => {
 - 最近 20 条回答里有 4 条及以上带商品卡片；
 - 简介或签名在引流：公众号、付费咨询、私信咨询、合作联系方式；
 - 当前回答带商品卡片或购物外链，并引导私信、加微信或购买。
-知乎付费咨询（author.paid_consult，consultations 是已完成的咨询次数）：很多普通答主也开通了这个功能，所以它本身不决定类型，也不算引流。consultations 达到 10 次及以上时，在 why 或 signals 里写出"开通知乎付费咨询，已有 N 次"；它可以和上面的商业信号一起作为依据，但单独出现时不改变类型。consultations 少于 10 次时不要提。
+知乎付费咨询（author.paid_consult，consultations 是已完成的咨询次数）：很多普通答主也开通了这个功能，所以它本身不决定类型，也不算引流。consultations 大于 0 时，在 why 或 signals 里写出"开通知乎付费咨询，已有 N 次"（这一条由程序补写，是中性的事实）；它可以和上面的商业信号一起作为依据，但单独出现时不改变类型。consultations 为 0 时不要提。
 例外（优先于上面几条）：有职业认证或执业资格的人，简介或签名里的付费咨询、知乎付费咨询、问诊、门诊预约只针对自己专业领域，并且没有商品卡片、没有反复推荐同一品牌或机构、当前回答也没有推荐他人的课程或机构时，这不算引流，仍选"专业人士"，why 里必须写"提供付费咨询"。
 没有任何商业信号、且最近回答有 5 条及以上时：有职业认证或执业资格选"专业人士"，否则选"普通用户"。
 最近回答少于 5 条、又没有任何商业信号时：有职业认证或执业资格选"专业人士"，confidence 为 medium；否则选"普通用户"，confidence 为 low，why 里写明"新用户，回答较少（只有 N 条）"。少于 5 条但有商业信号时，照常按商业信号判断。
@@ -59,10 +59,10 @@ why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应�
     return withConsultFact(raw, payload);
   }
 
-  // Zhihu paid consultation (知乎付费咨询) from 10 consultations is a fact from the profile, so the code
+  // Zhihu paid consultation (知乎付费咨询) from 1 consultation is a fact from the profile, so the code
   // adds it to the signals itself: the model skipped it when other signals were enough (Amir's live test, 05.12).
   // The type is not touched; the fact never decides it alone (see the prompt).
-  const CONSULT_MIN = 10;
+  const CONSULT_MIN = 1;
   function withConsultFact(raw, payload) {
     const pc = payload && payload.author && payload.author.paid_consult;
     const n = pc && Number(pc.consultations);

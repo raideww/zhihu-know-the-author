@@ -84,7 +84,8 @@ const reply = (content, status = 200) => async () => ({
   assert.deepStrictEqual(r.signals, ["a", "b", "开通知乎付费咨询，已有 149 次"]);
   assert.deepStrictEqual(r.signals_en, ["A", "B", "Offers Zhihu paid consultation, 149 so far"]);
   assert.strictEqual(r.type, "商家或品牌");
-  assert.strictEqual(DS.withConsultFact(raw, payload(9)), raw);
+  assert.strictEqual(DS.withConsultFact(raw, payload(0)), raw);
+  assert.deepStrictEqual(DS.withConsultFact(raw, payload(3)).signals, ["a", "b", "开通知乎付费咨询，已有 3 次"]);
   assert.strictEqual(DS.withConsultFact(raw, payload(null)), raw);
   const said = { ...raw, signals: ["开通知乎付费咨询，已有 149 次"] };
   assert.strictEqual(DS.withConsultFact(said, payload(149)), said);
