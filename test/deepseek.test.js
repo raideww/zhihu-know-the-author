@@ -44,28 +44,32 @@ const reply = (content, status = 200) => async () => ({
   assert.strictEqual(en.why_en, "English");
   assert.deepStrictEqual(en.signals_en, ["b"]);
   assert.strictEqual(DS.normalize({ type: "专业人士" }).why_en, "");
-  // summarize(): sources must belong to the group, a group of one keeps one "唯一" point, one-answer points say so
+  // summarize(): ≥ 2 sources of the group per point, n counted by code, quote checked, group of one keeps one "唯一一位" point
   {
     const items = [
-      { id: "a1", type: "普通用户", text: "x" }, { id: "a2", type: "普通用户", text: "y" },
+      { id: "a1", type: "普通用户", text: "我用了半年，续航真的很顶" }, { id: "a2", type: "普通用户", text: "续航很顶，一天一充" },
       { id: "p1", type: "专业人士", text: "z" }, { id: "s1", type: "商家或品牌", text: "w" }, { id: "u", type: "无法判断", text: "v" }
     ];
     const { input, ids, counts } = DS.summaryInput("q", items);
     assert.strictEqual(input.answers.length, 4); // 无法判断 left out
     const s = DS.normalizeSummary({
-      independent: [{ zh: "多位作者推荐A", src: [1, 2] }, { zh: "推荐B", en: "Recommends B", src: [2] }, { zh: "错组", src: [3] }],
-      professional: [{ zh: "专业人士都认为C", src: [3] }, { zh: "唯一一位专业人士建议D", src: [3] }],
-      interested: [{ zh: "推荐E", src: [4] }],
+      independent: [
+        { zh: "两位作者都说续航好", src: [1, 2], quote: "续航真的很顶", basis: "亲身使用" },
+        { zh: "只有一位说的", src: [2], quote: "一天一充" },
+        { zh: "错组", src: [1, 3] },
+        { zh: "引文不在原文", src: [1, 2], quote: "电池容量很大很大", basis: "瞎写" }
+      ],
+      professional: [{ zh: "专业人士都认为C", src: [3] }, { zh: "建议D", src: [3] }],
+      interested: [{ zh: "唯一一位推荐E", src: [4] }],
       note: { zh: "不同", en: "differ" }
     }, input.answers, ids, counts);
+    assert.deepStrictEqual(s.independent.map((p) => [p.text, p.n, p.quoted, p.basis]),
+      [["两位作者都说续航好", 2, true, "亲身使用"], ["引文不在原文", 2, false, null]]);
     assert.deepStrictEqual(s.independent[0].src, ["a1", "a2"]);
-    assert.strictEqual(s.independent[1].text, "一位：推荐B");
-    assert.strictEqual(s.independent[1].en, "One author: Recommends B");
-    assert.strictEqual(s.independent.length, 2); // wrong-group source dropped
-    assert.deepStrictEqual(s.professional.map((p) => p.text), ["唯一一位专业人士建议D"]);
-    assert.deepStrictEqual(s.interested.map((p) => p.text), ["唯一一位：推荐E"]);
+    assert.deepStrictEqual(s.professional.map((p) => p.text), ["唯一一位：建议D"]);
+    assert.deepStrictEqual(s.interested.map((p) => p.text), ["唯一一位推荐E"]);
     assert.deepStrictEqual(s.counts, { independent: 2, professional: 1, interested: 1 });
-    assert.ok(s.note && s.dropped === 2);
+    assert.ok(s.note && s.dropped === 3);
   }
   console.log("deepseek tests passed");
 })();

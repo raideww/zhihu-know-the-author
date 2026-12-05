@@ -41,8 +41,9 @@ const ANCHOR_RE = /[A-Za-z0-9][A-Za-z0-9.+-]*[A-Za-z0-9]|\d/g;
 function check(point, items) {
   const texts = point.src.map((id) => (items.find((i) => i.id === id) || {}).text || "").map((t) => t.slice(0, 500).toLowerCase().replace(/\s+/g, ""));
   const missing = (point.text.match(ANCHOR_RE) || []).filter((w) => !/^\d$/.test(w) && !texts.some((t) => t.includes(w.toLowerCase().replace(/\s+/g, ""))));
-  const unmarked = point.src.length === 1 && !/一位|一个|1 ?位/.test(point.text);
-  return { missing, unmarked };
+  // concrete = names a model / price / number (Latin letters or digits); conditions in Chinese are read by hand
+  const concrete = /[A-Za-z0-9０-９]|元|块|万/.test(point.text);
+  return { missing, concrete };
 }
 
 async function main() {
@@ -64,7 +65,8 @@ async function main() {
   await Promise.all(Array.from({ length: 3 }, worker));
   res.sort((x, y) => x.topic.localeCompare(y.topic));
 
-  let points = 0, withMissing = 0, unmarked = 0, dropped = 0, errors = 0;
+  let points = 0, withMissing = 0, quoted = 0, concrete = 0, dropped = 0, errors = 0;
+  const basis = {};
   const lens = [];
   const md = ["# Summary check (validation 06 data)", ""];
   for (const { topic, t, s, err, ms } of res) {
@@ -80,10 +82,12 @@ async function main() {
         lens.push(p.text.length);
         const c = check(p, t.items);
         if (c.missing.length) withMissing++;
-        if (c.unmarked) unmarked++;
-        const flags = [c.missing.length ? `NOT IN SOURCE: ${c.missing.join(", ")}` : "", c.unmarked ? "one source, not marked" : ""].filter(Boolean).join("; ");
-        console.log(`    - ${p.text} [${p.src.join(",")}]${flags ? "  !! " + flags : ""}`);
-        md.push(`- ${p.text} — *${p.en}* [${p.src.join(", ")}]${flags ? ` **!! ${flags}**` : ""}`);
+        if (p.quoted) quoted++;
+        if (c.concrete) concrete++;
+        basis[p.basis || "null"] = (basis[p.basis || "null"] || 0) + 1;
+        const flags = [c.missing.length ? `NOT IN SOURCE: ${c.missing.join(", ")}` : "", p.quoted ? "" : "quote not found"].filter(Boolean).join("; ");
+        console.log(`    - ${p.text} · ${p.n} · ${p.basis || "-"} [${p.src.join(",")}]${flags ? "  !! " + flags : ""}`);
+        md.push(`- ${p.text} · **${p.n} 位** · ${p.basis || "-"} — *${p.en}* [${p.src.join(", ")}]${flags ? ` **!! ${flags}**` : ""}`);
         for (const id of p.src) {
           const it = t.items.find((i) => i.id === id);
           md.push(`  - ${it.id}: ${it.text.slice(0, 160).replace(/\s+/g, " ")}…`);
@@ -93,8 +97,11 @@ async function main() {
     }
     if (s.note) { console.log(`  note: ${s.note.text}`); md.push(`**note:** ${s.note.text} — *${s.note.en}*`, ""); }
   }
-  const line = `\n${res.length} questions, ${errors} errors, ${points} points: ${withMissing} with words not in the cited answers, ` +
-    `${unmarked} single-source not marked; ${dropped} points dropped by code (bad sources or group < 2)`;
+  const pct = (k) => (points ? Math.round((100 * k) / points) : 0);
+  const line = `\n${res.length} questions, ${errors} errors, ${points} points (${dropped} dropped by code)\n` +
+    `quote found in a cited answer: ${quoted}/${points} = ${pct(quoted)}% (target ≥ 90%)\n` +
+    `names a model / price / number: ${concrete}/${points} = ${pct(concrete)}% (target ≥ 60%, conditions in Chinese not counted)\n` +
+    `Latin words / numbers not in the cited answers: ${withMissing}\nbasis: ${JSON.stringify(basis)}`;
   const len = lens.length ? `\npoint length (chars): avg ${(lens.reduce((a, b) => a + b, 0) / lens.length).toFixed(1)}, max ${Math.max(...lens)}, over 24: ${lens.filter((n) => n > 24).length}` : "";
   console.log(line + len);
   md.push("---", line.trim() + len);
