@@ -103,6 +103,12 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
   - Estimate: ~1.7 s per clean author instead of ~4.5–8 s; 155 answers ≈ 4–5 min instead of ~8–20.
 - `card-contract:` new classes **`kta-q-more`** (line "不在本页的回答：" with sellers/agencies whose answers are not on the
   page yet) and **`kta-q-link`** (one link per answer, holding a `kta-type kta-t-*` label + name). Minimal styles: Tarlan to restyle.
+- **Paid consultation in the light check** (Amir, 05.12, branch `amir/consult-profile`, for Ilya's `ilya/paid-consult`):
+  Zhihu's 付费咨询 block (`widgets`, `author.paid_consult`) is only in the profile. The light check now also reads the
+  profile when the author may offer consultations: 咨询 / a profession (律师, 医生/医师, 心理, 会计, 顾问…) in the
+  signature or any badge's text, licences in `badge_v2.detail_badges` included (优秀答主 there does not count). Not for everyone: +1 request per author would be
+  ~120 requests per 全部分析 click (blocks came at ~100–130). Open: does `data[*].author.widgets` in the answer list
+  include return it for free? Ilya to check live.
 - **Fewer Zhihu requests per author:** the profile now asks for `articles_count` (`lib.js` PROFILE_INCLUDE). When the profile
   says 0 articles (or 0 answers) that request is answered empty in the queue, without a call or a gap: most authors cost
   2 requests (~3 s) instead of 3 (~4.5 s), so 20 authors in 全部分析 save ~30 s.
