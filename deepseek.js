@@ -5,7 +5,8 @@ const KTA_DS = (() => {
 
 类型只能是：普通用户、专业人士、商家或品牌、疑似机构。不要选其他类型。
 - 普通用户：个人，没有商业信号。
-- 专业人士：有职业认证（verification 里的认证），或简介、签名里明确写出执业资格或证书（如执业医师、律师、法律职业资格、注册会计师、持牌顾问），并且没有商业信号。
+- 专业人士：有职业认证（verification 里的认证），或简介、签名里明确写出执业资格或证书（必须有"执业证""资格证""持证""证书"一类的字样，如执业医师证、律师执业证、法律职业资格证、注册会计师证、持牌顾问），并且没有商业信号。
+  只在头衔或简介里写职业名称（"律师""医生""某某律所律师""会计师"）、verification 为空、也没有证书字样的，同样只是自述职业，选"普通用户"。
   只是自述职业或从业年限（设计师、工长、程序员、旅行博主、银行工作、大厂经历、"从业十年"）而没有认证或证书的，选"普通用户"，why 里可以写"自述有……背景，但没有认证"。
 - 商家或品牌：自己卖货、带货，或为商品、店铺、付费服务导流的个人或账号。
 - 疑似机构：反复为同一家机构（留学中介、培训、医院、公司等）导流，或本身是机构号。
@@ -34,7 +35,7 @@ badge_fit：只有当 author.verification 里有职业认证（如医师、律�
 
 why 和 signals 是给普通读者看的：用通俗的中文，不要出现数据里的字段名或英文代码（如 with_product_cards、contacts_in_profile、history_stats、headline、top词），而要写成"最近 20 条回答里有 8 条带商品卡片""签名里留了微信"这样的话。
 why 和 signals 直接写事实，不要提到本提示里的规则（不要写"例外""规则""条件"之类的说法）。
-why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应，同样不用字段名。
+why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应，同样不用字段名。英文里不能出现任何汉字（如"引流"要译成 promotion / steering readers to a seller），人名、品牌名用拼音或通用英文名。
 
 以 json 格式输出：
 {"type":"作者类型","confidence":"low|medium|high","why":"一句话，不超过40字，引用具体数据","signals":["依据1","依据2"],"why_en":"the same sentence in English","signals_en":["evidence 1","evidence 2"],"badge_fit":null}`;
@@ -57,7 +58,34 @@ why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应�
       if (!(e instanceof SyntaxError)) throw e;
       raw = await askOnce(SYSTEM_PROMPT, payload, apiKey, model, opts);
     }
-    return withConsultFact(raw, payload);
+    return scrubEnglish(capUnbadgedPro(withConsultFact(raw, payload), payload));
+  }
+
+  // A "professional" needs a badge or a licence in the text. With an empty verification list the model sometimes
+  // trusts a bare job title ("律师") in the headline: such a verdict is capped at medium (Amir's live test, 05.12).
+  function capUnbadgedPro(raw, payload) {
+    if (!raw || typeof raw !== "object" || raw.type !== "专业人士" || raw.confidence !== "high") return raw;
+    const v = payload && payload.author && payload.author.verification;
+    return Array.isArray(v) && v.length === 0 ? { ...raw, confidence: "medium" } : raw;
+  }
+
+  // The English fields must not contain Chinese (a raw "引流" leaked into signals_en). Known words are translated,
+  // anything else is dropped from the English text.
+  const EN_WORDS = { "引流": "promotion", "带货": "affiliate selling", "私信": "private messages", "付费咨询": "paid consultation" };
+  const CJK = /[\u3400-\u9fff]/;
+  function scrubEn(t) {
+    if (typeof t !== "string" || !CJK.test(t)) return t;
+    let o = t;
+    for (const [k, v] of Object.entries(EN_WORDS)) o = o.split(k).join(v);
+    return o.replace(/[“"「『(（][^“”"」』)）]*?[”"」』)）]/g, (m) => (CJK.test(m) ? "" : m)).replace(/[\u3400-\u9fff]+/g, "").replace(/\s{2,}/g, " ").replace(/\s+([,.;:])/g, "$1").trim();
+  }
+  function scrubEnglish(raw) {
+    if (!raw || typeof raw !== "object") return raw;
+    return {
+      ...raw,
+      why_en: scrubEn(raw.why_en),
+      signals_en: Array.isArray(raw.signals_en) ? raw.signals_en.map(scrubEn) : raw.signals_en
+    };
   }
 
   // Zhihu paid consultation (知乎付费咨询) from 1 consultation is a fact from the profile, so the code
@@ -252,7 +280,7 @@ independent（普通用户）、professional（专业人士）、interested（�
     };
   }
 
-  return { SYSTEM_PROMPT, SUMMARY_PROMPT, withConsultFact, TYPES, DEFAULT_MODEL, ask, translateVerdict, normalize, summarize, summaryInput, normalizeSummary };
+  return { SYSTEM_PROMPT, SUMMARY_PROMPT, withConsultFact, capUnbadgedPro, scrubEnglish, TYPES, DEFAULT_MODEL, ask, translateVerdict, normalize, summarize, summaryInput, normalizeSummary };
 })();
 
 if (typeof module !== "undefined") module.exports = KTA_DS;
