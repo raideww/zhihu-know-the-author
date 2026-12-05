@@ -77,8 +77,9 @@ why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应�
     if (typeof t !== "string" || !CJK.test(t)) return t;
     let o = t;
     for (const [k, v] of Object.entries(EN_WORDS)) o = o.split(k).join(v);
-    // names, brands and accounts inside quotes stay as written; Chinese outside quotes is dropped
-    return o.split(/((?:"[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’|「[^」]*」))/)
+    // names, brands and accounts inside quotes stay as written; Chinese outside quotes is dropped.
+    // A single quote counts only when it is not inside a word: "author's ... it's" is two apostrophes, not a quote.
+    return o.split(/((?:"[^"]*"|(?<![A-Za-z])'[^']*'(?![A-Za-z])|“[^”]*”|(?<![A-Za-z])‘[^’]*’(?![A-Za-z])|「[^」]*」))/)
       .map((part, k) => (k % 2 ? part : part.replace(/[\u3400-\u9fff]+/g, "")))
       .join("").replace(/\s{2,}/g, " ").replace(/\s+([,.;:])/g, "$1").trim();
   }
