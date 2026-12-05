@@ -322,7 +322,8 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
 
   // Light check, for authors met in a question's answer list (hint = the author object from that list:
   // name, headline, badge_v2, is_org, is_advertiser). One request, the latest 20 answers; the profile only
-  // when something looks commercial (it adds description, mcn_company, business, employments); articles
+  // when something looks commercial or the author may offer paid consultations (it adds description,
+  // mcn_company, business, employments, widgets); articles
   // only when the author has fewer than 5 answers (agency writers post articles). A clean author with
   // answers costs 1 request (~1.5 s) instead of 3. Follow-ups reuse the author's seq: they go next.
   const HINT_KEYS = ["name", "headline", "is_org", "is_advertiser", "badge", "badge_v2", "org_verify_status"];
@@ -344,6 +345,20 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
     return out;
   }
 
+  // Paid consultation on Zhihu (知乎付费咨询, "46 次咨询 · 5.0") shows only in the profile (widgets, Ilya 05.12).
+  // A clean author offering it often has no cards and no contacts, so the light check would never see it.
+  // Fetching every profile costs ~50 extra requests per 全部分析 click (blocks came at ~100-130 in a row),
+  // so the profile is read only for authors who may offer consultations: a licence in badge_v2.detail_badges,
+  // or a profession / 咨询 in the signature or a badge's text. A licensed lawyer stays 专业人士 either way
+  // (the note 提供付费咨询 is the gain); one without a licence who sells consultations becomes 商家或品牌.
+  const CONSULT_RE = /咨询|律师|律所|法律|法务|医生|医师|大夫|药师|中医|牙医|口腔|心理|治疗师|营养师|会计|税务|理财|规划师|顾问/;
+  function mayConsult(hint) {
+    const v2 = hint.badge_v2 || {};
+    if ((v2.detail_badges || v2.detailBadges || []).length) return true;
+    const text = [hint.headline || ""].concat((hint.badge || []).map((b) => (b && (b.description || b.title)) || "")).join("\n");
+    return CONSULT_RE.test(text);
+  }
+
   async function loadLight(token, onStep, prio, hint, current) {
     const q = { token, prio, seq: queueSeq++ };
     onStep && onStep(L("读取最近回答…"));
@@ -353,7 +368,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
     const st = probe.history_stats;
     const suspicious = !!(hint.is_org || hint.is_advertiser || hasSignals(current) ||
       st.with_product_cards || st.with_contacts || st.with_external_links || st.repeated_names.length ||
-      probe.author.contacts_in_profile.length);
+      probe.author.contacts_in_profile.length || mayConsult(hint));
     const few = n < 5;
     if (!suspicious && !few) return { base: probe, failed: false };
     const pProfile = suspicious ? fetchProfile(token, q).catch((e) => { if (e.code === "blocked" || e.code === "login") throw e; return null; }) : null;

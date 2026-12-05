@@ -362,6 +362,27 @@ async function main() {
     assert.strictEqual(sent[0].author.is_advertiser, true);
   }
 
+  // 11c. Light check: profile for authors who may offer paid consultations (知乎付费咨询 is only in the profile),
+  //      not for an ordinary badge like 优秀答主
+  {
+    const item = (html) => ({ question: { id: 1, title: "q" }, content: html, created_time: 1 });
+    const clean = { data: Array.from({ length: 20 }, (_, i) => item(`<p>普通回答 ${i}</p>`)), paging: { totals: 40 } };
+    const z = fakeZhihu({ history: () => clean });
+    const ds = fakeDeepSeek();
+    const core = load(makeChrome()).createKtaCore(z.fetchRaw, { gapMs: GAP, analyzeRaw: ds.analyzeRaw });
+    const hint = (name, extra = {}) => ({ name, headline: "", is_org: false, is_advertiser: false, ...extra });
+    await Promise.all([
+      core.analyzeAuthor("lic1", null, { priority: "batch", hint: hint("L", { badge_v2: { detail_badges: [{ description: "法律职业资格证书持证人" }] } }) }),
+      core.analyzeAuthor("sig1", null, { priority: "batch", hint: hint("S", { headline: "执业律师，婚姻家事" }) }),
+      core.analyzeAuthor("cons1", null, { priority: "batch", hint: hint("C", { headline: "心理咨询师" }) }),
+      core.analyzeAuthor("page1", null, { priority: "click", hint: hint("P", { badge: [{ description: "北京某医院 主治医师" }] }) }),
+      core.analyzeAuthor("plain1", null, { priority: "batch", hint: hint("N", { headline: "程序员，爱旅行", badge: [{ description: "旅行话题下的优秀答主" }] }) })
+    ]);
+    const kinds = (t) => z.log.filter((x) => x.token === t).map((x) => x.kind).join(",");
+    for (const t of ["lic1", "sig1", "cons1", "page1"]) assert.strictEqual(kinds(t), "answers,profile", `${t}: profile for paid consult`);
+    assert.strictEqual(kinds("plain1"), "answers", "ordinary badge and signature: 1 request");
+  }
+
   // 12. batchFirst (on screen / signs in the list) passes clean batch authors queued earlier, not a click
   {
     const ctx = load(makeChrome());
