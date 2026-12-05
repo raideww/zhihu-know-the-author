@@ -238,7 +238,9 @@ const KTA = (() => {
   // ---------- Profile + payload (shared by content.js and the Node e2e test) ----------
   const PROFILE_INCLUDE = [
     "headline", "description", "badge", "badge_v2", "is_org", "org_verify_status", "is_advertiser",
-    "mcn_company", "business", "employments", "answer_count", "articles_count", "follower_count", "voteup_count"
+    "mcn_company", "business", "employments", "answer_count", "articles_count", "follower_count", "voteup_count",
+    // Zhihu's own paid consultation block on the profile ("付费咨询 · 46 次咨询 · 5.0"), 05.12
+    "widgets"
   ].join(",");
 
   // Paths are relative to https://www.zhihu.com; core.js adds the host. From zhuanlan.zhihu.com pages
@@ -276,6 +278,9 @@ const KTA = (() => {
     const badges = [].concat(v2.detailBadges || v2.detail_badges || [], u.badge || []);
     const employments = (u.employments || []).map((e) =>
       [e.company && e.company.name, e.job && e.job.name].filter(Boolean).join(" ")).filter(Boolean);
+    // widgets: [{ widgetType: "paid_consult", title: "付费咨询", description: "46 次咨询", score: 5 }]
+    const pc = (u.widgets || []).find((w) => (w.widgetType || w.widget_type) === "paid_consult");
+    const pcCount = pc ? Number((String(pc.description || "").match(/\d+/) || [])[0] || 0) : 0;
     return {
       url_token: token,
       name: u.name || "",
@@ -289,7 +294,9 @@ const KTA = (() => {
       business: (u.business && u.business.name) || null,
       employments: employments.slice(0, 3),
       answer_count: pick(u, "answer_count", "answerCount"),
-      follower_count: pick(u, "follower_count", "followerCount")
+      follower_count: pick(u, "follower_count", "followerCount"),
+      // Zhihu paid consultation (知乎付费咨询): offered on the platform, with the number of consultations so far
+      paid_consult: pc ? { consultations: pcCount, score: typeof pc.score === "number" ? pc.score : null } : null
     };
   }
 

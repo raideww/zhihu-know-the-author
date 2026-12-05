@@ -29,7 +29,7 @@ const reply = (content, status = 200) => async () => ({
   assert.ok(DS.SYSTEM_PROMPT.includes("数据互相矛盾时"));
   assert.strictEqual(DS.normalize({ type: "不知道" }).type, "无法判断");
   // A licensed professional with paid consulting in their own field is not a seller
-  assert.ok(DS.SYSTEM_PROMPT.includes("例外（优先于上面三条）"));
+  assert.ok(DS.SYSTEM_PROMPT.includes("例外（优先于上面几条）"));
   assert.ok(DS.SYSTEM_PROMPT.includes('why 里必须写"提供付费咨询"'));
   // New users: a credential keeps 专业人士; a clean history counts as one hard fact; no rule talk to readers
   assert.ok(DS.SYSTEM_PROMPT.includes('选"专业人士"，confidence 为 medium'));
@@ -38,6 +38,8 @@ const reply = (content, status = 200) => async () => ({
   assert.ok(DS.SYSTEM_PROMPT.includes("不要提到本提示里的规则"));
   // 05.12 (validation 06): a self-described job without a certificate is 普通用户
   assert.ok(DS.SYSTEM_PROMPT.includes("自述有……背景，但没有认证"));
+  // 05.12: 51 of 125 live authors have the paid-consultation widget, many with 0: it alone does not change the type
+  assert.ok(DS.SYSTEM_PROMPT.includes("单独出现时不改变类型"));
   // Plain words for readers, English copy for the demo
   assert.ok(DS.SYSTEM_PROMPT.includes("不要出现数据里的字段名"));
   const en = DS.normalize({ type: "专业人士", why: "中文", signals: ["a"], why_en: "English", signals_en: ["b"] });
