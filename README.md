@@ -6,7 +6,7 @@
 
 **中文** · [English](README.en.md)
 
-[在线 Demo](https://know-the-author.pages.dev) · 演示视频（即将上线） · [产品说明](docs/idea.md) · [MVP 测试](docs/mvp-test.md) · [验证数据](docs/validation/)
+[在线 Demo](https://know-the-author.pages.dev) · [演示视频](https://know-the-author.pages.dev/know-the-author-demo.mp4) · [产品说明](docs/idea.md) · [MVP 测试](docs/mvp-test.md) · [验证数据](docs/validation/)
 
 **赛道：** AI × 知识与探索 · **团队：** Hollows
 
