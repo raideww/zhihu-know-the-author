@@ -107,6 +107,24 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
   says 0 articles (or 0 answers) that request is answered empty in the queue, without a call or a gap: most authors cost
   2 requests (~3 s) instead of 3 (~4.5 s), so 20 authors in 全部分析 save ~30 s.
 
+### AI summary in the question bar (Amir, 05.12, branch `amir/panel-summary`, on top of Tarlan's PR #83)
+
+- After the last verdict of a 全部分析 click, **one** DeepSeek call: `KTA_DS.summarize(question, items)` (Ilya, `deepseek.js`).
+  `items` = one answer per checked author, `{id: answer id, type, text: first 500 chars of facts.text}` — the author's
+  answer **on this question** (already in the bar's state, no extra Zhihu request). Max 50, taken round-robin across the
+  groups so a small group is not crowded out after a second click. Same items as last time → no new call.
+- Groups: 普通用户 → `independent`, 专业人士 → `professional`, 商家或品牌 + 疑似机构 → `interested` (shown as 品牌与机构).
+- Path: content.js → port op `{op: "summarize", question, items}` → background.js (key, or proxy `{"task": "summarize", ...}`,
+  timeout 75 s) → `{ok, data}`. Kept in memory only (`s.summary`), never stored. Failed call → no summary, panel as before.
+- **Proxy:** re-upload `proxy/dist/kta-proxy.zip` after Ilya's `deepseek.js` is merged; FC function timeout must be ≥ 70 s
+  (summarize may take up to 60 s).
+- `card-contract:` classes inside `kta-q-sum`, under the legend: **`kta-q-ai`** (block; `kta-q-ai-wait` while the call runs),
+  **`kta-q-ai-head`** (`kta-ai` label "AI 总结" + line), **`kta-q-cards`**, **`kta-q-card`** + `kta-q-g-{independent,professional,interested}`,
+  **`kta-q-card-t`** (`kta-dot kta-t-*` + group name + "· N 位", or "· 32 / 72 位" when the AI read only part of the group),
+  `ul > li` (point; `title` = English), **`kta-q-src`** (links "[1]" to the source answers), **`kta-q-note`** (where groups agree or differ).
+  No styles yet: Tarlan.
+- Check: `test/mock-question.html` shows a fake summary 2 s after the last verdict; `?nosum=1` makes it fail.
+
 ## Timeline
 
 - **04.12** — concept frozen (Amir + Ilya). After that UI is not redrawn because of concept changes.

@@ -173,7 +173,8 @@
   function questionState(qid) {
     if (!qs || qs.qid !== qid) {
       qs = { qid, items: new Map(), verdicts: new Map(), running: false, ran: false, stop: null,
-        next: null, end: false, total: null, noApi: false, listRead: false, listNote: "", phase: "", runTotal: 0, runDone: 0 };
+        next: null, end: false, total: null, noApi: false, listRead: false, listNote: "", phase: "", runTotal: 0, runDone: 0,
+        summary: null, summaryBusy: false }; // summary: {at: item ids it was made from, data}
     }
     return qs;
   }
@@ -272,7 +273,8 @@
     if (!s.verdicts.size) return;
     const n = new Map();
     for (const t of s.verdicts.values()) n.set(t, (n.get(t) || 0) + 1);
-    const key = `${s.verdicts.size}:${[...n].join()}`;
+    // the AI summary is part of the key, or the repaint would skip it when it arrives
+    const key = `${s.verdicts.size}:${[...n].join()}:${s.summaryBusy ? "busy" : s.summary ? s.summary.at : "-"}`;
     if (el.dataset.key === key) return; // rebuild only on change (MutationObserver loop)
     el.dataset.key = key;
     const types = ["普通用户", "专业人士", "商家或品牌", "疑似机构", "无法判断"].filter((t) => n.get(t));
@@ -281,7 +283,84 @@
     el.replaceChildren(
       h("div", { class: "kta-q-big" }, h("span", { class: "kta-q-num" }, String(s.verdicts.size)), h("span", { class: "kta-q-bigt" }, "位作者已分析，他们是")),
       h("div", { class: "kta-q-split" }, ...segs),
-      h("div", { class: "kta-q-legend" }, ...types.map((t) => h("span", {}, h("i", { class: `kta-dot ${cls(t)}` }), h("b", {}, String(n.get(t))), ` ${t}`))));
+      h("div", { class: "kta-q-legend" }, ...types.map((t) => h("span", {}, h("i", { class: `kta-dot ${cls(t)}` }), h("b", {}, String(n.get(t))), ` ${t}`))),
+      ...aiSummary(s));
+  }
+
+  // ---------- AI summary: what each group of checked authors says on this question ----------
+  // One DeepSeek call after the last verdict of a 全部分析 run (KTA_DS.summarize, Ilya). Kept in memory
+  // only (s.summary), like the verdicts. A failed call shows nothing: the panel stays as it was.
+  const SUMMARY_GROUPS = [
+    ["independent", "普通用户", "kta-t-normal", ["普通用户"]],
+    ["professional", "专业人士", "kta-t-pro", ["专业人士"]],
+    ["interested", "品牌与机构", "kta-t-biz", ["商家或品牌", "疑似机构"]]
+  ];
+  const SUMMARY_MAX = 50;      // answers per call (the prompt's limit)
+  const SUMMARY_CHARS = 500;   // start of each answer
+
+  // One answer per checked author, taken round-robin across the groups so a small group is not crowded
+  // out when more than SUMMARY_MAX authors were checked (second click). Page order, then Zhihu's ranking.
+  function summaryItems(s) {
+    const byGroup = new Map(SUMMARY_GROUPS.map(([g]) => [g, []]));
+    const seen = new Set();
+    for (const [id, it] of s.items) {
+      if (it.state !== "done" || !it.facts || !it.facts.text) continue;
+      const token = it.facts.author.url_token;
+      if (!token || seen.has(token)) continue;
+      const g = SUMMARY_GROUPS.find(([, , , types]) => types.includes(it.entry.result.type));
+      if (!g) continue;
+      seen.add(token);
+      byGroup.get(g[0]).push({ id, type: it.entry.result.type, text: it.facts.text.slice(0, SUMMARY_CHARS) });
+    }
+    const out = [];
+    const lists = [...byGroup.values()];
+    for (let i = 0; out.length < SUMMARY_MAX && lists.some((l) => i < l.length); i++) {
+      for (const l of lists) if (i < l.length && out.length < SUMMARY_MAX) out.push(l[i]);
+    }
+    return out;
+  }
+
+  async function runSummary(s) {
+    const items = summaryItems(s);
+    const at = items.map((it) => it.id).join();
+    if (!items.length || (s.summary && s.summary.at === at)) return; // nothing new since the last summary
+    s.summaryBusy = true;
+    paintBar();
+    const title = (document.querySelector(".QuestionHeader-title") || {}).innerText || "";
+    try {
+      const data = await core.summarize(title, items);
+      const any = data && SUMMARY_GROUPS.some(([g]) => Array.isArray(data[g]) && data[g].length);
+      s.summary = any ? { at, data } : null;
+    } catch (e) {
+      console.warn("[know-the-author] summary", e);
+      s.summary = null;
+    }
+    s.summaryBusy = false;
+    if (qs === s) paintBar();
+  }
+
+  function aiSummary(s) {
+    if (s.summaryBusy) {
+      return [h("div", { class: "kta-q-ai kta-q-ai-wait" }, h("span", { class: "kta-ai" }, "AI 总结"), " 正在概括各类作者的说法…")];
+    }
+    const d = s.summary && s.summary.data;
+    if (!d) return [];
+    const link = (id) => `https://www.zhihu.com/question/${s.qid}/answer/${encodeURIComponent(id)}`;
+    // "32 / 72 位" when the summary read only part of a group (more than SUMMARY_MAX authors checked)
+    const all = (types) => [...s.verdicts.values()].filter((t) => types.includes(t)).length;
+    const count = (g, types) => {
+      const read = (d.counts && d.counts[g]) || 0, total = all(types);
+      return h("span", { title: read < total ? `AI 读了其中 ${read} 位作者的回答` : "" }, ` · ${read && read < total ? `${read} / ${total}` : total} 位`);
+    };
+    const cards = SUMMARY_GROUPS.filter(([g]) => Array.isArray(d[g]) && d[g].length).map(([g, label, cls, types]) =>
+      h("div", { class: `kta-q-card kta-q-g-${g}` },
+        h("div", { class: "kta-q-card-t" }, h("i", { class: `kta-dot ${cls}` }), label, count(g, types)),
+        h("ul", {}, ...d[g].map((p) => h("li", { title: p.en || "" }, p.text,
+          ...(p.src || []).slice(0, 3).map((id, i) => h("a", { class: "kta-q-src", href: link(id), target: "_blank", rel: "noopener", title: "来源回答" }, `[${i + 1}]`)))))));
+    return [h("div", { class: "kta-q-ai" },
+      h("div", { class: "kta-q-ai-head" }, h("span", { class: "kta-ai" }, "AI 总结"), " 各类作者在这个问题下怎么说"),
+      h("div", { class: "kta-q-cards" }, ...cards),
+      d.note && d.note.text ? h("div", { class: "kta-q-note" }, d.note.text) : null)];
   }
 
   // Answers not on the page yet, with a link to each: sellers and agencies by the AI, and before the AI has
@@ -456,6 +535,7 @@
     s.running = false;
     s.phase = "";
     paintBar();
+    if (s.stop !== "nokey") runSummary(s); // after the last verdict; not awaited (the button is free again)
   }
 
   function attachBar() {
