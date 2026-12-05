@@ -38,7 +38,7 @@ for (const txt of ["你给公司的领导群发一条微信，叙说自己的遭
   assert.ok(!KTA.findContacts(txt).found, txt);
 }
 for (const txt of ["有问题加微信 abc12345", "微信：niujin123", "关注公众号【牛津学长】", "微信搜 乐鼠基地", "公众号:CC的安全岛",
-  "VX: drxg999", "欢迎私信我", "QQ 123456789", "扫码关注公众号"]) {
+  "VX: drxg999", "欢迎私信我", "QQ 123456789", "扫码关注公众号", "公众号/小红书/抖音/微博/头条 同名"]) {
   assert.ok(KTA.findContacts(txt).found, txt);
 }
 

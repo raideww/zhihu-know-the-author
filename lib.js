@@ -56,14 +56,17 @@ const KTA = (() => {
 
   // "微信" / "QQ" / "公众号" count only in a contact context. Live test 06 (04.12): "给领导群发一条微信",
   // "微信双开", "工资的微信转账" were read as contacts and two clean authors were called sellers.
-  // Context: an ID or ":" after the word, "搜 / 号 / 名" after it, or 加 / 联系 / 私 / 扫 / 搜 / 关注 / 戳 before it.
+  // Context: an ID or ":" after the word, "搜 / 号 / 名" after it, 加 / 联系 / 私 / 扫 / 搜 / 关注 / 戳 before it,
+  // or "同名 / 全网" next to it.
   const CONTACT_AFTER_RE = /^\s*(?:号|名|ID|id)?\s*(?:[:：]|[【「“"《]|搜|(?=[A-Za-z0-9_-]*[A-Za-z0-9])[A-Za-z0-9_-]{5,})/;
   const CONTACT_BEFORE_RE = /(?:加|添加|联系|私|扫|搜|关注|戳|找|我的|看我)(?:我|个|一下)?(?:的)?\s*$/;
   function contactInContext(text, m) {
     if (m[1] === "加我" || m[1] === "私信我") return true;
     const before = text.slice(Math.max(0, m.index - 4), m.index);
     const after = text.slice(m.index + m[0].length, m.index + m[0].length + 24);
-    return CONTACT_BEFORE_RE.test(before) || CONTACT_AFTER_RE.test(after);
+    // "公众号/小红书/抖音… 同名", "全网同名": the author points to their own channels
+    const around = text.slice(Math.max(0, m.index - 6), m.index + m[0].length + 40);
+    return CONTACT_BEFORE_RE.test(before) || CONTACT_AFTER_RE.test(after) || /同名|全网/.test(around);
   }
 
   function findContacts(text) {
