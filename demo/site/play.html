@@ -6,7 +6,7 @@
 <title data-zh="Know the Author · 试玩" data-en="Know the Author · Play">Know the Author · 试玩</title>
 <link rel="icon" href="img/hello.webp">
 <link rel="stylesheet" href="ext/content.css?v=12">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=16">
 <style>
   #verdict { margin-top: 0; border-top: 0; padding-top: 16px; }
   #next { display: none; }
@@ -74,6 +74,8 @@
     <h3 data-i18n="q_pick"></h3>
     <p class="small" data-i18n="pick_hint" style="margin:-6px 0 10px"></p>
     <div class="opts" id="opts"></div>
+    <button class="peek-btn" id="peek" type="button" data-i18n="peek_btn"></button>
+    <div class="strip peek-strip" id="peekStrip" hidden></div>
   </section>
 
   <section class="card reveal" id="reveal">
@@ -86,7 +88,8 @@
 
   <section class="card verdict" id="verdict">
       <div class="vrow" id="vrow"></div>
-      <div class="why"><b data-i18n="truth"></b><span id="truth"></span><br><b data-i18n="ai_said"></b><span id="aisaid"></span><br><b data-i18n="evidence"></b><span id="why"></span></div>
+      <div class="aimiss" id="aimiss" hidden></div>
+      <div class="why"><b data-i18n="truth"></b><span id="truth"></span><br><b data-i18n="ai_said"></b><span id="aisaid"></span><span id="evrow"><br><b data-i18n="evidence"></b><span id="why"></span></span></div>
       <div class="strip" id="strip"></div>
   </section>
   <button class="next" id="next"></button>
@@ -98,23 +101,30 @@
     <img src="img/sleep.webp" alt="">
     <h2 id="doneTitle"></h2>
     <div class="big"><span data-i18n="you"></span> <span id="dYou"></span></div>
+    <p id="dCmp" class="cmp" hidden></p>
+    <p id="dPeek" class="small peek-note" hidden></p>
     <h3 class="byv" data-i18n="by_voice"></h3>
     <div class="voices" id="dTypes"></div>
     <p class="ins" id="dIns"></p>
     <p data-i18n="done_text"></p>
     <p id="dAll" class="small"></p>
-    <button class="next" id="again" data-i18n="play_traps"></button>
-    <button class="next alt" id="all" data-i18n="play_all"></button>
+    <p id="seedInfo" class="small seed-info" hidden></p>
+    <button class="next" id="again" data-i18n="play_random"></button>
+    <div class="done-row">
+      <button class="next alt" id="traps" data-i18n="play_traps"></button>
+      <button class="next alt" id="all" data-i18n="play_all"></button>
+    </div>
+    <a class="next alt try-zhihu" id="tryZhihu" href="index.html#install" data-i18n="try_zhihu"></a>
     <a class="home" href="index.html" data-zh="← 回到首页" data-en="← Back to home"></a>
   </section>
 </main>
 
 <footer class="foot">团队 Hollows · Tarlan、Amir、Ilya 制作 / Built by Tarlan, Amir &amp; Ilya<br>刘看山形象版权归知乎所有，本站仅用于知乎黑客松 S3 参赛演示 / 刘看山 is Zhihu's mascot, used here only for the Zhihu Hackathon S3 demo</footer>
 
-<script src="i18n.js?v=9"></script>
+<script src="i18n.js?v=14"></script>
 <script src="ext/lib.js?v=12"></script>
 <script src="ext/core.js?v=18"></script>
 <script src="sandbox.js?v=8"></script>
-<script src="play.js?v=9"></script>
+<script src="play.js?v=11"></script>
 </body>
 </html>

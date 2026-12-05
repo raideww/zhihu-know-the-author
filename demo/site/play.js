@@ -12,15 +12,25 @@ function aiResult(c) {
   if (CANT_TELL_NEUTRAL && c.ai.type === "无法判断") return null;
   return c.ai.type === c.label;
 }
-// Default round: cases where the answer alone misleads a reader, but the author's history does not.
-// Mixed on purpose: 2 pros, 1 ordinary user, 1 seller, 1 agency, so "always seller" does not win.
+const ROUND = 5;
+function hashSeed(s) {
+  let h = 2166136261 >>> 0;
+  for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return h || 1;
+}
+function makeRng(seed) {
+  let a = hashSeed(seed);
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+// Hard round: cases where the answer alone misleads a reader, but the author's history does not.
+// Mixed on purpose: 2 pros, 1 ordinary user, 1 seller, 1 agency (includes c23 where the AI misses).
 const TRAPS = ["c24", "c25", "c17", "c21", "c23"];
 
-let cases = [], queue = [], total = 0, cur = null, pick = null, checked = false, busy = false, res = null, mode = "traps";
-const score = { n: 0, you: 0, ai: 0, aiN: 0, by: {} }; // aiN: rounds where the AI decided; by: per voice {ok, n, as: {wrong pick: count}}
+let cases = [], queue = [], total = 0, cur = null, pick = null, checked = false, busy = false, res = null, peeked = false, mode = "random", roundSeed = null;
+const score = { n: 0, you: 0, ai: 0, aiN: 0, peeks: 0, cmp: { both: 0, youOnly: 0, aiOnly: 0, neither: 0 }, by: {} }; // aiN: rounds where the AI decided; by: per voice {ok, n, as: {wrong pick: count}}
 const strips = {}; // case id -> Promise<strip data>
 
-const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const shuffle = (a, rng = Math.random) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 // Several cases answer the same question: keep identical questions apart.
 function spread(a) {
   for (let i = 1; i < a.length; i++) {
@@ -29,6 +39,36 @@ function spread(a) {
     if (j > 0) [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
+}
+const hasAdjSameQ = (a) => a.some((c, i) => i > 0 && c.answer.question === a[i - 1].answer.question);
+function loadLastIds() {
+  try { const a = JSON.parse(localStorage.getItem("kta-last5") || "[]"); return Array.isArray(a) ? a : []; } catch { return []; }
+}
+function saveLastIds(list) {
+  try { localStorage.setItem("kta-last5", JSON.stringify(list.map((c) => c.id))); } catch {}
+}
+// Balanced random round of ROUND cases: >=2 distinct labels, no adjacent identical questions,
+// 2 easy / 2 medium / 1 hard (tricky) when available, avoiding repeating the last round.
+function pickRound(all, rng, lastIds) {
+  const n = Math.min(ROUND, all.length);
+  const easy = all.filter((c) => c.level === "easy");
+  const med = all.filter((c) => c.level === "medium");
+  const hard = all.filter((c) => c.level === "hard" || c.level === "tricky");
+  const useLevels = n === 5 && easy.length >= 2 && med.length >= 2 && hard.length >= 1;
+  const lastSet = new Set(lastIds || []);
+  let best = null, bestOverlap = Infinity;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const raw = useLevels
+      ? [...shuffle(easy.slice(), rng).slice(0, 2), ...shuffle(med.slice(), rng).slice(0, 2), ...shuffle(hard.slice(), rng).slice(0, 1)]
+      : shuffle(all.slice(), rng).slice(0, n);
+    const cand = spread(shuffle(raw, rng));
+    if (new Set(cand.map((c) => c.label)).size < 2 || hasAdjSameQ(cand)) continue;
+    const overlap = lastSet.size ? cand.filter((c) => lastSet.has(c.id)).length : 0;
+    if (lastSet.size && overlap === n) continue; // avoid full repeat of last round
+    if (overlap < bestOverlap) { best = cand; bestOverlap = overlap; }
+    if (!lastSet.size || overlap <= 1) return cand;
+  }
+  return best || spread(shuffle(all.slice(), rng).slice(0, n));
 }
 
 function drawScore() {
@@ -41,7 +81,7 @@ function drawProg() {
 }
 
 function show(c) {
-  cur = c; pick = null; checked = false; busy = false; res = null;
+  cur = c; pick = null; checked = false; busy = false; res = null; peeked = false;
   Sandbox.play(c);
   drawProg();
   $("topic").textContent = t(c.topic);
@@ -62,6 +102,10 @@ function show(c) {
   $("verdict").classList.remove("on");
   $("box").replaceChildren();
   $("strip").replaceChildren();
+  $("peekStrip").replaceChildren();
+  $("peekStrip").hidden = true;
+  $("peek").hidden = false;
+  $("peek").disabled = false;
   $("check").disabled = false;
   $("thinking").hidden = true;
   window.scrollTo(0, 0);
@@ -109,10 +153,17 @@ function count(c, x) {
   const youOk = x === c.label;
   const aiOk = aiResult(c);
   score.n++; score.you += youOk;
+  if (peeked) score.peeks++;
   const by = score.by[c.label] = score.by[c.label] || { ok: 0, n: 0, as: {} };
   by.n++; by.ok += youOk;
   if (!youOk) by.as[x] = (by.as[x] || 0) + 1;
-  if (aiOk !== null) { score.aiN++; score.ai += aiOk; }
+  if (aiOk !== null) {
+    score.aiN++; score.ai += aiOk;
+    if (youOk && aiOk) score.cmp.both++;
+    else if (youOk && !aiOk) score.cmp.youOnly++;
+    else if (!youOk && aiOk) score.cmp.aiOnly++;
+    else score.cmp.neither++;
+  }
   return { youOk, aiOk };
 }
 
@@ -133,6 +184,8 @@ async function check() {
     return;
   }
   checked = true;
+  $("peek").hidden = true;
+  $("peekStrip").hidden = true;
   res = count(c, pick);
   drawScore();
   document.querySelectorAll(".opt").forEach((b) => {
@@ -152,7 +205,12 @@ function fillVerdict() {
   $("vrow").replaceChildren(tag(res.youOk, res.youOk ? "you_right" : "you_wrong"), tag(res.aiOk, res.aiOk === null ? "ai_unsure" : res.aiOk ? "ai_right" : "ai_wrong"));
   $("truth").textContent = t(cur.label);
   $("aisaid").textContent = cur.ai ? t(cur.ai.type) : "—";
-  $("why").textContent = cur.why[LANG] || cur.why.zh;
+  const reason = cur.why[LANG] || cur.why.zh;
+  const miss = res.aiOk === false;
+  $("aimiss").hidden = !miss;
+  if (miss) $("aimiss").textContent = t("ai_miss_note", { why: reason });
+  $("evrow").hidden = miss;
+  $("why").textContent = reason;
 }
 
 function tag(ok, key) {
@@ -187,11 +245,10 @@ function loadStrip(id) {
   return strips[id];
 }
 
-async function drawStrip(c) {
+async function drawStrip(c, root = $("strip")) {
   let s;
   try { s = await loadStrip(c.id); } catch { return; }
   if (cur !== c) return;
-  const root = $("strip");
   const head = document.createElement("div");
   head.className = "strip-h";
   head.textContent = t("strip_title", { n: s.cells.length });
@@ -239,9 +296,23 @@ function end() {
   if (cur && busy && !checked && pick) count(cur, pick);
   if (cur) { cur = null; Sandbox.play(null); }
   $("game").hidden = true; $("end").hidden = false; $("guide").hidden = true;
-  const key = score.n < total ? "done_partial" : mode === "traps" ? "done_traps" : "done_title";
+  const key = score.n < total ? "done_partial" : mode === "traps" ? "done_traps" : mode === "random" ? "done_random" : "done_title";
   $("doneTitle").textContent = t(key, { n: score.n });
   $("dYou").textContent = `${score.you}/${score.n}`;
+  const cmpEl = $("dCmp");
+  if (score.aiN > 0) {
+    cmpEl.textContent = t("done_cmp", { ...score.cmp, n: score.aiN });
+    cmpEl.hidden = false;
+  } else {
+    cmpEl.hidden = true;
+  }
+  const peekEl = $("dPeek");
+  if (score.peeks > 0) {
+    peekEl.textContent = t("done_peek", { p: score.peeks, n: score.n });
+    peekEl.hidden = false;
+  } else {
+    peekEl.hidden = true;
+  }
   drawVoices();
   // Honest baseline across every case, computed from the data, not hardcoded.
   const judged = cases.filter((c) => c.ai && aiResult(c) !== null);
@@ -249,6 +320,19 @@ function end() {
   const unsure = cases.filter((c) => c.ai && aiResult(c) === null).length;
   $("dAll").textContent = t("done_ai", { you: score.ai, youN: score.aiN, ok, n: judged.length, pct: Math.round((100 * ok) / judged.length) }) +
     (unsure ? t("done_unsure", { u: unsure }) : "");
+  const seedEl = $("seedInfo");
+  if (mode === "random" && roundSeed) {
+    const u = new URL(location.href);
+    u.searchParams.set("seed", roundSeed);
+    u.searchParams.delete("mode");
+    const a = document.createElement("a");
+    a.href = u.pathname + u.search;
+    a.textContent = t("seed_link");
+    seedEl.replaceChildren(t("seed_label", { seed: roundSeed }) + " · ", a);
+    seedEl.hidden = false;
+  } else {
+    seedEl.hidden = true;
+  }
   window.scrollTo(0, 0);
 }
 
@@ -277,11 +361,26 @@ function drawVoices() {
   $("dIns").textContent = s;
 }
 
-function start(m) {
+function start(m, explicitSeed = null) {
   mode = m;
-  score.n = score.you = score.ai = score.aiN = 0; score.by = {}; drawScore();
-  const pool = m === "traps" ? TRAPS.map((id) => cases.find((c) => c.id === id)).filter(Boolean) : spread(shuffle(cases.slice()));
-  queue = pool.reverse(); // pop() takes from the end
+  score.n = score.you = score.ai = score.aiN = score.peeks = 0;
+  score.cmp = { both: 0, youOnly: 0, aiOnly: 0, neither: 0 };
+  score.by = {}; drawScore();
+  let pool;
+  if (m === "traps") {
+    roundSeed = null;
+    pool = spread(TRAPS.map((id) => cases.find((c) => c.id === id)).filter(Boolean));
+  } else if (m === "all") {
+    roundSeed = null;
+    pool = spread(shuffle(cases.slice()));
+  } else {
+    const fixed = explicitSeed != null && String(explicitSeed).trim() !== "";
+    roundSeed = fixed ? String(explicitSeed).trim() : String(Math.floor(Math.random() * 900000) + 100000);
+    const rng = makeRng(roundSeed);
+    pool = pickRound(cases, rng, fixed ? [] : loadLastIds());
+    if (!fixed) saveLastIds(pool);
+  }
+  queue = pool.slice().reverse(); // pop() takes from the end
   total = queue.length;
   $("end").hidden = true; $("game").hidden = false; $("guide").hidden = false;
   next();
@@ -320,10 +419,18 @@ function tour(i = 0) {
 
 // ---------- Wiring ----------
 $("more").onclick = () => { const o = $("text").classList.toggle("open"); $("more").textContent = t(o ? "less" : "more"); };
+$("peek").onclick = async () => {
+  if (!cur || checked || busy || peeked) return;
+  peeked = true;
+  $("peek").hidden = true;
+  $("peekStrip").hidden = false;
+  await drawStrip(cur, $("peekStrip"));
+};
 $("check").onclick = check;
 $("next").onclick = next;
 $("finish").onclick = end;
-$("again").onclick = () => start("traps");
+$("again").onclick = () => start("random");
+$("traps").onclick = () => start("traps");
 $("all").onclick = () => start("all");
 $("guide").onclick = () => tour(0);
 document.addEventListener("langchange", () => {
@@ -340,13 +447,18 @@ document.addEventListener("langchange", () => {
   $("more").textContent = t($("text").classList.contains("open") ? "less" : "more");
   fillVerdict();
   if (checked) drawStrip(cur);
+  else if (peeked) drawStrip(cur, $("peekStrip"));
   const talk = document.querySelector(".tour-talk");
   if (talk) tour(Number(talk.querySelector(".steps").textContent.split("/")[0]) - 1);
 });
 
 fetch("cases.json?v=11").then((r) => r.json()).then((d) => {
   cases = d;
-  start("traps");
+  const qs = new URLSearchParams(location.search);
+  const reqMode = qs.get("mode");
+  const reqSeed = qs.get("seed");
+  if (reqMode === "traps" || reqMode === "all") start(reqMode);
+  else start("random", reqSeed);
   let seen = false;
   try { seen = localStorage.getItem("kta-tour2") === "1"; } catch {}
   if (!seen) tour(0);
