@@ -6,7 +6,7 @@
 <title data-zh="Know the Author · 看清答主是谁" data-en="Know the Author · See who wrote the answer">Know the Author · 看清答主是谁</title>
 <meta name="description" content="Know the Author：知乎浏览器插件，AI 读取答主最近 20 条回答，说出这是普通用户、专业人士，还是商家或机构的声音。" data-zh="Know the Author：知乎浏览器插件，AI 读取答主最近 20 条回答，说出这是普通用户、专业人士，还是商家或机构的声音。" data-en="Know the Author: a Zhihu browser extension. The AI reads an author's last 20 answers and tells you whose voice it is: an ordinary user, a professional, a seller or an agency.">
 <link rel="icon" href="img/hello.webp">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=16">
 <style>
   .wrap.wide, .top-in.wide { max-width: 1080px; }
   .hero h1 { word-break: keep-all; }
@@ -182,7 +182,7 @@
       <a class="btn main" href="play.html" data-zh="马上试玩（无需安装）" data-en="Try it now (no install)"></a>
       <a class="btn alt" href="#install" data-zh="下载插件 →" data-en="Download the extension →"></a>
     </div>
-    <div class="hint" data-zh="试玩「这是谁的声音？」：5 条最容易看走眼的知乎真实回答，你先猜是谁在说话，再看 AI 的判断。玩完可以挑战全部 26 个案例。" data-en="Play “Whose voice is this?”: 5 real Zhihu answers that fool most readers. Guess who is speaking, then see the AI's call. Then try all 26 cases."></div>
+    <div class="hint" data-zh="试玩「这是谁的声音？」：每轮从 26 条知乎真实回答中随机抽 5 题，你先猜是谁在说话，再看 AI 的判断。也可以挑战「困难模式」或全部 26 个案例。" data-en="Play “Whose voice is this?”: each round draws 5 random real Zhihu answers out of 26. Guess who is speaking, then see the AI's call. You can also try the Hard round or all 26 cases."></div>
     </div>
     <figure class="shot"><div class="frame"><img src="img/voices-demo.jpg?v=4" width="830" height="630" alt="问题页上的插件：统计各类作者的占比，再按类型概括「各类作者怎么说」，每条都能点回原回答" data-zh-alt="问题页上的插件：统计各类作者的占比，再按类型概括「各类作者怎么说」，每条都能点回原回答" data-en-alt="The extension on a question page: share of each author type, then what each type says, every point linking back to the original answer"><span class="beam" aria-hidden="true"></span><span class="hit" aria-hidden="true"></span></div>
       <figcaption data-zh="效果演示：测试页面，卡片内容为模拟数据" data-en="Demo on a test page; card content is mock data"></figcaption></figure>
@@ -277,7 +277,7 @@
   </section>
 </main>
 
-<script src="i18n.js?v=9"></script>
+<script src="i18n.js?v=14"></script>
 <script>
 // Scroll reveal + stat count-up; skipped when the user asks for less motion.
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
