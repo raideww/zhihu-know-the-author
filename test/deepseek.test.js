@@ -75,3 +75,28 @@ const reply = (content, status = 200) => async () => ({
   }
   console.log("deepseek tests passed");
 })();
+
+// Paid consultation (知乎付费咨询) from 10 consultations is added to the signals by code, the type stays
+{
+  const payload = (n) => ({ author: { paid_consult: n == null ? null : { consultations: n, score: 4.9 } } });
+  const raw = { type: "商家或品牌", why: "11 张商品卡片", signals: ["a", "b"], signals_en: ["A", "B"] };
+  const r = DS.withConsultFact(raw, payload(149));
+  assert.deepStrictEqual(r.signals, ["a", "b", "开通知乎付费咨询，已有 149 次"]);
+  assert.deepStrictEqual(r.signals_en, ["A", "B", "Offers Zhihu paid consultation, 149 so far"]);
+  assert.strictEqual(r.type, "商家或品牌");
+  assert.strictEqual(DS.withConsultFact(raw, payload(9)), raw);
+  assert.strictEqual(DS.withConsultFact(raw, payload(null)), raw);
+  const said = { ...raw, signals: ["开通知乎付费咨询，已有 149 次"] };
+  assert.strictEqual(DS.withConsultFact(said, payload(149)), said);
+  const full = DS.withConsultFact({ ...raw, signals: ["1", "2", "3", "4"], signals_en: ["1", "2", "3", "4"] }, payload(20));
+  assert.strictEqual(full.signals.length, 4);
+  assert.ok(full.signals[3].includes("20"));
+}
+
+// A summary point never starts with "多人推荐…": the author count is shown next to it
+{
+  const answers = [1, 2, 3].map((n) => ({ n, group: "independent", text: "耳机续航很好" }));
+  const r = DS.normalizeSummary({ independent: [{ zh: "多人推荐续航长的耳机", en: "x", src: [1, 2], quote: "耳机续航很好", basis: null }] }, answers, ["a", "b", "c"], { independent: 3 });
+  assert.strictEqual(r.independent[0].text, "续航长的耳机");
+}
+console.log("ok consult fact + point start");
