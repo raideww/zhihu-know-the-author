@@ -188,16 +188,16 @@
   </section>
 
   <section class="proof slide" id="proof"><div class="proof-in">
-    <div class="stat"><b>26</b><span data-zh="个真实知乎案例" data-en="real Zhihu cases"></span></div>
-    <div class="stat"><b>21</b><span data-zh="个 AI 准确说出是谁的声音" data-en="where the AI named the exact voice"></span></div>
-    <p data-zh="判错的 5 个都在「商家」和「机构」之间；是不是在推广，26 个全对。每个判断都附上理由和数字，你自己决定信不信。" data-en="All 5 misses mix up “seller” and “agency”; promoting or not, all 26 are right. Every call comes with its reason and numbers, so you decide whether to trust it."></p>
+    <div class="stat"><b>117</b><span data-zh="位直答引用的真实作者" data-en="real authors cited by Zhida"></span></div>
+    <div class="stat"><b>43</b><span data-zh="个卖家被 AI 识别出来（共 46 个）" data-en="of 46 sellers caught by the AI"></span></div>
+    <p data-zh="与按硬事实做的人工标注相比，AI 一致率 84%（98/117）；4 处分歧是 AI 找到了我们漏标的带货事实。每个判断都附上理由和数字，你自己决定信不信。" data-en="Against labels written from hard facts, the AI agreed on 84% (98/117); in 4 disagreements it found selling our labels had missed. Every call comes with its reason and numbers, so you decide whether to trust it."></p>
   </div></section>
 
   <section class="slide s-l">
   <h2 class="sec" data-zh="问题" data-en="The problem"></h2>
   <div class="card problem">
     <h3 data-zh="一个问题下几十个回答，你分不清谁在说话" data-en="Dozens of answers under one question, and you can't tell who is speaking"></h3>
-    <p data-zh="膝盖疼、选专业、买电脑，我们都会先上知乎看看。一个问题下有几十个回答：有亲身经历的普通人，有懂行的医生和工程师，也有诊所、商家和中介。每种声音都可能有用，但分量不同。可回答本身不会告诉你作者是谁、平时都在推什么，知乎直答引用的来源也一样。" data-en="Sore knee, choosing a major, buying a laptop: we check Zhihu first. Dozens of answers come from patients, doctors, engineers, clinics, sellers and agencies. Every voice can be useful, but they weigh differently. An answer won't tell you who wrote it or what they usually push, and neither do the sources Zhida cites."></p>
+    <p data-zh="膝盖疼、选专业、买电脑，我们都会先上知乎看看。一个问题下有几十个回答：有亲身经历的普通人，有懂行的医生和工程师，也有诊所、商家和中介。每种声音都可能有用，但分量不同。可回答本身不会告诉你作者是谁、平时都在推什么，知乎直答（AI看山）引用的来源也一样。" data-en="Sore knee, choosing a major, buying a laptop: we check Zhihu first. Dozens of answers come from patients, doctors, engineers, clinics, sellers and agencies. Every voice can be useful, but they weigh differently. An answer won't tell you who wrote it or what they usually push, and neither do the sources Zhida (now AI Kanshan) cites."></p>
     <div class="cases">
       <div><b>12 / 18</b><span data-zh="知乎直答引用的 18 位作者里，12 位有商业利益。" data-en="Of 18 authors cited by Zhida, 12 have a commercial interest."></span></div>
       <div><b>18 / 20</b><span data-zh="一位看起来是自学英语的学生，最近 20 条回答里有 18 条在推同一个网站。" data-en="A 'self-taught English learner' pushed the same website in 18 of their last 20 answers."></span></div>
@@ -216,13 +216,12 @@
     <div class="card step"><b>3</b><span data-zh="DeepSeek 根据这些证据说出这是谁的声音，并给出一句带数字的理由。问题页上 10 位作者约 1 分钟分析完。" data-en="DeepSeek turns that evidence into whose voice it is, with a one-line reason and numbers. On a question page, 10 authors take about a minute."></span></div>
   </div>
   <div class="card">
-    <div class="small" data-zh="四种声音（证据不足时显示「无法判断」）" data-en="Four voices (“Can't tell” when the evidence is thin)"></div>
+    <div class="small" data-zh="四种声音" data-en="Four voices"></div>
     <div class="types">
       <span class="t" style="background:#2f7a3e" data-zh="普通用户" data-en="Ordinary user">普通用户</span>
       <span class="t" style="background:#0f5fd6" data-zh="专业人士" data-en="Professional">专业人士</span>
       <span class="t" style="background:#a65300" data-zh="商家或品牌" data-en="Seller / brand">商家或品牌</span>
       <span class="t" style="background:#c0362c" data-zh="疑似机构" data-en="Likely an agency">疑似机构</span>
-      <span class="t" style="background:#646a73" data-zh="无法判断" data-en="Can't tell">无法判断</span>
     </div>
   </div>
 
@@ -232,11 +231,11 @@
   <h2 class="sec" data-zh="安装插件" data-en="Install the extension"></h2>
   <div class="card">
     <div class="dl"><a class="btn main big" href="know-the-author.zip" download data-zh="⬇ 下载插件 know-the-author.zip" data-en="⬇ Download know-the-author.zip"></a>
-      <div class="small" data-zh="Chrome、Edge、360 浏览器、QQ 浏览器等 Chromium 内核浏览器通用" data-en="Works in Chrome, Edge, 360 Browser, QQ Browser and other Chromium browsers"></div></div>
+      <div class="small" data-zh="已在 Chrome 和 Edge 上测试；360、QQ 等其他 Chromium 内核浏览器未测试" data-en="Tested in Chrome and Edge; other Chromium browsers (360, QQ) are untested"></div></div>
     <ol class="inst">
-      <li data-zh="解压 zip，得到文件夹 know-the-author-jury。" data-en="Unzip it; you get a know-the-author-jury folder."></li>
-      <li><span data-zh="打开浏览器的扩展管理页，并打开「开发者模式」：Chrome 输入 " data-en="Open the browser's extensions page and turn on Developer mode. Chrome: "></span><code>chrome://extensions</code><span data-zh="，Edge 输入 " data-en=", Edge: "></span><code>edge://extensions</code><span data-zh="；360 浏览器、QQ 浏览器在菜单里进入「扩展管理 / 应用中心」。" data-en="; 360 Browser and QQ Browser: open Extensions / App Center from the menu."></span></li>
-      <li data-zh="点「加载已解压的扩展程序」，选择文件夹 know-the-author-jury。" data-en="Click 'Load unpacked' and pick the know-the-author-jury folder."></li>
+      <li data-zh="解压 zip，得到文件夹 know-the-author（里面直接就是 manifest.json）。" data-en="Unzip it; you get a know-the-author folder with manifest.json directly inside."></li>
+      <li><span data-zh="Chrome：打开 " data-en="Chrome: open "></span><code>chrome://extensions</code><span data-zh="，打开右上角「开发者模式」，点「加载已解压的扩展程序」。Edge：打开 " data-en=", turn on Developer mode (top right), click 'Load unpacked'. Edge: open "></span><code>edge://extensions</code><span data-zh="，打开左侧「开发人员模式」，点「加载解压缩的扩展」。" data-en=", turn on Developer mode (left side), click 'Load unpacked'."></span></li>
+      <li data-zh="选择文件夹 know-the-author。试用期间请保持「开发者模式」开启：关闭后浏览器会停用插件。" data-en="Pick the know-the-author folder. Keep Developer mode on while you try it: switching it off disables the extension."></li>
       <li data-zh="打开任意知乎问题页，在回答下点「查看作者背景」。无需 API Key：评审版通过我们的服务器调用 DeepSeek。" data-en="Open any Zhihu question and click 'Check the author' under an answer. No API key needed: the jury build calls DeepSeek through our server."></li>
     </ol>
     <p class="small" data-zh="打不开插件？试玩页运行的是同一份插件代码，AI 结论由同一服务器提前生成。" data-en="Trouble installing? The Play page runs the same extension code; its AI verdicts were produced by the same server."></p>

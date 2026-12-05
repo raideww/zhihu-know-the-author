@@ -1,6 +1,6 @@
 # Know the Author · 知其人
 
-> When you read advice on Zhihu or Zhihu Zhida, see **who is saying it** at a glance: are they certified, does the certificate fit the question, and do they have a stake.
+> When you read advice on Zhihu or Zhihu Zhida (now AI Kanshan in the Zhihu app), see **who is saying it** at a glance: are they certified, does the certificate fit the question, and do they have a stake.
 >
 > Zhihu Hackathon S3 entry. **Not an official Zhihu product.**
 
@@ -28,6 +28,10 @@ In shopping, medical and legal questions, a wrong answer costs money or health. 
 
 Zhihu gives every certified author the same check mark. What users actually need, whether the author fits the question and whether they gain from the advice, is not on the page.
 
+**The rules require disclosure; the page doesn't show it.** China's *Online Review Activity Rules* (《网络测评活动规范》, CAC and SAMR, June 2026), Art. 3: reviewers who are commissioned, sponsored, or have an interest in the reviewed product must disclose it prominently ([Xinhua](https://www.news.cn/20260608/d07a75611643461c89963889783f8d5f/c.html)). When there is no disclosure, readers have to dig through the author's profile themselves; Know the Author does that for them and shows the evidence.
+
+**Users have asked for this.** In the repo of the popular 知乎增强 userscript, a user asked for a way to "filter out marketing accounts' answers" with hand-written keyword rules (e.g. hide authors whose bio contains 考研) ([XIU2/UserScript #431](https://github.com/XIU2/UserScript/issues/431), 2024-02-13). Keywords also hit students and doctors; we hide nothing and show the evidence instead. This is evidence of demand, not of effect.
+
 ## Solution
 
 <!-- Amir: the full overview lives in docs/idea.md; keep a 3–5 line summary here -->
@@ -38,16 +42,23 @@ A browser extension that shows **facts** about the author next to Zhihu answers,
 2. **Right field:** does the certificate's field match the question's field.
 3. **Stake:** product cards, or funnelling readers to their own WeChat, official account, clinic or law firm (judged by AI in context, not by keywords).
 
-**MVP status (2026-12-01):** the Zhihu question page part works. Every answer gets a "查看作者背景" (check the author) button: the extension reads the author's profile and last 20 answers, counts product cards, contacts, external links and repeated brands in code, then DeepSeek returns the author type (ordinary user / professional / business or brand / likely organisation / cannot tell) and a one-line reason with numbers. **Zhihu Zhida (2026-12-02):** in a Zhida answer every cited author's name gets a "背景" (background) tag, and a panel under the answer lists all cited authors (headline, followers, times cited). Clicking runs the same analysis; all tags for that author update together. "Certificate fit" and labels in search results are not built yet.
+**How this differs from other credibility tools:** they check whether *the statement* is right; we check whether *the person saying it* is selling. A content check reads the passage; Know the Author reads the author's last 20 answers for product cards, funnels and repeated brands, right on the Zhihu or Zhida page you are reading, with no copy-paste into another app. The two stack: a well-written answer can still come from someone with a stake.
+
+**Status (2026-12-05):** Zhihu question pages: every answer gets a "查看作者背景" (check the author) button, and "全部分析" (analyse all) at the top checks every author at once. The extension reads the author's profile and last 20 answers, counts product cards, contacts, external links and repeated brands in code, then DeepSeek returns the author type (ordinary user / professional / business or brand / likely organisation), a one-line reason with numbers, and whether the certificate fits the question. **Zhihu Zhida:** every cited author's name gets a "背景" (background) tag, and a panel under the answer lists all cited authors; clicking runs the same analysis. Labels in search results are not built yet.
 
 See [docs/idea.en.md](docs/idea.en.md).
 
 ## Try it
 
-1. Get the repository: `git clone https://github.com/raideww/zhihu-know-the-author.git`, or Code → Download ZIP and unzip.
-2. In Chrome / Edge / Helium open `chrome://extensions`, turn on Developer mode, click "Load unpacked" and pick the repository folder.
-3. On the extension's options page enter your own DeepSeek API key ([platform.deepseek.com](https://platform.deepseek.com)).
-4. Log in to Zhihu, open any question and click "查看作者背景" under an answer; or ask a question on [Zhida](https://zhida.zhihu.com) and click the "背景" tag next to a cited author.
+**Jury build (no API key needed):**
+
+1. Download `know-the-author.zip` from [know-the-author.pages.dev](https://know-the-author.pages.dev/#install) and unzip it; you get a `know-the-author` folder with `manifest.json` directly inside.
+2. Chrome: open `chrome://extensions`, turn on Developer mode, click "Load unpacked". Edge: open `edge://extensions`, turn on Developer mode, click "Load unpacked". Pick the `know-the-author` folder. Keep Developer mode on while you try it.
+3. Log in to Zhihu, open any question and click "查看作者背景" under an answer or "全部分析" at the top; or ask a question on [Zhida](https://zhida.zhihu.com) and click the "背景" tag next to a cited author. The jury build calls DeepSeek through our server.
+
+No install? The [Play page](https://know-the-author.pages.dev/play.html) runs the same extension code on recorded verdicts.
+
+**From source (developers):** `git clone` the repository, load the folder as in step 2, and enter your own DeepSeek API key ([platform.deepseek.com](https://platform.deepseek.com)) on the extension's options page.
 
 Development notes: [docs/dev/README.md](docs/dev/README.md).
 
@@ -59,6 +70,7 @@ Development notes: [docs/dev/README.md](docs/dev/README.md).
 | [Expert badges: medicine and law](docs/validation/02-expert-badges.en.md) | ✅ done | badges are rare, hidden in search, sometimes off-topic |
 | [MVP test: author type](docs/mvp-test.en.md) | ✅ first round done | 17 authors: commercial 6 / 6 caught, ordinary 0 / 8 mislabelled; median wait 6.7 s |
 | [MVP field test: 5 new threads](docs/validation/03-mvp-field-test.en.md) | ✅ done | 29 authors: commercial 8 / 10 caught, ordinary 1 / 18 mislabelled; median 7.5 s; 2 bugs found |
+| [Live check: 125 authors cited by Zhida](docs/validation/06-live-125.md) | ✅ done | 117 scored: 98 agree (84%), sellers 43 / 46 caught; in 4 disagreements the AI found selling our labels missed. Note: the test read the full cited answer; on Zhida the extension currently reads only the citation snippet |
 | [Accuracy and user tests](docs/validation/README.en.md#planned-tests) | thresholds fixed | — |
 
 Rule: write the threshold and "what we do if it fails" first, then run the test. Publish results either way.
@@ -81,12 +93,12 @@ The extension sends requests with the user's logged-in Zhihu account (on Zhida, 
 ## Limitations
 
 - Small samples: 6 questions and 3 searches for medicine and law; 20 shopping questions with 1 deep dive.
-- The field test covers only 29 authors; no test on real user decisions yet.
+- No test on real user decisions yet.
 - Professionals who sell their own courses or services may be labelled as promotion (1 / 18 ordinary users misjudged in the field test); the card always shows its signals and a profile link so users can check.
 - We use the Zhihu web app's internal APIs (including Zhida's non-public one); a real launch needs authorised Zhihu Open Platform APIs.
 - The MVP takes 2–16 s per author (median 6.7 s), mostly model reasoning; nothing about an author is saved: data and verdicts stay in the extension's memory for 10 minutes.
 - We cannot verify a certificate itself, only what Zhihu publicly shows.
-- "Right field" is not built yet; the "stake" judgement is tested on only 46 authors (17 + 29); larger accuracy tests are in [Validation](docs/validation/README.en.md).
+- "Right field" is judged by the AI and not validated separately; the "stake" judgement is tested on 163 authors (17 + 29 + 117), see [Validation](docs/validation/README.en.md).
 
 ## Team
 

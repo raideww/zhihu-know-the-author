@@ -75,6 +75,21 @@ const payload = KTA.buildPayload({
 });
 assert.deepStrictEqual(payload.recent_answers.map((a) => a.kind), ["回答", "文章", "回答"]);
 assert.strictEqual(payload.history_stats.articles_in_sample, 1);
+
+// #75: articles never push answers out of the sample; at least 5 articles still come along
+const mk = (n, t0, card) => Array.from({ length: n }, (_, i) => ({
+  content: card && i >= n - 4 ? '<p>好物</p><a data-draft-type="mcn-link-card" href="https://xg.zhihu.com/x">卡</a>' : `<p>答${i}</p>`,
+  question: { id: 1000 + i, title: `问题${i}` }, created_time: t0 - i
+}));
+const arts8 = { paging: { totals: 8 }, data: Array.from({ length: 8 }, (_, i) => ({ id: 50 + i, title: `文章${i}`, content: "<p>文</p>", created: 999 - i })) };
+const full = KTA.buildPayload({ token: "s", profile: { name: "卖家" }, history: { data: mk(20, 500, true) }, articles: arts8, current: null });
+assert.strictEqual(full.history_stats.answers_in_sample, 20);
+assert.strictEqual(full.history_stats.articles_in_sample, 5);
+assert.strictEqual(full.recent_answers.filter((a) => a.kind === "回答").length, 20);
+assert.strictEqual(full.history_stats.with_product_cards, 4, "all 4 carded answers stay in the sample");
+const few = KTA.buildPayload({ token: "a", profile: { name: "写手" }, history: { data: mk(2, 500, false) }, articles: arts8, current: null });
+assert.strictEqual(few.history_stats.answers_in_sample, 2);
+assert.strictEqual(few.history_stats.articles_in_sample, 8);
 assert.strictEqual(payload.history_stats.articles_total_on_profile, 1);
 assert.ok(payload.author.contacts_in_profile.length > 0);
 

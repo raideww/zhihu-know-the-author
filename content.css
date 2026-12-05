@@ -22,7 +22,8 @@
 .kta-t-biz { background: #a65300; }
 .kta-t-org { background: #c0362c; }
 .kta-t-unknown { background: #646a73; }
-.kta-conf, .kta-cached { color: #5e6675; font-size: 12px; }
+.kta-conf, .kta-cached, .kta-ai { color: #5e6675; font-size: 12px; }
+.kta-ai { border: 1px solid #ccc; border-radius: 3px; padding: 0 4px; }
 .kta-conf { display: inline-flex; align-items: center; gap: 6px; }
 .kta-bar { width: 48px; height: 4px; border-radius: 2px; background: #e8eaee; overflow: hidden; }
 .kta-bar::before { content: ""; display: block; height: 100%; width: 33%; background: #5e6675; }

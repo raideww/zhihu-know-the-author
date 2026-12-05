@@ -15,6 +15,8 @@ printf '{"proxyUrl": "%s", "proxyToken": "%s"}\n' "$URL" "$TOKEN" > "$OUT/config
 if grep -Eq "sk-[A-Za-z0-9]{20,}" "$OUT"/*.js "$OUT"/*.json; then
   echo "Refusing: a DeepSeek key (sk-...) ended up in the package" >&2; rm -rf "$OUT"; exit 1
 fi
-(cd proxy/dist && zip -qr know-the-author-jury.zip know-the-author-jury)
+# Files at the zip root, no folder inside (#74): Windows "Extract all" and macOS both unpack into a folder
+# named after the zip (know-the-author/) with manifest.json directly inside, which is what "Load unpacked" needs.
+(cd "$OUT" && zip -qr ../know-the-author-jury.zip .)
 rm -rf "$OUT"
 echo "Built $(pwd)/$OUT.zip"
