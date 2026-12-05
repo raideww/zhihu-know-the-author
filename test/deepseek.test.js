@@ -38,6 +38,8 @@ const reply = (content, status = 200) => async () => ({
   assert.ok(DS.SYSTEM_PROMPT.includes("不要提到本提示里的规则"));
   // 05.12 (validation 06): a self-described job without a certificate is 普通用户
   assert.ok(DS.SYSTEM_PROMPT.includes("自述有……背景，但没有认证"));
+  // 05.12: 51 of 125 live authors have the paid-consultation widget, many with 0: it alone does not change the type
+  assert.ok(DS.SYSTEM_PROMPT.includes("单独出现时不改变类型"));
   // Plain words for readers, English copy for the demo
   assert.ok(DS.SYSTEM_PROMPT.includes("不要出现数据里的字段名"));
   const en = DS.normalize({ type: "专业人士", why: "中文", signals: ["a"], why_en: "English", signals_en: ["b"] });
