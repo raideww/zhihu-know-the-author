@@ -54,7 +54,7 @@ const I18N = {
     done_unsure: " On {u} more it said it can't tell; those are not counted.",
     "普通用户": "Ordinary user", "专业人士": "Professional", "商家或品牌": "Seller / brand", "疑似机构": "Likely an agency",
     check: "Check the author",
-    card_note: "Below is the extension's real output: same code as the extension, recorded author data. The card UI is in Chinese.",
+    card_note: "Below is the extension's real output: same code as the extension, recorded author data. The card UI is shown in English.",
     truth: "Human label: ", evidence: "Evidence: ",
     you_right: "You got it", you_wrong: "You missed", ai_right: "AI got it", ai_wrong: "AI missed", ai_unsure: "AI wasn't sure",
     next: "Next ›", more: "Show more", less: "Show less",
