@@ -16,15 +16,16 @@ async function localConfig() {
 
 // Proxy (proxy/index.js on Alibaba Cloud FC, Hong Kong) for builds shared without a DeepSeek key:
 // config.local.json = {"proxyUrl": "https://....fcapp.run/", "proxyToken": "..."}
-async function analyzeViaProxy(payload, url, token) {
+// body: {payload} for an author verdict, {task: "summarize", items, question} for the question summary
+async function callProxy(body, url, token, timeoutMs = 40000) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 40000);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
       method: "POST",
       signal: ctrl.signal,
       headers: { "Content-Type": "application/json", "X-KTA-Token": token },
-      body: JSON.stringify({ payload })
+      body: JSON.stringify(body)
     });
     const data = await res.json().catch(() => null);
     if (!data || !data.ok) {
@@ -34,7 +35,7 @@ async function analyzeViaProxy(payload, url, token) {
       const code = err === "limit" ? "dsbusy" : ["dskey", "dsbusy", "dstimeout"].includes(err) ? err : "deepseek";
       return { ok: false, error: code, detail: `proxy ${res.status} ${err || ""}` };
     }
-    return { ok: true, result: KTA_DS.normalize(data.result) };
+    return { ok: true, result: data.result };
   } catch (e) {
     console.warn("[know-the-author] proxy error:", e);
     return { ok: false, error: e && e.name === "AbortError" ? "dstimeout" : "deepseek", detail: String((e && e.message) || e) };
@@ -43,23 +44,43 @@ async function analyzeViaProxy(payload, url, token) {
   }
 }
 
-async function analyze(payload) {
+// Key from options, else the proxy from config.local.json, else "nokey". viaKey / viaProxy return {ok, result}.
+async function withDeepSeek(viaKey, viaProxy) {
   const stored = await chrome.storage.local.get(["deepseekKey", "deepseekModel"]);
   const config = await localConfig();
   const deepseekKey = stored.deepseekKey || config.deepseekKey;
-  const deepseekModel = stored.deepseekModel;
-  if (!deepseekKey && config.proxyUrl && config.proxyToken) {
-    return analyzeViaProxy(payload, config.proxyUrl, config.proxyToken);
-  }
+  if (!deepseekKey && config.proxyUrl && config.proxyToken) return viaProxy(config.proxyUrl, config.proxyToken);
   if (!deepseekKey) return { ok: false, error: "nokey" };
   try {
-    const raw = await KTA_DS.ask(payload, deepseekKey, deepseekModel || KTA_DS.DEFAULT_MODEL);
-    return { ok: true, result: KTA_DS.normalize(raw) };
+    return { ok: true, result: await viaKey(deepseekKey, stored.deepseekModel || KTA_DS.DEFAULT_MODEL) };
   } catch (e) {
     console.warn("[know-the-author] DeepSeek error:", e);
     const code = (e && e.code) || (e && e.name === "AbortError" ? "dstimeout" : "deepseek");
     return { ok: false, error: code, detail: String((e && e.message) || e) };
   }
+}
+
+async function analyze(payload) {
+  return withDeepSeek(
+    async (key, model) => KTA_DS.normalize(await KTA_DS.ask(payload, key, model)),
+    async (url, token) => {
+      const r = await callProxy({ payload }, url, token);
+      return r.ok ? { ok: true, result: KTA_DS.normalize(r.result) } : r;
+    });
+}
+
+// Question bar: one call for what each group of checked authors says. items: [{id, type, text}], the
+// shape of KTA_DS.summarize (Ilya): points come back as {text, en, src: [item ids]}, note {text, en} | null.
+async function summarize(question, items) {
+  items = (Array.isArray(items) ? items : [])
+    .filter((it) => it && typeof it.type === "string" && typeof it.text === "string" && it.text.trim())
+    .slice(0, 50).map((it) => ({ id: it.id == null ? null : String(it.id).slice(0, 40), type: it.type, text: it.text.trim().slice(0, 500) }));
+  question = typeof question === "string" ? question.slice(0, 200) : "";
+  if (!items.length) return { ok: false, error: "deepseek", detail: "no answers to summarize" };
+  return withDeepSeek(
+    (key, model) => KTA_DS.summarize(question, items, key, model),
+    // the summary call takes up to 60 s (reasoning over 50 answers), so the proxy gets longer than a verdict
+    (url, token) => callProxy({ task: "summarize", question, items }, url, token, 75000));
 }
 
 // Zhihu API: the research runs here for all tabs. zhida.zhihu.com could not read www.zhihu.com/api/v4
@@ -132,6 +153,13 @@ chrome.runtime.onConnect.addListener((port) => {
         console.warn("[know-the-author] question answers failed", m.qid, e);
         send({ ok: false, code: (e && e.code) || "zhihu", detail: String((e && (e.detail ?? e.message)) || "") });
       }
+      if (open) port.disconnect();
+      return;
+    }
+    // Question bar: one summary of what each group of checked authors says (no Zhihu requests)
+    if (m && m.op === "summarize") {
+      const r = await summarize(m.question, m.items);
+      send(r.ok ? { ok: true, data: r.result } : { ok: false, code: r.error, detail: r.detail || "" });
       if (open) port.disconnect();
       return;
     }

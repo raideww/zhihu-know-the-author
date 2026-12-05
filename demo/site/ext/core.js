@@ -10,7 +10,7 @@
 //   remote: false   the engine itself (service worker; demo site on recorded data).
 // analyzeRaw(payload) -> {ok, result} | {ok: false, error}: the DeepSeek call (default: ask the service worker).
 // preflight(): throws a KtaError before any Zhihu request when the analysis cannot run (no key).
-function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, burst, remote = false, analyzeRaw, preflight, aiConcurrency = 6, zhihuParallel = 2 } = {}) {
+function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, burst, remote = false, analyzeRaw, summarizeRaw, preflight, aiConcurrency = 6, zhihuParallel = 2 } = {}) {
   let lang = initialLang;
   const EN = {
     "读取作者资料…": "Reading the author's profile…",
@@ -501,7 +501,8 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
     });
   }
 
-  function remoteQuestion(qid, opts = {}) {
+  // One-shot port op ({op, ...}) -> {ok, data} or {ok: false, code, detail}
+  function remoteOp(msg) {
     return new Promise((resolve, reject) => {
       let settled = false;
       const port = chrome.runtime.connect({ name: "kta:research" });
@@ -514,8 +515,25 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
       port.onDisconnect.addListener(() => {
         if (!settled) reject(new KtaError("zhihu", "service worker disconnected"));
       });
-      port.postMessage({ op: "question", qid, next: opts.next || null, limit: opts.limit, title: opts.title || "", priority: opts.priority });
+      port.postMessage(msg);
     });
+  }
+
+  function remoteQuestion(qid, opts = {}) {
+    return remoteOp({ op: "question", qid, next: opts.next || null, limit: opts.limit, title: opts.title || "", priority: opts.priority });
+  }
+
+  // Question bar summary: items [{id, type, text}] -> KTA_DS.summarize's result
+  // ({independent: [{text, en, src}], professional, interested, counts, note: {text, en} | null}).
+  // Local mode (demo, tests): opts.summarizeRaw(question, items) -> {ok, result} | {ok: false, error}.
+  function remoteSummarize(question, items) {
+    return remoteOp({ op: "summarize", question, items });
+  }
+  async function localSummarize(question, items) {
+    if (!summarizeRaw) throw new KtaError("nokey", "no summarizeRaw");
+    const r = await summarizeRaw(question, items);
+    if (!r || !r.ok) throw new KtaError((r && r.error) || "deepseek", r && r.detail);
+    return r.result;
   }
 
   // ---------- Card ----------
@@ -625,6 +643,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
     getCached: remote ? remoteCached : getCached,
     analyzeAuthor: remote ? remoteAnalyze : analyzeAuthor,
     questionAnswers: remote ? remoteQuestion : questionAnswers,
+    summarize: remote ? remoteSummarize : localSummarize,
     renderLoading, renderResult, renderError
   };
 }

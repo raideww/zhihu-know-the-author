@@ -55,6 +55,20 @@ const good = JSON.stringify({ payload: { author: { url_token: "x" } } });
   assert.ok("why_en" in tr.result && Array.isArray(tr.result.signals_en));
   assert.strictEqual((await call2({ task: "translate", ai: { why: "x".repeat(500), signals: [] } })).status, 400, "long text refused");
   assert.strictEqual((await call2({ task: "translate", ai: { why: "x", signals: "no" } })).status, 400);
+  // Summarize task (question bar): limits checked before any DeepSeek call
+  const item = (type, text = "回答") => ({ id: "1", type, text });
+  assert.strictEqual((await call2({ task: "summarize", items: [] })).status, 400, "no items");
+  assert.strictEqual((await call2({ task: "summarize", items: Array(51).fill(item("普通用户")) })).status, 400, "over 50");
+  assert.strictEqual((await call2({ task: "summarize", items: [item("普通用户", "x".repeat(601))] })).status, 400, "long text");
+  assert.strictEqual((await call2({ task: "summarize", items: [item("普通用户")], question: "x".repeat(201) })).status, 400, "long question");
+  assert.strictEqual((await call2({ task: "summarize", items: [{ type: "普通用户" }] })).status, 400, "no text");
+  if (typeof require("../deepseek.js").summarize === "function") { // KTA_DS.summarize (Ilya's branch)
+    const sum = await call2({ task: "summarize", question: "问题", items: [item("普通用户"), { id: "2", type: "商家或品牌", text: "买我的" }] });
+    assert.strictEqual(sum.status, 200);
+    assert.ok(sent.body.messages[0].content.startsWith("你是知乎问题页"), "fixed summary prompt");
+    assert.strictEqual(JSON.parse(sent.body.messages[1].content).answers.length, 2);
+    assert.ok(Array.isArray(sum.result.independent) && Array.isArray(sum.result.interested));
+  }
   console.log("proxy tests passed");
 })().catch((e) => { console.error(e); process.exit(1); });
 

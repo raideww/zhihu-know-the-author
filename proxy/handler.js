@@ -5,6 +5,7 @@
 // env:  DEEPSEEK_KEY (required), KTA_TOKEN (required), DEEPSEEK_MODEL, DAILY_LIMIT (default 300)
 // Request:  POST /  {"payload": {...}, "reasoning"?: "low"|"medium"}   header X-KTA-Token: <KTA_TOKEN>
 //           POST /  {"task": "translate", "ai": {type, why, signals}}  (demo tools: English for a verdict)
+//           POST /  {"task": "summarize", "question": "...", "items": [{id, type, text}]}  (question bar summary)
 // Response: {"ok": true, "result": {...}} or {"ok": false, "error": "..."}
 
 const KTA_PROXY = (() => {
@@ -56,6 +57,28 @@ const KTA_PROXY = (() => {
       } catch (e) {
         console.error("deepseek translate", e && e.message);
         return out(502, { ok: false, error: (e && e.code) || "deepseek" });
+      }
+    }
+
+    // Third fixed task: the question bar's summary of what each group of authors says (fixed prompt in
+    // deepseek.js). Up to 50 answer starts of 600 chars; types other than the four are dropped there.
+    if (req2.task === "summarize") {
+      const items = req2.items;
+      const okId = (id) => id == null || (typeof id === "string" && id.length <= 40) || Number.isFinite(id);
+      const okItem = (it) => it && typeof it === "object" && typeof it.type === "string" && it.type.length <= 10 &&
+        typeof it.text === "string" && it.text.length <= 600 && okId(it.id);
+      if (!Array.isArray(items) || !items.length || items.length > 50 || !items.every(okItem) ||
+          (req2.question != null && (typeof req2.question !== "string" || req2.question.length > 200))) {
+        return out(400, { ok: false, error: "bad_payload" });
+      }
+      if (overLimit(env)) return out(429, { ok: false, error: "limit" });
+      used++;
+      try {
+        return out(200, { ok: true, result: await DS.summarize(req2.question || "", items, env.DEEPSEEK_KEY, model) });
+      } catch (e) {
+        console.error("deepseek summarize", e && e.message);
+        const code = (e && e.code) || (e && e.name === "AbortError" ? "dstimeout" : "deepseek");
+        return out(502, { ok: false, error: code });
       }
     }
 
