@@ -119,9 +119,18 @@ console.log("ok rule B in prompt");
   assert.ok(s.signals_en[0].includes("promotion"));
   assert.strictEqual(s.signals_en[2], "plain");
 }
-assert.ok(DS.SYSTEM_PROMPT.includes("英文里不能出现任何汉字"));
+assert.ok(DS.SYSTEM_PROMPT.includes("英文里除了放在引号里的人名"));
 console.log("ok cap unbadged pro + scrub english");
 
 // an English signal that was all Chinese disappears instead of leaving an empty item
 assert.deepStrictEqual(DS.scrubEnglish({ why_en: "x", signals_en: ["只有中文", "ok"] }).signals_en, ["ok"]);
 console.log("ok empty scrubbed signal dropped");
+
+// names in quotes stay (Amir's A16 / A09 examples)
+{
+  const s = DS.scrubEnglish({ why_en: "x", signals_en: ["recommends the '星河' headphone brand", "lists the public account \"小明测评\" for traffic 引流", "全是中文"] });
+  assert.strictEqual(s.signals_en[0], "recommends the '星河' headphone brand");
+  assert.strictEqual(s.signals_en[1], "lists the public account \"小明测评\" for traffic promotion");
+  assert.strictEqual(s.signals_en.length, 2);
+}
+console.log("ok quoted names stay");
