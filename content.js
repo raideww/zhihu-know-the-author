@@ -355,7 +355,7 @@
     if (s.summaryAgain) { s.summaryAgain = false; runSummary(s); }
   }
 
-  const SUMMARY_BULLETS = 2;   // points shown per group card
+  const SUMMARY_BULLETS = 3;   // points shown per group card (the prompt asks for up to 3)
   const SUMMARY_SRC = 3;       // source buttons per point, then "+N"
   const SUMMARY_MID = 10;      // a first summary once this many authors are checked, the final one at the end
 
@@ -397,10 +397,18 @@
         if (read >= 2) split.push(`${label} ${total} 位`);
         continue;
       }
+      // Coverage: the points are the most common views, not all of them. Say how many authors stand behind the
+      // shown points (sum of p.n, capped at the authors read; points can share authors, hence 约), unless they
+      // already cover most of the group.
+      const shown = pts.slice(0, SUMMARY_BULLETS);
+      const base = read || total;
+      const behind = Math.min(base, shown.reduce((a, p) => a + (p.n > 0 ? p.n : (p.src || []).length), 0));
+      const cov = pts.length > SUMMARY_BULLETS || behind < 0.8 * base
+        ? h("div", { class: "kta-q-cov" }, `以上为最集中的说法（约 ${behind} / ${base} 位作者），其余观点较分散`) : null;
       cards.push(h("div", { class: `kta-q-grp kta-q-g-${g}` },
         h("h6", {}, h("span", {}, h("i", { class: `kta-dot ${cls}` }), label),
           h("span", { title: read && read < total ? `AI 读了其中 ${read} 位作者的回答` : "" }, `${read && read < total ? `${read} / ${total}` : total} 位作者`)),
-        h("ul", {}, ...pts.slice(0, SUMMARY_BULLETS).map((p) => {
+        h("ul", {}, ...shown.map((p) => {
           const src = (p.src || []).filter((id) => pos.has(id));
           // "5 位作者 · 亲身使用" (#99: n = authors behind the point, basis = what they rest on; "作者" so it is not
           // read as a mismatch with the group's "45 位作者"). "1 位作者" says nothing
@@ -411,7 +419,7 @@
             src.length ? "来源 " : null,
             ...src.slice(0, SUMMARY_SRC).map((id) => srcButton(s, id, pos.get(id))),
             src.length > SUMMARY_SRC ? h("span", {}, `+${src.length - SUMMARY_SRC}`) : null) : null);
-        }))));
+        })), cov));
     }
     if (!cards.length && !split.length) return [];
     return [h("div", { class: "kta-q-gsum" },
@@ -455,7 +463,10 @@
     // when the list has ended, what Zhihu actually listed (its count can be higher; the result line says why)
     const of = s.end ? s.items.size : Math.max(total ?? 0, s.items.size);
     const nohist = [...s.items.values()].filter((it) => it.state === "nohist").length;
-    const cover = `已查 ${checked} / ${of} 个回答${nohist ? ` · ${nohist} 个回答的作者历史读不到，可在该回答下重试` : ""}`;
+    // anonymous answers have no author to check: count them, so checked + nohist + anon + left = all
+    const anon = [...s.items.values()].filter((it) => it.state === "anon").length;
+    const cover = `已查 ${checked} / ${of} 个回答${nohist ? ` · ${nohist} 个回答的作者历史读不到，可在该回答下重试` : ""}`
+      + (anon ? ` · ${anon} 个匿名回答已跳过` : "");
     btn.hidden = s.running; // the stop button stands in for it while running
     const key = s.running ? "run" : `done:${btn.textContent}:${cover}`;
     if (el.dataset.key !== key || btn.parentNode !== el) { // rebuild only on change (MutationObserver loop)
