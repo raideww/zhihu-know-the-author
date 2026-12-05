@@ -8,7 +8,8 @@
      "加载更多" puts the rest on the page, where the cards of checked answers appear at once.
      ?noapi=1: the answer list answers 403 (anti-crawl), only the loaded answers are analyzed.
      ?stopat=2: the second list page answers 403, the first 20 are kept.
-     After the last verdict a fake AI summary (2 s) appears under the legend; ?nosum=1 makes it fail (nothing shown).
+     After the last verdict a fake AI summary (2 s) appears under the legend; ?nosum=1 makes it fail (nothing shown);
+     ?split=1: no point is shared by 2+ 普通用户, so that group gets the 说法各不相同 line instead of a card.
      ?nohist=1: the answer history of 路人甲 and 硬件工程师 cannot be read (closed profile): their cards show the error,
      the bar does not offer them again and its coverage line says so.
      ?hidden=9: Zhihu's count says 9 more answers than its list returns (folded / deleted): the result line explains. -->
@@ -37,6 +38,7 @@
   const NOAPI = new URLSearchParams(location.search).has("noapi");
   const STOPAT = Number(new URLSearchParams(location.search).get("stopat")) || 0;
   const NOSUM = new URLSearchParams(location.search).has("nosum");
+  const SPLIT = new URLSearchParams(location.search).has("split"); // the AI finds no shared point among 普通用户
   const NOHIST = new URLSearchParams(location.search).has("nohist") ? new Set(["normal1", "pro1"]) : new Set();
   const HIDDEN = Number(new URLSearchParams(location.search).get("hidden")) || 0;
   // [token, name, signature, text, product cards, AI type]
@@ -161,6 +163,7 @@
                       return { text, en: "", n: src.length, basis, src, quoted: true };
                     }) : [];
                   }
+                  if (SPLIT) data.independent = [];
                   send({ ok: true, data });
                 }
                 setTimeout(() => { open = false; D.forEach((f) => f()); }, 5);
