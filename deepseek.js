@@ -70,9 +70,99 @@ why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应�
     };
   }
 
+  // What each group of authors says under one question (question panel, after the verdicts).
+  // Groups: independent = 普通用户, professional = 专业人士, interested = 商家或品牌 / 疑似机构.
+  // Every point must cite the answers it comes from (src = the item numbers n); code drops points whose
+  // sources are missing or belong to another group, and groups with fewer than 2 authors get no points.
+  const SUMMARY_PROMPT = `你是知乎问题页的回答汇总助手。输入是同一个问题下若干回答的开头部分，每条有编号 n 和作者分组 group：
+independent（普通用户）、professional（专业人士）、interested（商家、品牌或机构）。
+任务：分别概括每一组作者在这个问题上说了什么、推荐了什么，让读者一眼看到不同的声音。
+
+规则：
+- 只写回答里明确写出的内容。不加你自己的建议、评价、常识或推断。
+- 每条要点必须注明来源编号 src（至少一个，只能用该组的编号）。只有一位作者提到的内容，要写"一位作者"。
+- 优先写多位作者共同的观点；一条要点只写一个观点，不要把不同作者的不同说法拼在一条里。
+- 不复述药物或保健品的剂量、用法，只写"有作者提到某某"。
+- 品牌、型号、价格、数字必须原样出自 src 里的回答。
+- 每组最多 3 条要点，每条不超过 40 字，英文不超过 25 个词。哪组没有回答，就返回空数组。
+- group_counts 是每组的作者数。只有 1 位作者的组最多写 1 条，并以"唯一一位"开头（英文以 "The only ..." 开头），不要写成"专业人士都认为"这类说法。
+- 不判断哪组更可信，不说谁在卖货，所有组语气一样。
+- 文字里称呼各组只用：普通用户、专业人士、品牌与机构（英文 regular users / professionals / brands and organizations），不要写 independent、interested、商家、兴趣组。
+- note：一句话说明各组在哪里一致、在哪里不同，不超过 50 字；只比较输入里出现的组，没有可比的内容就留空。
+- 每条要点和 note 同时给出通俗英文 en。
+
+以 json 格式输出：{"independent":[{"zh":"...","en":"...","src":[1,3]}],"professional":[],"interested":[],"note":{"zh":"...","en":"..."}}`;
+
+  const GROUP_OF = { "普通用户": "independent", "专业人士": "professional", "商家或品牌": "interested", "疑似机构": "interested" };
+  const GROUPS = ["independent", "professional", "interested"];
+  const SUMMARY_MAX_ITEMS = 50;
+  const SUMMARY_TEXT_CHARS = 500;
+
+  // items: [{ id, type, text }] — id = the answer id in the panel (any unique value), text = facts.text.
+  // Returns { independent: [{ text, en, src }], professional: [...], interested: [...],
+  //           counts: { independent, professional, interested }, note: { text, en } | null, dropped }.
+  // src holds the items' ids. The model sees short numbers 1..k instead of ids; code maps them back.
+  async function summarize(question, items, apiKey, model = DEFAULT_MODEL, opts = {}) {
+    const { input, ids, counts } = summaryInput(question, items);
+    if (!input.answers.length) return normalizeSummary({}, input.answers, ids, counts);
+    // the reasoning counts towards max_tokens: with 4000 seven of ten summaries were cut mid-JSON (05.12)
+    const o = { timeoutMs: 60000, maxTokens: 8000, ...opts };
+    let raw;
+    try { raw = await askOnce(SUMMARY_PROMPT, input, apiKey, model, o); } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
+      raw = await askOnce(SUMMARY_PROMPT, input, apiKey, model, o);
+    }
+    return normalizeSummary(raw, input.answers, ids, counts);
+  }
+
+  function summaryInput(question, items) {
+    const ids = [];
+    const answers = [];
+    for (const it of items || []) {
+      if (!GROUP_OF[it.type] || !it.text || answers.length >= SUMMARY_MAX_ITEMS) continue;
+      ids.push(it.id != null ? it.id : it.n);
+      answers.push({ n: answers.length + 1, group: GROUP_OF[it.type], text: String(it.text).replace(/\s+/g, " ").slice(0, SUMMARY_TEXT_CHARS) });
+    }
+    const counts = {};
+    for (const a of answers) counts[a.group] = (counts[a.group] || 0) + 1;
+    return { input: { question: String(question || "").slice(0, 100), group_counts: counts, answers }, ids, counts };
+  }
+
+  function normalizeSummary(raw, answers, ids, counts = {}) {
+    const r = raw && typeof raw === "object" ? raw : {};
+    const groupOfN = new Map(answers.map((a) => [a.n, a.group]));
+    const out = { counts: {}, note: null, dropped: 0 };
+    for (const g of GROUPS) {
+      const count = counts[g] != null ? counts[g] : answers.filter((a) => a.group === g).length;
+      const points = [];
+      for (const p of Array.isArray(r[g]) ? r[g] : []) {
+        const ns = [...new Set((Array.isArray(p && p.src) ? p.src : []).map(Number).filter((n) => groupOfN.get(n) === g))];
+        let text = p && typeof p.zh === "string" ? p.zh.slice(0, 60) : "";
+        // a group of one keeps at most one point; a point that talks of many ("都", "多位") is dropped
+        const many = count === 1 && /都|多位|大家|普遍/.test(text);
+        if (!text || !ns.length || many || points.length >= (count === 1 ? 1 : 3)) { out.dropped++; continue; }
+        let en = typeof p.en === "string" ? p.en.slice(0, 160) : "";
+        // a point from one answer must say so (the model forgot it in 7 of 73 points, 05.12)
+        if (ns.length === 1 && !/一位|唯一|一个人|1 ?位/.test(text)) {
+          text = `${count === 1 ? "唯一一位作者" : "一位作者"}：${text}`;
+          if (en && !/^(one|the only|a single)\b/i.test(en)) en = `${count === 1 ? "The only author" : "One author"}: ${en}`;
+        }
+        points.push({ text, en, src: ns.map((n) => ids[n - 1]) });
+      }
+      out[g] = points;
+      out.counts[g] = count;
+    }
+    const note = r.note && typeof r.note === "object" ? r.note : {};
+    // a comparison needs at least two groups that say something
+    if (GROUPS.filter((g) => out[g].length).length >= 2 && typeof note.zh === "string" && note.zh) {
+      out.note = { text: note.zh.slice(0, 70), en: typeof note.en === "string" ? note.en.slice(0, 180) : "" };
+    }
+    return out;
+  }
+
   async function askOnce(system, payload, apiKey, model, opts) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+    const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || TIMEOUT_MS);
     try {
       const res = await fetch("https://api.deepseek.com/chat/completions", {
         method: "POST",
@@ -87,7 +177,7 @@ why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应�
           // flash models reason first; reasoning tokens count towards max_tokens. With 2000 the reasoning
           // sometimes used it all and the content came back empty (3 of 26 cases on 2026-12-03).
           reasoning_effort: opts.reasoningEffort || "low",
-          max_tokens: 4000,
+          max_tokens: opts.maxTokens || 4000,
           response_format: { type: "json_object" },
           messages: [
             { role: "system", content: system },
@@ -124,7 +214,7 @@ why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应�
     };
   }
 
-  return { SYSTEM_PROMPT, TYPES, DEFAULT_MODEL, ask, translateVerdict, normalize };
+  return { SYSTEM_PROMPT, SUMMARY_PROMPT, TYPES, DEFAULT_MODEL, ask, translateVerdict, normalize, summarize, summaryInput, normalizeSummary };
 })();
 
 if (typeof module !== "undefined") module.exports = KTA_DS;
