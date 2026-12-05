@@ -118,11 +118,24 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
   timeout 75 s) → `{ok, data}`. Kept in memory only (`s.summary`), never stored. Failed call → no summary, panel as before.
 - **Proxy:** re-upload `proxy/dist/kta-proxy.zip` after Ilya's `deepseek.js` is merged; FC function timeout must be ≥ 70 s
   (summarize may take up to 60 s).
-- `card-contract:` classes inside `kta-q-sum`, under the legend: **`kta-q-ai`** (block; `kta-q-ai-wait` while the call runs),
-  **`kta-q-ai-head`** (`kta-ai` label "AI 总结" + line), **`kta-q-cards`**, **`kta-q-card`** + `kta-q-g-{independent,professional,interested}`,
-  **`kta-q-card-t`** (`kta-dot kta-t-*` + group name + "· N 位", or "· 32 / 72 位" when the AI read only part of the group),
-  `ul > li` (point; `title` = English), **`kta-q-src`** (links "[1]" to the source answers), **`kta-q-note`** (where groups agree or differ).
-  No styles yet: Tarlan.
+- When: a first summary once 10 authors are checked (mid-run), the final one after the last verdict. A failed call keeps
+  the earlier summary, if any; with none, nothing is shown.
+- `card-contract:` (05.12, names from Tarlan's #88 CSS and `test/panel-summary-states.html`):
+  - Headline in `kta-q-bigt`: one sentence "已查看 N 位作者。多数是普通用户（61%）。" ("多数是" only above 50%, else
+    "最多的是"; "全部是" for one type; "，还在继续" while running). `kta-q-num` is no longer used.
+  - Under the legend, **`kta-q-gsum`**: **`kta-q-ghead`** ("各类作者怎么说" + `kta-q-ai` label "AI 总结 · 仅供参考，点编号看原回答"),
+    **`kta-q-groups`** > **`kta-q-grp`** + `kta-q-g-{independent,professional,interested}` > `h6` (`kta-dot kta-t-*` + group name |
+    "N 位作者", or "32 / 72 位作者" when the AI read part of the group) + `ul > li` (max 2 points; `title` = English) with
+    `span.qs` "来源 " + up to 3 `button.kta-src` "回答 3" (answer position; click scrolls to it, or opens it off-page), then "+N".
+    **`kta-q-thin`**: "人数太少，不单独总结：品牌与机构 1 位" (groups under 2 authors get no card). **`kta-q-agree`**: "共同点：…".
+    **`kta-q-hint`** before the first summary ("再查几位作者后…") and while it is being written ("正在概括各类作者的说法…").
+    Three groups (普通用户 / 专业人士 / 品牌与机构), not five.
+  - **`kta-q-prog`** (after the first click): while running `kta-spinner` + `kta-q-pbar` (`div > i` width %, `span`
+    "正在查看作者主页 · 8/52" or "正在读取回答列表 · n/N") + the `kta-btn` disabled "分析中…"; when done the `kta-btn`
+    ("继续查下 N 个回答" / "继续读取更多回答" / "已全部分析") + `kta-q-thin` "已查 a / b 个回答". The button moves here from `kta-q-line`.
+    Spinner, not the `pc.webp` mascot: the image is Zhihu's (rights unclear) and would need `web_accessible_resources`.
+  - Old names `kta-q-ai` (block), `kta-q-ai-wait`, `kta-q-ai-head`, `kta-q-cards`, `kta-q-card`, `kta-q-card-t`, `kta-q-src`, `kta-q-note` are gone.
+  - `.qs` is styled only in `test/panel-summary-states.html` so far: it needs to move into `content.css` (Tarlan).
 - Check: `test/mock-question.html` shows a fake summary 2 s after the last verdict; `?nosum=1` makes it fail.
 
 ## Timeline

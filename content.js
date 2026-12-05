@@ -174,7 +174,7 @@
     if (!qs || qs.qid !== qid) {
       qs = { qid, items: new Map(), verdicts: new Map(), running: false, ran: false, stop: null,
         next: null, end: false, total: null, noApi: false, listRead: false, listNote: "", phase: "", runTotal: 0, runDone: 0,
-        summary: null, summaryBusy: false }; // summary: {at: item ids it was made from, data}
+        summary: null, summaryBusy: false, summaryAgain: false }; // summary: {at: item ids it was made from, data}
     }
     return qs;
   }
@@ -267,21 +267,31 @@
     return parts.join(" · ");
   }
 
-  // Who the checked authors are: one big number, a proportion bar and a legend, all types equal.
+  // "已查看 52 位作者。多数是普通用户（61%）。" One plain sentence; "多数是" only above 50%.
+  function headline(s, n, types) {
+    const total = s.verdicts.size;
+    const top = types.reduce((a, t) => (n.get(t) > n.get(a) ? t : a), types[0]);
+    const pc = Math.round((n.get(top) / total) * 100);
+    const lead = types.length === 1 ? "全部是" : n.get(top) / total > 0.5 ? "多数是" : "最多的是";
+    return [`已查看 `, h("b", {}, String(total)), ` 位作者${s.running ? "，还在继续" : ""}。${lead}`, h("b", {}, top), `（${pc}%）。`];
+  }
+
+  // Who the checked authors are: a one-sentence headline, a proportion bar and a legend, all types equal;
+  // then the AI summary of what each group says.
   function paintSummary(s, el) {
     el.hidden = !s.verdicts.size;
     if (!s.verdicts.size) return;
     const n = new Map();
     for (const t of s.verdicts.values()) n.set(t, (n.get(t) || 0) + 1);
-    // the AI summary is part of the key, or the repaint would skip it when it arrives
-    const key = `${s.verdicts.size}:${[...n].join()}:${s.summaryBusy ? "busy" : s.summary ? s.summary.at : "-"}`;
+    // the AI summary and the run state are part of the key, or the repaint would skip them when they change
+    const key = `${s.verdicts.size}:${[...n].join()}:${s.running ? "run" : ""}:${s.summaryBusy ? "busy" : s.summary ? s.summary.at : "-"}`;
     if (el.dataset.key === key) return; // rebuild only on change (MutationObserver loop)
     el.dataset.key = key;
     const types = ["普通用户", "专业人士", "商家或品牌", "疑似机构", "无法判断"].filter((t) => n.get(t));
     const cls = (t) => core.TYPE_CLASS[t] || "kta-t-unknown";
     const segs = types.map((t) => { const i = h("i", { class: cls(t), title: `${t} ${n.get(t)}` }); i.style.flex = String(n.get(t)); return i; });
     el.replaceChildren(
-      h("div", { class: "kta-q-big" }, h("span", { class: "kta-q-num" }, String(s.verdicts.size)), h("span", { class: "kta-q-bigt" }, "位作者已分析，他们是")),
+      h("div", { class: "kta-q-big" }, h("span", { class: "kta-q-bigt" }, ...headline(s, n, types))),
       h("div", { class: "kta-q-split" }, ...segs),
       h("div", { class: "kta-q-legend" }, ...types.map((t) => h("span", {}, h("i", { class: `kta-dot ${cls(t)}` }), h("b", {}, String(n.get(t))), ` ${t}`))),
       ...aiSummary(s));
@@ -324,43 +334,111 @@
     const items = summaryItems(s);
     const at = items.map((it) => it.id).join();
     if (!items.length || (s.summary && s.summary.at === at)) return; // nothing new since the last summary
+    if (s.summaryBusy) { s.summaryAgain = true; return; } // the mid-run call is still out: redo when it ends
     s.summaryBusy = true;
     paintBar();
     const title = (document.querySelector(".QuestionHeader-title") || {}).innerText || "";
     try {
       const data = await core.summarize(title, items);
       const any = data && SUMMARY_GROUPS.some(([g]) => Array.isArray(data[g]) && data[g].length);
-      s.summary = any ? { at, data } : null;
+      if (any) s.summary = { at, data };
     } catch (e) {
-      console.warn("[know-the-author] summary", e);
-      s.summary = null;
+      console.warn("[know-the-author] summary", e); // keep the earlier summary, if any; else nothing is shown
     }
     s.summaryBusy = false;
     if (qs === s) paintBar();
+    if (s.summaryAgain) { s.summaryAgain = false; runSummary(s); }
   }
 
+  const SUMMARY_BULLETS = 2;   // points shown per group card
+  const SUMMARY_SRC = 3;       // source buttons per point, then "+N"
+  const SUMMARY_MID = 10;      // a first summary once this many authors are checked, the final one at the end
+
+  // A source button: "回答 3" = the answer's position in this question (page answers, then Zhihu's ranking).
+  // Click scrolls to the answer when it is on the page, else opens it in a new tab.
+  function srcButton(s, id, pos) {
+    const b = h("button", { class: "kta-src", type: "button", title: "看原回答" }, `回答 ${pos}`);
+    b.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const box = boxOf(id);
+      const el = box && box.closest(".AnswerItem");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      else window.open(`https://www.zhihu.com/question/${s.qid}/answer/${encodeURIComponent(id)}`, "_blank", "noopener");
+    });
+    return b;
+  }
+
+  // Three groups; a group with fewer than 2 checked authors gets no card, only a mention in the kta-q-thin line.
   function aiSummary(s) {
-    if (s.summaryBusy) {
-      return [h("div", { class: "kta-q-ai kta-q-ai-wait" }, h("span", { class: "kta-ai" }, "AI 总结"), " 正在概括各类作者的说法…")];
-    }
     const d = s.summary && s.summary.data;
-    if (!d) return [];
-    const link = (id) => `https://www.zhihu.com/question/${s.qid}/answer/${encodeURIComponent(id)}`;
-    // "32 / 72 位" when the summary read only part of a group (more than SUMMARY_MAX authors checked)
+    if (!d) {
+      const hint = s.summaryBusy ? "正在概括各类作者的说法…"
+        : s.running && s.verdicts.size < SUMMARY_MID ? "再查几位作者后，这里会出现各类作者的观点总结。" : "";
+      return hint ? [h("div", { class: "kta-q-hint" }, hint)] : [];
+    }
+    const pos = new Map([...s.items.keys()].map((id, i) => [id, i + 1]));
     const all = (types) => [...s.verdicts.values()].filter((t) => types.includes(t)).length;
-    const count = (g, types) => {
-      const read = (d.counts && d.counts[g]) || 0, total = all(types);
-      return h("span", { title: read < total ? `AI 读了其中 ${read} 位作者的回答` : "" }, ` · ${read && read < total ? `${read} / ${total}` : total} 位`);
-    };
-    const cards = SUMMARY_GROUPS.filter(([g]) => Array.isArray(d[g]) && d[g].length).map(([g, label, cls, types]) =>
-      h("div", { class: `kta-q-card kta-q-g-${g}` },
-        h("div", { class: "kta-q-card-t" }, h("i", { class: `kta-dot ${cls}` }), label, count(g, types)),
-        h("ul", {}, ...d[g].map((p) => h("li", { title: p.en || "" }, p.text,
-          ...(p.src || []).slice(0, 3).map((id, i) => h("a", { class: "kta-q-src", href: link(id), target: "_blank", rel: "noopener", title: "来源回答" }, `[${i + 1}]`)))))));
-    return [h("div", { class: "kta-q-ai" },
-      h("div", { class: "kta-q-ai-head" }, h("span", { class: "kta-ai" }, "AI 总结"), " 各类作者在这个问题下怎么说"),
-      h("div", { class: "kta-q-cards" }, ...cards),
-      d.note && d.note.text ? h("div", { class: "kta-q-note" }, d.note.text) : null)];
+    const cards = [], thin = [];
+    for (const [g, label, cls, types] of SUMMARY_GROUPS) {
+      const total = all(types);
+      if (!total) continue;
+      const pts = Array.isArray(d[g]) ? d[g].filter((p) => p && p.text) : [];
+      if (total < 2) { thin.push(`${label} ${total} 位`); continue; }
+      if (!pts.length) continue; // e.g. a mid-run summary made before this group had answers
+      // "32 / 72 位作者" when the AI read only part of the group (more than SUMMARY_MAX authors checked)
+      const read = (d.counts && d.counts[g]) || 0;
+      cards.push(h("div", { class: `kta-q-grp kta-q-g-${g}` },
+        h("h6", {}, h("span", {}, h("i", { class: `kta-dot ${cls}` }), label),
+          h("span", { title: read && read < total ? `AI 读了其中 ${read} 位作者的回答` : "" }, `${read && read < total ? `${read} / ${total}` : total} 位作者`)),
+        h("ul", {}, ...pts.slice(0, SUMMARY_BULLETS).map((p) => {
+          const src = (p.src || []).filter((id) => pos.has(id));
+          return h("li", { title: p.en || "" }, p.text, src.length ? h("span", { class: "qs" }, "来源 ",
+            ...src.slice(0, SUMMARY_SRC).map((id) => srcButton(s, id, pos.get(id))),
+            src.length > SUMMARY_SRC ? h("span", {}, `+${src.length - SUMMARY_SRC}`) : null) : null);
+        }))));
+    }
+    if (!cards.length) return [];
+    return [h("div", { class: "kta-q-gsum" },
+      h("div", { class: "kta-q-ghead" }, h("span", {}, "各类作者怎么说"), h("span", { class: "kta-q-ai" }, "AI 总结 · 仅供参考，点编号看原回答")),
+      h("div", { class: "kta-q-groups" }, ...cards),
+      thin.length ? h("div", { class: "kta-q-thin" }, `人数太少，不单独总结：${thin.join("、")}`) : null,
+      d.note && d.note.text ? h("div", { class: "kta-q-agree" }, `共同点：${d.note.text}`) : null)];
+  }
+
+  // Answers the next click would check: those of the next AUTHORS_PER_CLICK authors, in list order
+  function nextClickAnswers(s) {
+    const authors = new Set();
+    let n = 0;
+    for (const [, it] of pendingItems(s)) {
+      const t = it.facts.author.url_token;
+      if (t && !authors.has(t)) { if (authors.size >= AUTHORS_PER_CLICK) continue; authors.add(t); }
+      n++;
+    }
+    return n;
+  }
+
+  // Progress row, shown once 全部分析 has been clicked: spinner + bar + step while running (the button reads
+  // "分析中…"), then the next-click button or "已全部分析" with the coverage line.
+  function paintProgress(s, el, btn, total, pending, more) {
+    el.hidden = !s.ran;
+    if (!s.ran) return;
+    const checked = [...s.items.values()].filter((it) => it.state === "done").length;
+    const step = s.phase === "list" && !s.runTotal
+      ? `正在读取回答列表 · ${s.items.size}${total ? `/${total}` : ""}`
+      : `正在查看作者主页 · ${s.runDone}/${s.runTotal}`;
+    const pc = s.runTotal ? Math.round((s.runDone / s.runTotal) * 100) : 0;
+    const of = Math.max(total ?? 0, s.items.size);
+    const key = s.running ? `run:${step}` : `done:${btn.textContent}:${checked}/${of}`;
+    if (el.dataset.key === key && btn.parentNode === el) return; // rebuild only on change (MutationObserver loop)
+    el.dataset.key = key;
+    if (s.running) {
+      const bar = h("i", {});
+      bar.style.width = `${pc}%`;
+      el.replaceChildren(h("span", { class: "kta-spinner" }),
+        h("div", { class: "kta-q-pbar" }, h("div", {}, bar), h("span", {}, step)), btn);
+    } else {
+      el.replaceChildren(btn, h("span", { class: "kta-q-thin" }, `已查 ${checked} / ${of} 个回答`));
+    }
   }
 
   // Answers not on the page yet, with a link to each: sellers and agencies by the AI, and before the AI has
@@ -399,14 +477,13 @@
     setText(bar.querySelector(".kta-q-facts"), factsLine(s));
     const btn = bar.querySelector(".kta-btn");
     btn.disabled = s.running || (!pending && !more);
-    setText(btn, s.running
-      ? (s.phase === "list" && !s.runTotal ? `读取回答列表… ${s.items.size}${total ? ` / ${total}` : ""}` : `分析中… ${s.runDone} / ${s.runTotal}`)
+    setText(btn, s.running ? "分析中…"
       : !s.ran ? ((more ? total ?? 0 : pendingAuthors(s)) > AUTHORS_PER_CLICK ? `全部分析（先查 ${AUTHORS_PER_CLICK} 位作者）`
         : !more ? `全部分析（${pending}）` : total == null ? "全部分析" : `全部分析（${total} 个回答）`)
-      : pending ? (pendingAuthors(s) > AUTHORS_PER_CLICK
-        ? `继续分析下 ${AUTHORS_PER_CLICK} 位作者（剩 ${pending} 个回答）` : `继续分析 ${pending} 个回答`)
+      : pending ? `继续查下 ${nextClickAnswers(s)} 个回答`
       : more ? "继续读取更多回答"
       : "已全部分析");
+    paintProgress(s, bar.querySelector(".kta-q-prog"), btn, total, pending, more);
     const res = bar.querySelector(".kta-q-result");
     const note = s.listNote;
     setText(res, [s.stop && core.MSG[s.stop], note].filter(Boolean).join(" · "));
@@ -516,7 +593,12 @@
         }
         started.add(id);
         s.runTotal++;
-        runs.push(runItem(s, id, it, r <= 1 ? "batchFirst" : "batch").then(() => { s.runDone++; paintBar(); }));
+        runs.push(runItem(s, id, it, r <= 1 ? "batchFirst" : "batch").then(() => {
+          s.runDone++;
+          // a first summary once SUMMARY_MID authors are checked, so the panel says something during a long run
+          if (!s.summary && !s.summaryBusy && s.verdicts.size >= SUMMARY_MID && s.runDone < s.runTotal) runSummary(s);
+          paintBar();
+        }));
       }
       paintBar();
     };
@@ -553,6 +635,7 @@
       h("div", { class: "kta-q-sum", hidden: "" }),
       h("div", { class: "kta-q-line" },
         h("span", { class: "kta-q-facts", title: "来自页面和知乎回答列表，未经 AI 判断" }), btn),
+      h("div", { class: "kta-q-prog", hidden: "" }),
       h("div", { class: "kta-q-result" }),
       h("div", { class: "kta-q-more", hidden: "" }));
     column.prepend(bar);
