@@ -65,6 +65,7 @@ async function main() {
   res.sort((x, y) => x.topic.localeCompare(y.topic));
 
   let points = 0, withMissing = 0, unmarked = 0, dropped = 0, errors = 0;
+  const lens = [];
   const md = ["# Summary check (validation 06 data)", ""];
   for (const { topic, t, s, err, ms } of res) {
     console.log(`\n${topic} — ${t.items.length} answers, ${(ms / 1000).toFixed(1)}s${err ? "  ERROR " + err : ""}`);
@@ -76,6 +77,7 @@ async function main() {
       md.push(`**${g}** (${s.counts[g]} authors)`, "");
       for (const p of s[g]) {
         points++;
+        lens.push(p.text.length);
         const c = check(p, t.items);
         if (c.missing.length) withMissing++;
         if (c.unmarked) unmarked++;
@@ -93,8 +95,9 @@ async function main() {
   }
   const line = `\n${res.length} questions, ${errors} errors, ${points} points: ${withMissing} with words not in the cited answers, ` +
     `${unmarked} single-source not marked; ${dropped} points dropped by code (bad sources or group < 2)`;
-  console.log(line);
-  md.push("---", line.trim());
+  const len = lens.length ? `\npoint length (chars): avg ${(lens.reduce((a, b) => a + b, 0) / lens.length).toFixed(1)}, max ${Math.max(...lens)}, over 24: ${lens.filter((n) => n > 24).length}` : "";
+  console.log(line + len);
+  md.push("---", line.trim() + len);
   if (opt("--out")) fs.writeFileSync(opt("--out"), md.join("\n"));
 }
 
