@@ -61,8 +61,8 @@ for (const sig of ["假烧友，华科在读本科生，偏爱古典类文学，
 }
 
 // Spec words are not brands; product names still are
-const names = KTA.extractNames("联想 ThinkBook 14+ 搭载 RTX4060，Ultra5 处理器，Pro 版 32G RAM，1T SSD，HDMI 接口，漫步者 W800NB");
-for (const bad of ["Pro", "RTX4060", "Ultra5", "RAM", "SSD", "HDMI"]) assert.ok(!names.has(bad), bad);
+const names = KTA.extractNames("联想 ThinkBook 14+ 搭载 RTX4060，Ultra5 处理器，Pro 版 32G RAM，1T SSD，HDMI 接口，漫步者 W800NB；Some people say");
+for (const bad of ["Pro", "RTX4060", "Ultra5", "RAM", "SSD", "HDMI", "Some"]) assert.ok(!names.has(bad), bad);
 for (const good of ["ThinkBook", "W800NB"]) assert.ok(names.has(good), good);
 
 // Professional licences in detail_badges survive the slice

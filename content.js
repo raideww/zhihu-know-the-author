@@ -177,7 +177,7 @@
     if (!qs || qs.qid !== qid) {
       qs = { qid, items: new Map(), verdicts: new Map(), running: false, ran: false, stop: null,
         next: null, end: false, total: null, noApi: false, listRead: false, listNote: "", phase: "", runTotal: 0, runDone: 0,
-        summary: null, summaryBusy: false, summaryAgain: false }; // summary: {at: item ids it was made from, data}
+        summary: null, summaryBusy: false, summaryAgain: false, summaryFailed: false }; // summary: {at: item ids it was made from, data}
     }
     return qs;
   }
@@ -345,7 +345,9 @@
       const data = await core.summarize(title, items);
       const any = data && SUMMARY_GROUPS.some(([g]) => Array.isArray(data[g]) && data[g].length);
       if (any) s.summary = { at, data };
+      s.summaryFailed = false;
     } catch (e) {
+      s.summaryFailed = true;
       console.warn("[know-the-author] summary", e); // keep the earlier summary, if any; else nothing is shown
     }
     s.summaryBusy = false;
@@ -417,7 +419,7 @@
       cards.length ? h("div", { class: "kta-q-groups" }, ...cards) : null,
       split.length ? h("div", { class: "kta-q-thin" }, `说法各不相同，没有两位以上一致的观点：${split.join("、")}`) : null,
       thin.length ? h("div", { class: "kta-q-thin" }, `人数太少，不单独总结：${thin.join("、")}`) : null,
-      d.note && d.note.text ? h("div", { class: "kta-q-agree" }, `共同点：${d.note.text}`) : null)];
+      d.note && d.note.text ? h("div", { class: "kta-q-agree" }, `共同点：${d.note.text.replace(/^一致[:：]\s*/, "")}`) : null)];
   }
 
   // Answers the next click would check: those of the next AUTHORS_PER_CLICK authors, in list order
@@ -606,6 +608,7 @@
     s.running = true;
     s.ran = true;
     s.stop = null;
+    s.summaryFailed = false;
     syncPage(s);
     paintBar();
     s.runTotal = 0;
@@ -629,7 +632,7 @@
           active--;
           s.runDone++;
           // a first summary once SUMMARY_MID authors are checked, so the panel says something during a long run
-          if (!s.summary && !s.summaryBusy && s.verdicts.size >= SUMMARY_MID && s.runDone < s.runTotal) runSummary(s);
+          if (!s.summary && !s.summaryBusy && !s.summaryFailed && s.verdicts.size >= SUMMARY_MID && s.runDone < s.runTotal) runSummary(s);
           pump();
           paintBar();
         }));
