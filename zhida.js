@@ -49,14 +49,11 @@
 
   const chipText = (c) => (c.innerText || "").trim();
 
-  function matches(chips, cits) {
-    if (chips.length !== cits.length) return false;
-    return cits.every((cit, i) => {
-      if (!cit.author) return true; // non-Zhihu source: the chip shows a site name
-      const t = chipText(chips[i]).replace(/…$/, "");
-      return t && (cit.author.name === t || cit.author.name.startsWith(t));
-    });
-  }
+  // Strict match first (chips and citations line up one to one). From the 3rd try on, when the answer is
+  // surely saved, a loose alignment is accepted if at least half of the cited authors found their chip (#66).
+  const LOOSE_FROM_TRY = 3;
+  const align = (chips, cits) => KTA.zhidaAlign(chips.map(chipText), cits);
+  const looseOk = (r) => r.matched > 0 && r.matched * 2 >= r.authors;
 
   // ---------- Painting ----------
   function state(token) {
@@ -191,14 +188,19 @@
     return { panel, tokens: order.map((c) => c.author.token) };
   }
 
-  function decorate(md, chips, cits) {
+  function decorate(md, chips, cits, { pairs, matched, authors }) {
     clear(md);
     const { panel, tokens } = buildPanel(cits);
+    // Authors whose chip was not found still get their row in the panel, with page facts.
+    for (const c of cits) if (c.author && !state(c.author.token).facts) state(c.author.token).facts = KTA.zhidaFacts(c);
+    if (matched < authors) {
+      panel.querySelector(".kta-z-head").after(h("div", { class: "kta-z-note" },
+        `${authors - matched} 处引用没对上页面上的标记，未加标签；作者仍在下方列表中`));
+    }
     chips.forEach((chip, i) => {
-      const a = cits[i].author;
+      const c = cits[pairs[i]];
+      const a = c && c.author;
       if (!a) return;
-      const st = state(a.token);
-      if (!st.facts) st.facts = KTA.zhidaFacts(cits[i]);
       const tag = h("button", { class: "kta-z-tag", type: "button", "data-kta-token": a.token });
       tag.addEventListener("click", (ev) => onTag(ev, panel, a.token));
       const wrap = chip.closest(".Popover") ? chip.closest(".Popover").parentElement : chip;
@@ -241,18 +243,39 @@
     try { msgs = await loadMessages(true); } catch (e) { console.warn("[know-the-author]", e); return; }
     const used = new Set();
     let retry = false;
+    const left = [];
     for (const { md, chips } of mds) {
-      const idx = msgs.findIndex((cits, i) => !used.has(i) && matches(chips, cits));
-      if (idx < 0) {
-        const n = (tries.get(md) || 0) + 1;
-        tries.set(md, n);
-        if (n < MAX_TRIES) retry = true; // the answer may not be saved yet
-        continue;
-      }
+      const idx = msgs.findIndex((cits, i) => !used.has(i) && align(chips, cits).strict);
+      if (idx < 0) { left.push({ md, chips }); continue; }
       used.add(idx);
-      decorate(md, chips, msgs[idx]);
+      decorate(md, chips, msgs[idx], align(chips, msgs[idx]));
+    }
+    for (const { md, chips } of left) {
+      const n = (tries.get(md) || 0) + 1;
+      tries.set(md, n);
+      let pick = -1, res = null;
+      if (n >= LOOSE_FROM_TRY) {
+        msgs.forEach((cits, i) => {
+          if (used.has(i)) return;
+          const r = align(chips, cits);
+          if (looseOk(r) && (!res || r.matched > res.matched)) { pick = i; res = r; }
+        });
+      }
+      if (pick >= 0) { used.add(pick); decorate(md, chips, msgs[pick], res); continue; }
+      if (n < MAX_TRIES) retry = true; // the answer may not be saved yet
+      else showMiss(md);
     }
     if (retry) setTimeout(schedule, LIST_GAP_MS);
+  }
+
+  // Given up: say so under the answer instead of leaving it blank, which reads as "nothing found".
+  function showMiss(md) {
+    const p = md.nextElementSibling;
+    if (p && p.classList.contains("kta-z-miss")) return;
+    const again = h("button", { class: "kta-link", type: "button" }, "重试");
+    const line = h("div", { class: "kta-z-panel kta-z-miss" }, "知其人：这条回答的引用没对上作者，未加标签 ", again);
+    again.addEventListener("click", () => { tries.delete(md); line.remove(); schedule(); });
+    md.after(line);
   }
 
   let timer = null;

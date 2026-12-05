@@ -62,7 +62,9 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
     unsupported: "知乎不允许插件读取这类数据",
     dskey: "DeepSeek Key 无效或余额不足",
     dsbusy: "DeepSeek 繁忙，请稍后重试",
-    dstimeout: "DeepSeek 超时，请重试"
+    dstimeout: "DeepSeek 超时，请重试",
+    login: "请先登录知乎，登录后再点一次",
+    quota: "今天的 AI 分析额度已用完：可在设置里填自己的 DeepSeek Key"
   };
 
   class KtaError extends Error {
@@ -155,6 +157,13 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
         // 10003 "请升级客户端" = a signed endpoint (e.g. /api/v4/articles/{id}), not a rate limit:
         // do not stop all requests for 15 minutes.
         if (optional || /"code"\s*:\s*10003/.test(String(res.body || ""))) throw new KtaError("unsupported", path);
+        // Logged out (checked 2026-12-05: 403 {"error":{"need_login":true,"code":40353}}): ask to log in,
+        // no 15-minute block — reading a question works without login, so a judge may click before logging in (#56).
+        // Requests already queued (全部分析) fail at once too; new clicks after logging in go through.
+        if (/"need_login"\s*:\s*true/.test(String(res.body || ""))) {
+          for (const job of queue.splice(0)) job.reject(new KtaError("login"));
+          throw new KtaError("login", path);
+        }
         await chrome.storage.local.set({ ktaBlockUntil: Date.now() + BLOCK_MS });
         throw new KtaError("blocked");
       }
@@ -187,7 +196,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
     try {
       return await zhihuFetchJson(KTA.profileUrl(token), q);
     } catch (e) {
-      if (e.code === "blocked") throw e;
+      if (e.code === "blocked" || e.code === "login") throw e;
       // Fallback: profile page initialData
       const html = await zhihuFetchJson(`/people/${encodeURIComponent(token)}`, q);
       const m = String(html).match(/<script id="js-initialData"[^>]*>([\s\S]*?)<\/script>/);
@@ -202,7 +211,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
       const history = await zhihuFetchJson(KTA.historyUrl(token, HISTORY_LIMIT), q);
       if (history && Array.isArray(history.data)) return history;
     } catch (e) {
-      if (e.code === "blocked" || e.code === "unsupported") throw e;
+      if (e.code === "blocked" || e.code === "login" || e.code === "unsupported") throw e;
     }
     throw new KtaError("history");
   }
@@ -213,7 +222,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
     try {
       return { articles: await zhihuFetchJson(KTA.articlesUrl(token, 10), { ...q, optional: true }), failed: false };
     } catch (e) {
-      if (e.code === "blocked") throw e;
+      if (e.code === "blocked" || e.code === "login") throw e;
       return { articles: null, failed: true };
     }
   }
@@ -347,7 +356,7 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
       probe.author.contacts_in_profile.length);
     const few = n < 5;
     if (!suspicious && !few) return { base: probe, failed: false };
-    const pProfile = suspicious ? fetchProfile(token, q).catch((e) => { if (e.code === "blocked") throw e; return null; }) : null;
+    const pProfile = suspicious ? fetchProfile(token, q).catch((e) => { if (e.code === "blocked" || e.code === "login") throw e; return null; }) : null;
     const pArticles = few ? fetchArticles(token, q) : Promise.resolve({ articles: null, failed: false });
     pArticles.catch(() => {});
     if (pProfile) onStep && onStep(L("读取作者资料…"));
@@ -568,14 +577,14 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
     if (!s || s.total == null) return "";
     const top = s.repeated_names && s.repeated_names[0];
     if (lang === "en") {
-      const meta = [s.articles_in_sample ? `last ${s.total} answers and articles (${s.articles_in_sample} articles)` : `last ${s.total} answers`];
+      const meta = [s.articles_in_sample ? `last ${s.total - s.articles_in_sample} answers + ${s.articles_in_sample} articles` : `last ${s.total} answers`];
       if (s.with_product_cards) meta.push(`${s.with_product_cards} with product cards`);
       if (s.with_contacts) meta.push(`${s.with_contacts} with contacts`);
       if (s.with_external_links) meta.push(`${s.with_external_links} with outside links`);
       if (top) meta.push(`"${top.name}" in ${top.count}`);
       return meta.join(" · ");
     }
-    const meta = [s.articles_in_sample ? `最近 ${s.total} 条回答和文章（文章 ${s.articles_in_sample} 篇）` : `最近 ${s.total} 条回答`];
+    const meta = [s.articles_in_sample ? `最近 ${s.total - s.articles_in_sample} 条回答 + ${s.articles_in_sample} 篇文章` : `最近 ${s.total} 条回答`];
     if (s.with_product_cards) meta.push(`${s.with_product_cards} 条带商品卡片`);
     if (s.with_contacts) meta.push(`${s.with_contacts} 条留联系方式`);
     if (s.with_external_links) meta.push(`${s.with_external_links} 条带外链`);
@@ -620,8 +629,11 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
   function renderError(box, code, retry) {
     const msg = MSG[code] || MSG.deepseek;
     const actions = [];
-    if (code === "nokey") {
+    if (code === "nokey" || code === "quota") {
       actions.push(h("button", { class: "kta-link", type: "button", onclick: () => chrome.runtime.sendMessage({ type: "kta:openOptions" }) }, "去设置"));
+    } else if (code === "login") {
+      actions.push(h("a", { class: "kta-link", href: "https://www.zhihu.com/signin", target: "_blank", rel: "noopener" }, "去登录"));
+      if (retry) actions.push(h("button", { class: "kta-link", type: "button", onclick: retry }, "重试"));
     } else if (code !== "blocked" && code !== "anon" && retry) {
       actions.push(h("button", { class: "kta-link", type: "button", onclick: retry }, "重试"));
     }

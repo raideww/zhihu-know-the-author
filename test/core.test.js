@@ -37,7 +37,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Fake Zhihu: records request order; 403 for tokens in `forbid`; `profile` adds fields to every profile;
 // `question(url)` answers /questions/ requests
-function fakeZhihu({ forbid = new Set(), profile = {}, question = null, latency = ZHIHU_MS, history = null } = {}) {
+function fakeZhihu({ forbid = new Set(), profile = {}, question = null, latency = ZHIHU_MS, history = null, body403 = "{}" } = {}) {
   const log = [];
   let active = 0;
   log.maxActive = 0;
@@ -54,7 +54,7 @@ function fakeZhihu({ forbid = new Set(), profile = {}, question = null, latency 
     log.maxActive = Math.max(log.maxActive, active);
     await sleep(latency);
     active--;
-    if (forbid.has(token)) return { status: 403, contentType: "application/json", body: "{}" };
+    if (forbid.has(token)) return { status: 403, contentType: "application/json", body: body403 };
     const body = m[2] === "answers" && history ? history(token)
       : m[2] ? { data: [], paging: { totals: 0 } } : { name: token, url_token: token, ...profile };
     return { status: 200, contentType: "application/json", body: JSON.stringify(body) };
@@ -166,6 +166,18 @@ async function main() {
     assert.strictEqual(z.log.length, 1, "nothing is sent after the 403");
     assert.ok(ms < 400, `fails fast (${ms} ms)`);
     assert.ok(chrome.store.ktaBlockUntil > Date.now());
+  }
+
+  // 5b. Logged out (403 need_login, live body 2026-12-05): "login", queued requests fail fast, no 15-minute block
+  {
+    const chrome = makeChrome();
+    const ctx = load(chrome);
+    const z = fakeZhihu({ forbid: new Set(tokens(5, "d")), body403: JSON.stringify({ error: { need_login: true, code: 40353 } }) });
+    const core = ctx.createKtaCore(z.fetchRaw, { gapMs: 200, analyzeRaw: fakeDeepSeek().analyzeRaw });
+    const out = await Promise.allSettled(tokens(5, "d").map((t) => core.analyzeAuthor(t, null, { priority: "batch" })));
+    assert.ok(out.every((r) => r.status === "rejected" && r.reason.code === "login"), "all say: log in " + JSON.stringify(out.map((r) => r.reason && [r.reason.code, r.reason.detail])));
+    assert.ok(z.log.length <= 2, `queued requests are not sent (${z.log.length})`);
+    assert.ok(!chrome.store.ktaBlockUntil, "no 15-minute block when logged out");
   }
 
   // 6. preflight (no key) fails before any Zhihu request
