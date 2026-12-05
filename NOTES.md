@@ -107,6 +107,22 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
   says 0 articles (or 0 answers) that request is answered empty in the queue, without a call or a gap: most authors cost
   2 requests (~3 s) instead of 3 (~4.5 s), so 20 authors in 全部分析 save ~30 s.
 
+## Group summary on the question panel (05.12, Tarlan's plan: Ilya → Amir → Tarlan)
+- **`KTA_DS.summarize(question, items, apiKey)`** (`deepseek.js`, Ilya, PR #85). `items: [{ id, type, text }]`, where `text` = `facts.text`
+  of the answer on this question (up to 50 items, 500 chars each). Returns
+  `{ independent: [{ text, en, src: [ids] }], professional, interested, counts: {…}, note: { text, en } | null }`.
+  Groups: 普通用户 → independent, 专业人士 → professional, 商家或品牌 / 疑似机构 → interested; 无法判断 left out.
+  `src` = the item ids, for the clickable source numbers. Code drops points whose sources are not that group's answers.
+  A group of one keeps one point marked 唯一一位, and single-answer points are marked 一位作者. Neutral group names.
+  It throws on failure → the panel shows nothing.
+- **Proxy (Amir):** task `{"task": "summarize", question, items}` → `DS.summarize(...)` + redeploy. Needed before wiring.
+- **Wiring (Amir, content.js):** call after ~10 checked authors and again at the end; keep in `s.summary`; include it in `data-key`.
+- **Cards (Tarlan, PR #83 + CSS):** count per group, 1–3 lines, the note line, "AI summary" label, source numbers.
+- **Checked** on the 10 直答 questions of validation 06 (`demo/tools/eval-summary.js`): 10/10, 73 points, 0 words outside
+  the cited answers, ~13 s per call (5–31 s).
+- Groups come from the verdicts, so a wrong verdict means a wrong group. The 专业人士 rule was tightened on 05.12
+  (branch `ilya/prompt-pro-wechat`): a stated job without a certificate is 普通用户.
+
 ## Timeline
 
 - **04.12** — concept frozen (Amir + Ilya). After that UI is not redrawn because of concept changes.
