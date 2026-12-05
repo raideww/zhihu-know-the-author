@@ -260,18 +260,28 @@
     const parts = [s.listRead
       ? `已读取 ${s.items.size} 个回答${total > s.items.size ? `（共 ${total} 个）` : ""}`
       : `本页已加载 ${s.items.size} 个回答${total > s.items.size ? `（共 ${total} 个）` : ""}`];
-    if (cards) parts.push(`${cards} 个带商品卡片`);
-    if (signs) parts.push(`${signs} 个作者签名含联系方式`);
-    if (orgs) parts.push(`${orgs} 个机构号或广告主`);
+    if (cards && !s.verdicts.size) parts.push(`${cards} 个带商品卡片`);
+    if (signs && !s.verdicts.size) parts.push(`${signs} 个作者签名含联系方式`);
+    if (orgs && !s.verdicts.size) parts.push(`${orgs} 个机构号或广告主`);
     return parts.join(" · ");
   }
 
-  function resultLine(s) {
-    if (!s.verdicts.size) return "";
+  // Who the checked authors are: one big number, a proportion bar and a legend, all types equal.
+  function paintSummary(s, el) {
+    el.hidden = !s.verdicts.size;
+    if (!s.verdicts.size) return;
     const n = new Map();
     for (const t of s.verdicts.values()) n.set(t, (n.get(t) || 0) + 1);
-    const parts = TYPE_ORDER.filter((t) => n.get(t)).map((t) => `${t} ${n.get(t)}`);
-    return `已分析 ${s.verdicts.size} 位作者：${parts.join(" · ")}`;
+    const key = `${s.verdicts.size}:${[...n].join()}`;
+    if (el.dataset.key === key) return; // rebuild only on change (MutationObserver loop)
+    el.dataset.key = key;
+    const types = ["普通用户", "专业人士", "商家或品牌", "疑似机构", "无法判断"].filter((t) => n.get(t));
+    const cls = (t) => core.TYPE_CLASS[t] || "kta-t-unknown";
+    const segs = types.map((t) => { const i = h("i", { class: cls(t), title: `${t} ${n.get(t)}` }); i.style.flex = String(n.get(t)); return i; });
+    el.replaceChildren(
+      h("div", { class: "kta-q-big" }, h("span", { class: "kta-q-num" }, String(s.verdicts.size)), h("span", { class: "kta-q-bigt" }, "位作者已分析，他们是")),
+      h("div", { class: "kta-q-split" }, ...segs),
+      h("div", { class: "kta-q-legend" }, ...types.map((t) => h("span", {}, h("i", { class: `kta-dot ${cls(t)}` }), h("b", {}, String(n.get(t))), ` ${t}`))));
   }
 
   // Answers not on the page yet, with a link to each: sellers and agencies by the AI, and before the AI has
@@ -306,6 +316,7 @@
     const pending = pendingItems(s).length;
     const total = s.total ?? pageTotal();
     const more = !s.noApi && !s.end && !(total != null && s.items.size >= total);
+    paintSummary(s, bar.querySelector(".kta-q-sum"));
     setText(bar.querySelector(".kta-q-facts"), factsLine(s));
     const btn = bar.querySelector(".kta-btn");
     btn.disabled = s.running || (!pending && !more);
@@ -319,7 +330,7 @@
       : "已全部分析");
     const res = bar.querySelector(".kta-q-result");
     const note = s.listNote;
-    setText(res, [resultLine(s), s.stop && core.MSG[s.stop], note].filter(Boolean).join(" · "));
+    setText(res, [s.stop && core.MSG[s.stop], note].filter(Boolean).join(" · "));
     res.hidden = !res.textContent;
     paintMore(s, bar.querySelector(".kta-q-more"));
   }
@@ -459,6 +470,7 @@
     const btn = h("button", { class: "kta-btn", type: "button" }, "全部分析");
     btn.addEventListener("click", (ev) => { ev.stopPropagation(); runAll(); });
     const bar = h("div", { class: "kta-q-bar", "data-qid": qid },
+      h("div", { class: "kta-q-sum", hidden: "" }),
       h("div", { class: "kta-q-line" },
         h("span", { class: "kta-q-facts", title: "来自页面和知乎回答列表，未经 AI 判断" }), btn),
       h("div", { class: "kta-q-result" }),

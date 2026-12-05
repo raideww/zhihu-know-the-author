@@ -85,3 +85,15 @@
 .kta-q-link .kta-type, .kta-q-link .kta-chip { margin: 0; padding: 0 8px; border-radius: 999px; font-size: 12px; line-height: 20px; }
 @media (prefers-reduced-motion: reduce) { .kta-q-link { transition: none; } }
 .kta-q-result:not([hidden]) + .kta-q-more { margin-top: 4px; padding-top: 6px; border-top: 0; }
+
+/* Question bar summary: who the checked authors are (all types equal). */
+.kta-q-sum { margin-bottom: 12px; }
+.kta-q-sum[hidden] { display: none; }
+.kta-q-big { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.kta-q-num { font-size: 40px; font-weight: 800; line-height: 1; letter-spacing: -.03em; background: linear-gradient(135deg, #1772f6, #4f46e5); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.kta-q-bigt { font-size: 16px; font-weight: 600; color: #121212; }
+.kta-q-split { display: flex; gap: 3px; height: 12px; margin: 12px 0 8px; }
+.kta-q-split i { display: block; border-radius: 4px; }
+.kta-q-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13.5px; color: #646a73; }
+.kta-q-legend b { color: #121212; margin-right: 2px; }
+.kta-dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; }
