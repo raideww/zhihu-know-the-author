@@ -164,3 +164,7 @@ body { background: radial-gradient(1100px 520px at 90% -8%, rgba(79,70,229,.09),
 .vr.mid { border-color: #e0a31a; background: #fff8e6; } .vr.mid b { color: #a86d00; }
 .vr.bad { border-color: var(--bad); background: #fdf0ef; } .vr.bad b { color: var(--bad); }
 .ins { margin: 14px auto 4px; max-width: 420px; font-size: 16px; font-weight: 700; line-height: 1.5; }
+.aimiss { margin: 8px 0; padding: 8px 10px; border-left: 3px solid var(--bad); background: #fdf0ef; border-radius: 6px; font-size: 13px; color: #7f1d1d; line-height: 1.5; }
+.seed-info { margin: 8px 0 0; }
+.done-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 520px) { .done-row { grid-template-columns: 1fr; } }
