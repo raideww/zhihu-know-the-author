@@ -381,15 +381,20 @@
     }
     const pos = new Map([...s.items.keys()].map((id, i) => [id, i + 1]));
     const all = (types) => [...s.verdicts.values()].filter((t) => types.includes(t)).length;
-    const cards = [], thin = [];
+    const cards = [], thin = [], split = [];
     for (const [g, label, cls, types] of SUMMARY_GROUPS) {
       const total = all(types);
       if (!total) continue;
       const pts = Array.isArray(d[g]) ? d[g].filter((p) => p && p.text) : [];
       if (total < 2) { thin.push(`${label} ${total} 位`); continue; }
-      if (!pts.length) continue; // e.g. a mid-run summary made before this group had answers
       // "32 / 72 位作者" when the AI read only part of the group (more than SUMMARY_MAX authors checked)
       const read = (d.counts && d.counts[g]) || 0;
+      if (!pts.length) {
+        // The AI read 2+ authors of this group and no point had 2 of them behind it (#99): say so instead of
+        // dropping the group. read = 0: a mid-run summary made before this group had answers, nothing to say yet.
+        if (read >= 2) split.push(`${label} ${total} 位`);
+        continue;
+      }
       cards.push(h("div", { class: `kta-q-grp kta-q-g-${g}` },
         h("h6", {}, h("span", {}, h("i", { class: `kta-dot ${cls}` }), label),
           h("span", { title: read && read < total ? `AI 读了其中 ${read} 位作者的回答` : "" }, `${read && read < total ? `${read} / ${total}` : total} 位作者`)),
@@ -405,10 +410,11 @@
             src.length > SUMMARY_SRC ? h("span", {}, `+${src.length - SUMMARY_SRC}`) : null) : null);
         }))));
     }
-    if (!cards.length) return [];
+    if (!cards.length && !split.length) return [];
     return [h("div", { class: "kta-q-gsum" },
       h("div", { class: "kta-q-ghead" }, h("span", {}, "各类作者怎么说"), h("span", { class: "kta-q-ai" }, "AI 总结 · 仅供参考，点编号看原回答")),
-      h("div", { class: "kta-q-groups" }, ...cards),
+      cards.length ? h("div", { class: "kta-q-groups" }, ...cards) : null,
+      split.length ? h("div", { class: "kta-q-thin" }, `说法各不相同，没有两位以上一致的观点：${split.join("、")}`) : null,
       thin.length ? h("div", { class: "kta-q-thin" }, `人数太少，不单独总结：${thin.join("、")}`) : null,
       d.note && d.note.text ? h("div", { class: "kta-q-agree" }, `共同点：${d.note.text}`) : null)];
   }
