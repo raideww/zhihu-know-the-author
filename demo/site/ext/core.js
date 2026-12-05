@@ -258,11 +258,8 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
 
   const getCached = async (token) => getStored(`${token}:last`);
 
-  function hasSignals(c) {
-    return !!c && ((c.card_count || 0) > 0 || (c.product_cards || []).length > 0 ||
-      (c.external_links || []).length > 0 || ((c.contacts && c.contacts.keywords) || []).length > 0 ||
-      (c.contacts_in_signature || []).length > 0);
-  }
+  // Page facts that make an author worth the profile read (shared with the light check: lib.js)
+  const hasSignals = KTA.hasSignals;
 
   // One Zhihu load per author at a time: two answers by the same author in one batch (verdicts are
   // per answer) share it. A second caller gets no step messages for the Zhihu part.
@@ -326,58 +323,22 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
   // mcn_company, business, employments, widgets); articles
   // only when the author has fewer than 5 answers (agency writers post articles). A clean author with
   // answers costs 1 request (~1.5 s) instead of 3. Follow-ups reuse the author's seq: they go next.
-  const HINT_KEYS = ["name", "headline", "is_org", "is_advertiser", "badge", "badge_v2", "org_verify_status"];
-  function cleanHint(h) {
-    if (!h || typeof h !== "object") return null;
-    const out = {};
-    for (const k of HINT_KEYS) if (h[k] != null) out[k] = h[k];
-    return out;
-  }
-
-  // A profile read can succeed and still come back without the badge the answer list showed
-  // (validation 06, A29: a lawyer's licence present in the first read, empty in the second).
-  // Badge fields and the advertiser flag the profile lacks are taken from the hint.
-  function keepHintBadge(profile, hint) {
-    const hasBadge = (o) => !!(o && ((o.badge_v2 && (o.badge_v2.detail_badges || []).length) || (o.badge || []).length));
-    const out = { ...profile };
-    if (!hasBadge(profile) && hasBadge(hint)) { out.badge = hint.badge; out.badge_v2 = hint.badge_v2; }
-    if (hint.is_advertiser && !profile.is_advertiser) out.is_advertiser = true;
-    return out;
-  }
-
-  // Paid consultation on Zhihu (知乎付费咨询, "46 次咨询 · 5.0") shows only in the profile (widgets, Ilya 05.12).
-  // A clean author offering it often has no cards and no contacts, so the light check would never see it.
-  // Fetching every profile costs ~50 extra requests per 全部分析 click (blocks came at ~100-130 in a row),
-  // so the profile is read only for authors who may offer consultations: a profession / 咨询 in the signature,
-  // a licence in badge_v2.detail_badges or another badge's text. A licensed lawyer stays 专业人士 either way
-  // (the note 提供付费咨询 is the gain); one without a licence who sells consultations becomes 商家或品牌.
-  const CONSULT_RE = /咨询|律师|律所|法律|法务|医生|医师|大夫|药师|中医|牙医|口腔|心理|治疗师|营养师|会计|税务|理财|规划师|顾问/;
-  // detail_badges also holds ordinary badges (话题下的优秀答主), so a licence counts only when its text names a profession.
-  function mayConsult(hint) {
-    const v2 = hint.badge_v2 || {};
-    const badges = [].concat(v2.detail_badges || v2.detailBadges || [], hint.badge || []);
-    const text = [hint.headline || ""].concat(badges.map((b) => (b && (b.description || b.title)) || "")).join("\n");
-    return CONSULT_RE.test(text);
-  }
+  // The decision itself (which hint fields count, when the profile or the articles are read) is in lib.js
+  // (KTA.lightPlan and its helpers), so demo/tools/live-to-payloads.js --light builds the same payloads.
+  const cleanHint = KTA.cleanHint;
 
   async function loadLight(token, onStep, prio, hint, current) {
     const q = { token, prio, seq: queueSeq++ };
     onStep && onStep(L("读取最近回答…"));
     const history = await fetchHistory(token, q);
-    const n = history.paging && history.paging.totals != null ? history.paging.totals : history.data.length;
-    const probe = KTA.buildPayload({ token, profile: hint, history, articles: null, current: null });
-    const st = probe.history_stats;
-    const suspicious = !!(hint.is_org || hint.is_advertiser || hasSignals(current) ||
-      st.with_product_cards || st.with_contacts || st.with_external_links || st.repeated_names.length ||
-      probe.author.contacts_in_profile.length || mayConsult(hint));
-    const few = n < 5;
+    const { probe, n, suspicious, few } = KTA.lightPlan({ token, hint, history, current });
     if (!suspicious && !few) return { base: probe, failed: false };
     const pProfile = suspicious ? fetchProfile(token, q).catch((e) => { if (e.code === "blocked" || e.code === "login") throw e; return null; }) : null;
     const pArticles = few ? fetchArticles(token, q) : Promise.resolve({ articles: null, failed: false });
     pArticles.catch(() => {});
     if (pProfile) onStep && onStep(L("读取作者资料…"));
     const fetched = pProfile && (await pProfile);
-    const profile = fetched ? keepHintBadge(fetched, hint) : { ...hint, answer_count: n };
+    const profile = KTA.lightProfile(fetched, hint, n);
     if (few) onStep && onStep(L("读取最近文章…"));
     const { articles, failed } = await pArticles;
     return { base: KTA.buildPayload({ token, profile, history, articles, current: null }), failed };

@@ -2,7 +2,14 @@
 // eval-live.js: [{ id, token, label, topic, reason, payload }], where payload is built by the same
 // KTA.buildPayload the extension uses (profile, 20 answers, articles, the answer 直答 cited).
 //
-//   node demo/tools/live-to-payloads.js <raw-export.json> <out.json> [--keep-disputed]
+//   node demo/tools/live-to-payloads.js <raw-export.json> <out.json> [--keep-disputed] [--light]
+//
+// --light builds each payload the way the extension's 全部分析 does for authors from a question's answer list
+// (core.js loadLight, through the same KTA.lightPlan): the hint is the list's author object, the profile is used
+// only when the light rules would read it, the articles only for authors with fewer than 5 answers. The export
+// has no list author object, so the hint is cut from the profile with KTA.cleanHint (the same fields the list
+// carries: name, headline, badge, badge_v2, is_org, is_advertiser, org_verify_status); an author entry with
+// its own "hint" uses that instead. Score it against the full payloads to see what the speed costs (#105).
 //
 // Both files hold real Zhihu tokens and names: keep them OUTSIDE the repo.
 // Labels in the export were written from hard facts before any AI verdict.
@@ -12,10 +19,11 @@ const KTA = require("../../lib.js");
 
 const [inFile, outFile] = process.argv.slice(2);
 if (!inFile || !outFile) {
-  console.error("Usage: node demo/tools/live-to-payloads.js <raw-export.json> <out.json> [--keep-disputed]");
+  console.error("Usage: node demo/tools/live-to-payloads.js <raw-export.json> <out.json> [--keep-disputed] [--light]");
   process.exit(1);
 }
 const keepDisputed = process.argv.includes("--keep-disputed");
+const light = process.argv.includes("--light");
 const raw = JSON.parse(fs.readFileSync(inFile, "utf8"));
 const LABELS = ["普通用户", "专业人士", "商家或品牌", "疑似机构"];
 
@@ -60,6 +68,23 @@ function currentFrom(a, cur, profile) {
   };
 }
 
+// The payload core.js loadLight would send: same decision (KTA.lightPlan), same profile rule (KTA.lightProfile).
+// _light records what was read, for the summary line; it is moved out of the payload before writing.
+const reads = { profile: 0, articles: 0, none: 0 };
+function lightPayload(a, current) {
+  const hint = KTA.cleanHint(a.hint || a.profile) || {};
+  const plan = KTA.lightPlan({ token: a.t, hint, history: a.answers, current });
+  let base = plan.probe;
+  if (plan.suspicious || plan.few) {
+    const profile = KTA.lightProfile(plan.suspicious ? a.profile : null, hint, plan.n);
+    base = KTA.buildPayload({ token: a.t, profile, history: a.answers, articles: plan.few ? a.articles : null, current: null });
+  }
+  if (plan.suspicious) reads.profile++;
+  if (plan.few) reads.articles++;
+  if (!plan.suspicious && !plan.few) reads.none++;
+  return { ...base, current_answer: current || null, _light: { profile: plan.suspicious, articles: plan.few } };
+}
+
 const out = [];
 let disputed = 0, noCurrent = 0;
 for (const a of raw.authors) {
@@ -69,11 +94,15 @@ for (const a of raw.authors) {
   }
   const current = currentFrom(a, a.current, a.profile);
   if (!current) noCurrent++;
-  const payload = KTA.buildPayload({ token: a.t, profile: a.profile, history: a.answers, articles: a.articles, current });
-  out.push({ id: a.id, token: a.t, label: a.label, topic: raw.questions[a.q] || String(a.q), reason: a.reason, payload });
+  const payload = light ? lightPayload(a, current)
+    : KTA.buildPayload({ token: a.t, profile: a.profile, history: a.answers, articles: a.articles, current });
+  out.push({ id: a.id, token: a.t, label: a.label, topic: raw.questions[a.q] || String(a.q), reason: a.reason, payload,
+    ...(light ? { light: payload._light } : {}) });
+  delete payload._light;
 }
 fs.writeFileSync(outFile, JSON.stringify(out));
 console.log(`${out.length} authors written (${disputed} disputed ${keepDisputed ? "kept" : "left out"}, ${noCurrent} without the cited answer)`);
 const by = {};
 for (const x of out) by[x.label] = (by[x.label] || 0) + 1;
 console.log(by);
+if (light) console.log(`light: profile read for ${reads.profile}, articles for ${reads.articles}, answers only for ${reads.none}`);

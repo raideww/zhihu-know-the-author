@@ -109,6 +109,12 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
   signature or any badge's text, licences in `badge_v2.detail_badges` included (优秀答主 there does not count). Not for everyone: +1 request per author would be
   ~120 requests per 全部分析 click (blocks came at ~100–130). Open: does `data[*].author.widgets` in the answer list
   include return it for free? Ilya to check live.
+- **Light check lives in `lib.js` now** (Amir, 05.12, #105): `KTA.lightPlan({ token, hint, history, current })` →
+  `{ probe, n, suspicious, few }` decides whether the profile / articles are read, `KTA.lightProfile(fetched, hint, n)`
+  picks the profile; helpers `cleanHint`, `hasSignals`, `keepHintBadge`, `mayConsult` moved with them. `core.js`
+  `loadLight` calls these, and so does `demo/tools/live-to-payloads.js --light`, which builds the payloads
+  全部分析 would send from the validation export (hint cut from the profile, see the tool's header). Ilya runs it
+  against 104/117 to see what the light check costs.
 - **Fewer Zhihu requests per author:** the profile now asks for `articles_count` (`lib.js` PROFILE_INCLUDE). When the profile
   says 0 articles (or 0 answers) that request is answered empty in the queue, without a call or a gap: most authors cost
   2 requests (~3 s) instead of 3 (~4.5 s), so 20 authors in 全部分析 save ~30 s.

@@ -461,10 +461,76 @@ const KTA = (() => {
     return { pairs, matched, authors, strict: false };
   }
 
+
+  // ---------- Light check (core.js loadLight; demo/tools/live-to-payloads.js --light) ----------
+  // For authors met in a question's answer list (hint = the author object from that list: name, headline,
+  // badge_v2, is_org, is_advertiser). One request, the latest 20 answers; the profile only when something looks
+  // commercial or the author may offer paid consultations (it adds description, mcn_company, business,
+  // employments, widgets); articles only when the author has fewer than 5 answers (agency writers post articles).
+  const HINT_KEYS = ["name", "headline", "is_org", "is_advertiser", "badge", "badge_v2", "org_verify_status"];
+  function cleanHint(h) {
+    if (!h || typeof h !== "object") return null;
+    const out = {};
+    for (const k of HINT_KEYS) if (h[k] != null) out[k] = h[k];
+    return out;
+  }
+
+  // Page facts that are commercial signals by themselves (cards, links, contacts)
+  function hasSignals(c) {
+    return !!c && ((c.card_count || 0) > 0 || (c.product_cards || []).length > 0 ||
+      (c.external_links || []).length > 0 || ((c.contacts && c.contacts.keywords) || []).length > 0 ||
+      (c.contacts_in_signature || []).length > 0);
+  }
+
+  // A profile read can succeed and still come back without the badge the answer list showed
+  // (validation 06, A29: a lawyer's licence present in the first read, empty in the second).
+  // Badge fields and the advertiser flag the profile lacks are taken from the hint.
+  function keepHintBadge(profile, hint) {
+    const hasBadge = (o) => !!(o && ((o.badge_v2 && (o.badge_v2.detail_badges || []).length) || (o.badge || []).length));
+    const out = { ...profile };
+    if (!hasBadge(profile) && hasBadge(hint)) { out.badge = hint.badge; out.badge_v2 = hint.badge_v2; }
+    if (hint.is_advertiser && !profile.is_advertiser) out.is_advertiser = true;
+    return out;
+  }
+
+  // Paid consultation on Zhihu (知乎付费咨询, "46 次咨询 · 5.0") shows only in the profile (widgets, Ilya 05.12).
+  // A clean author offering it often has no cards and no contacts, so the light check would never see it.
+  // Fetching every profile costs ~50 extra requests per 全部分析 click (blocks came at ~100-130 in a row),
+  // so the profile is read only for authors who may offer consultations: a profession / 咨询 in the signature,
+  // a licence in badge_v2.detail_badges or another badge's text. A licensed lawyer stays 专业人士 either way
+  // (the note 提供付费咨询 is the gain); one without a licence who sells consultations becomes 商家或品牌.
+  const CONSULT_RE = /咨询|律师|律所|法律|法务|医生|医师|大夫|药师|中医|牙医|口腔|心理|治疗师|营养师|会计|税务|理财|规划师|顾问/;
+  // detail_badges also holds ordinary badges (话题下的优秀答主), so a licence counts only when its text names a profession.
+  function mayConsult(hint) {
+    const v2 = hint.badge_v2 || {};
+    const badges = [].concat(v2.detail_badges || v2.detailBadges || [], hint.badge || []);
+    const text = [hint.headline || ""].concat(badges.map((b) => (b && (b.description || b.title)) || "")).join("\n");
+    return CONSULT_RE.test(text);
+  }
+
+  // What the light check decides once the 20 answers are in: { probe, n, suspicious, few }.
+  // probe = the payload if nothing more is read; suspicious → read the profile; few (< 5 answers) → read the articles.
+  function lightPlan({ token, hint, history, current }) {
+    const n = history && history.paging && history.paging.totals != null ? history.paging.totals : ((history && history.data) || []).length;
+    const probe = buildPayload({ token, profile: hint, history, articles: null, current: null });
+    const st = probe.history_stats;
+    const suspicious = !!(hint.is_org || hint.is_advertiser || hasSignals(current) ||
+      st.with_product_cards || st.with_contacts || st.with_external_links || st.repeated_names.length ||
+      probe.author.contacts_in_profile.length || mayConsult(hint));
+    return { probe, n, suspicious, few: n < 5 };
+  }
+
+  // The profile the light payload is built from: the one read (badge kept from the hint), or the hint itself
+  // when it was not read or the read failed
+  function lightProfile(fetched, hint, n) {
+    return fetched ? keepHintBadge(fetched, hint) : { ...hint, answer_count: n };
+  }
+
   return {
     htmlToText, short, findContacts, findProfileContacts, scanHtml, extractNames, titleTerms, summarizeHistory,
     domainOf, isExternalDomain, decodeTarget, PROFILE_INCLUDE, profileUrl, historyUrl, articlesUrl,
-    normalizeProfile, buildPayload, zhidaAnswerMessages, zhidaCitations, zhidaFacts, zhidaAlign
+    normalizeProfile, buildPayload, cleanHint, hasSignals, keepHintBadge, mayConsult, lightPlan, lightProfile,
+    zhidaAnswerMessages, zhidaCitations, zhidaFacts, zhidaAlign
   };
 })();
 
