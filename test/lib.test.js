@@ -32,6 +32,16 @@ const c = KTA.findContacts("联系电话 13812345678，邮箱 a@b.cn，加我微
 assert.ok(c.found && c.phones === 1 && c.emails === 1 && c.keywords.includes("微信"));
 assert.ok(!KTA.findContacts("今天天气不错").found);
 assert.strictEqual(KTA.isExternalDomain(KTA.domainOf("https://zhuanlan.zhihu.com/p/1")), false);
+// 2026-12-05 (validation 06): 微信 / QQ / 公众号 in an ordinary sentence is not a contact
+for (const txt of ["你给公司的领导群发一条微信，叙说自己的遭遇", "我还是微信双开，大家都知道微信是占内存的怪物",
+  "工资的微信转账记录也都算数", "飞书群、微信、私聊、会议纪要", "进了微信群也没人说话"]) {
+  assert.ok(!KTA.findContacts(txt).found, txt);
+}
+for (const txt of ["有问题加微信 abc12345", "微信：niujin123", "关注公众号【牛津学长】", "微信搜 乐鼠基地", "公众号:CC的安全岛",
+  "VX: drxg999", "欢迎私信我", "QQ 123456789", "扫码关注公众号", "公众号/小红书/抖音/微博/头条 同名"]) {
+  assert.ok(KTA.findContacts(txt).found, txt);
+}
+
 
 // ---- 2026-12-02: cases from the live test on Ilya's topics ----
 
@@ -75,6 +85,21 @@ const payload = KTA.buildPayload({
 });
 assert.deepStrictEqual(payload.recent_answers.map((a) => a.kind), ["回答", "文章", "回答"]);
 assert.strictEqual(payload.history_stats.articles_in_sample, 1);
+
+// #75: articles never push answers out of the sample; at least 5 articles still come along
+const mk = (n, t0, card) => Array.from({ length: n }, (_, i) => ({
+  content: card && i >= n - 4 ? '<p>好物</p><a data-draft-type="mcn-link-card" href="https://xg.zhihu.com/x">卡</a>' : `<p>答${i}</p>`,
+  question: { id: 1000 + i, title: `问题${i}` }, created_time: t0 - i
+}));
+const arts8 = { paging: { totals: 8 }, data: Array.from({ length: 8 }, (_, i) => ({ id: 50 + i, title: `文章${i}`, content: "<p>文</p>", created: 999 - i })) };
+const full = KTA.buildPayload({ token: "s", profile: { name: "卖家" }, history: { data: mk(20, 500, true) }, articles: arts8, current: null });
+assert.strictEqual(full.history_stats.answers_in_sample, 20);
+assert.strictEqual(full.history_stats.articles_in_sample, 5);
+assert.strictEqual(full.recent_answers.filter((a) => a.kind === "回答").length, 20);
+assert.strictEqual(full.history_stats.with_product_cards, 4, "all 4 carded answers stay in the sample");
+const few = KTA.buildPayload({ token: "a", profile: { name: "写手" }, history: { data: mk(2, 500, false) }, articles: arts8, current: null });
+assert.strictEqual(few.history_stats.answers_in_sample, 2);
+assert.strictEqual(few.history_stats.articles_in_sample, 8);
 assert.strictEqual(payload.history_stats.articles_total_on_profile, 1);
 assert.ok(payload.author.contacts_in_profile.length > 0);
 

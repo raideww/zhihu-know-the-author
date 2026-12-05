@@ -31,8 +31,8 @@ async function callProxy(body, url, token, timeoutMs = 40000) {
     if (!data || !data.ok) {
       console.warn("[know-the-author] proxy error:", res.status, data && data.error);
       const err = data && data.error;
-      // "limit" = the proxy's daily cap; dskey / dsbusy / dstimeout come from DeepSeek behind the proxy
-      const code = err === "limit" ? "dsbusy" : ["dskey", "dsbusy", "dstimeout"].includes(err) ? err : "deepseek";
+      // "limit" = the proxy's daily cap (retrying today won't help); dskey / dsbusy / dstimeout come from DeepSeek
+      const code = err === "limit" ? "quota" : ["dskey", "dsbusy", "dstimeout"].includes(err) ? err : "deepseek";
       return { ok: false, error: code, detail: `proxy ${res.status} ${err || ""}` };
     }
     return { ok: true, result: data.result };

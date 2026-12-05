@@ -5,25 +5,26 @@ const KTA_DS = (() => {
 
 类型只能是：普通用户、专业人士、商家或品牌、疑似机构。不要选其他类型。
 - 普通用户：个人，没有商业信号。
-- 专业人士：有职业认证或明确的职业背景，并且没有商业信号。
+- 专业人士：有职业认证（verification 里的认证），或简介、签名里明确写出执业资格或证书（如执业医师、律师、法律职业资格、注册会计师、持牌顾问），并且没有商业信号。
+  只是自述职业或从业年限（设计师、工长、程序员、旅行博主、银行工作、大厂经历、"从业十年"）而没有认证或证书的，选"普通用户"，why 里可以写"自述有……背景，但没有认证"。
 - 商家或品牌：自己卖货、带货，或为商品、店铺、付费服务导流的个人或账号。
 - 疑似机构：反复为同一家机构（留学中介、培训、医院、公司等）导流，或本身是机构号。
 
-判断依据：认证信息、个人简介、联系方式（微信、VX、QQ、电话、"咨询""合作""带货"）、商品卡片、外链、在多个回答或文章中反复推荐同一品牌或机构、话题是否高度集中。
+判断依据：认证信息、个人简介、联系方式（微信、VX、QQ、电话、"咨询""合作""带货"）、商品卡片、外链、在多个回答或文章中反复推荐同一品牌或机构、话题是否高度集中、是否签约 MCN 机构（mcn_company，说明有商业合作，是一个商业信号，但单独出现时 confidence 最高为 medium）。
 当前回答（current_answer）优先：如果当前回答里有商品卡片、多个购物外链，或引导加微信、私信、关注公众号，即使历史记录里没有这些，也要作为直接的商业信号写进理由。
 
 商业信号优先于专业背景。有专业背景本身不算商业利益；但只要出现以下任一情况，就选"商家或品牌"或"疑似机构"，即使作者有认证（可以在理由里写"有专业背景，但……"）：
 - 最近 20 条回答里有 4 条及以上带商品卡片；
 - 简介或签名在引流：公众号、付费咨询、私信咨询、合作联系方式；
 - 当前回答带商品卡片或购物外链，并引导私信、加微信或购买。
-例外（优先于上面三条）：持证或有明确职业背景的人，简介或签名里的付费咨询、问诊、门诊预约只针对自己专业领域，并且没有商品卡片、没有反复推荐同一品牌或机构、当前回答也没有推荐他人的课程或机构时，这不算引流，仍选"专业人士"，why 里必须写"提供付费咨询"。
-没有任何商业信号、且最近回答有 5 条及以上时：有认证或明确职业背景选"专业人士"，否则选"普通用户"。
-最近回答少于 5 条、又没有任何商业信号时：有职业认证或明确的职业背景选"专业人士"，confidence 为 medium；否则选"普通用户"，confidence 为 low，why 里写明"新用户，回答较少（只有 N 条）"。少于 5 条但有商业信号时，照常按商业信号判断。
+例外（优先于上面三条）：有职业认证或执业资格的人，简介或签名里的付费咨询、问诊、门诊预约只针对自己专业领域，并且没有商品卡片、没有反复推荐同一品牌或机构、当前回答也没有推荐他人的课程或机构时，这不算引流，仍选"专业人士"，why 里必须写"提供付费咨询"。
+没有任何商业信号、且最近回答有 5 条及以上时：有职业认证或执业资格选"专业人士"，否则选"普通用户"。
+最近回答少于 5 条、又没有任何商业信号时：有职业认证或执业资格选"专业人士"，confidence 为 medium；否则选"普通用户"，confidence 为 low，why 里写明"新用户，回答较少（只有 N 条）"。少于 5 条但有商业信号时，照常按商业信号判断。
 
 confidence 的标准：
 high：至少两个不同的硬性事实（商品卡片、签名里的合作联系方式、机构号、同一品牌反复出现、职业认证；"最近 10 条及以上回答都没有商业信号"也算一个硬性事实）一致，且最近回答不少于 10 条；
 medium：只有一个硬性事实，或事实互相矛盾，或最近回答 5–9 条；
-low：最近回答少于 5 条（有认证或职业背景的新用户除外，见上面），或只能根据文字语气等软性迹象判断。
+low：最近回答少于 5 条（有认证或执业资格的新用户除外，见上面），或只能根据文字语气等软性迹象判断。
 最近回答少于 5 条时，confidence 最高为 medium。
 数据互相矛盾时（例如有职业认证又有商业信号，或历史没有商业信号而当前回答有），仍按上面的规则选类型，confidence 最高为 medium，理由里写出互相矛盾的两个事实。
 
@@ -70,9 +71,99 @@ why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应�
     };
   }
 
+  // What each group of authors says under one question (question panel, after the verdicts).
+  // Groups: independent = 普通用户, professional = 专业人士, interested = 商家或品牌 / 疑似机构.
+  // Every point must cite the answers it comes from (src = the item numbers n); code drops points whose
+  // sources are missing or belong to another group, and groups with fewer than 2 authors get no points.
+  const SUMMARY_PROMPT = `你是知乎问题页的回答汇总助手。输入是同一个问题下若干回答的开头部分，每条有编号 n 和作者分组 group：
+independent（普通用户）、professional（专业人士）、interested（商家、品牌或机构）。
+任务：分别概括每一组作者在这个问题上说了什么、推荐了什么，让读者一眼看到不同的声音。
+
+规则：
+- 只写回答里明确写出的内容。不加你自己的建议、评价、常识或推断。
+- 每条要点必须注明来源编号 src（至少一个，只能用该组的编号）。只有一位作者提到的内容，要写"一位作者"。
+- 优先写多位作者共同的观点；一条要点只写一个观点，不要把不同作者的不同说法拼在一条里。
+- 不复述药物或保健品的剂量、用法，只写"有作者提到某某"。
+- 品牌、型号、价格、数字必须原样出自 src 里的回答。
+- 每组最多 3 条要点，每条不超过 40 字，英文不超过 25 个词。哪组没有回答，就返回空数组。
+- group_counts 是每组的作者数。只有 1 位作者的组最多写 1 条，并以"唯一一位"开头（英文以 "The only ..." 开头），不要写成"专业人士都认为"这类说法。
+- 不判断哪组更可信，不说谁在卖货，所有组语气一样。
+- 文字里称呼各组只用：普通用户、专业人士、品牌与机构（英文 regular users / professionals / brands and organizations），不要写 independent、interested、商家、兴趣组。
+- note：一句话说明各组在哪里一致、在哪里不同，不超过 50 字；只比较输入里出现的组，没有可比的内容就留空。
+- 每条要点和 note 同时给出通俗英文 en。
+
+以 json 格式输出：{"independent":[{"zh":"...","en":"...","src":[1,3]}],"professional":[],"interested":[],"note":{"zh":"...","en":"..."}}`;
+
+  const GROUP_OF = { "普通用户": "independent", "专业人士": "professional", "商家或品牌": "interested", "疑似机构": "interested" };
+  const GROUPS = ["independent", "professional", "interested"];
+  const SUMMARY_MAX_ITEMS = 50;
+  const SUMMARY_TEXT_CHARS = 500;
+
+  // items: [{ id, type, text }] — id = the answer id in the panel (any unique value), text = facts.text.
+  // Returns { independent: [{ text, en, src }], professional: [...], interested: [...],
+  //           counts: { independent, professional, interested }, note: { text, en } | null, dropped }.
+  // src holds the items' ids. The model sees short numbers 1..k instead of ids; code maps them back.
+  async function summarize(question, items, apiKey, model = DEFAULT_MODEL, opts = {}) {
+    const { input, ids, counts } = summaryInput(question, items);
+    if (!input.answers.length) return normalizeSummary({}, input.answers, ids, counts);
+    // the reasoning counts towards max_tokens: with 4000 seven of ten summaries were cut mid-JSON (05.12)
+    const o = { timeoutMs: 60000, maxTokens: 8000, ...opts };
+    let raw;
+    try { raw = await askOnce(SUMMARY_PROMPT, input, apiKey, model, o); } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
+      raw = await askOnce(SUMMARY_PROMPT, input, apiKey, model, o);
+    }
+    return normalizeSummary(raw, input.answers, ids, counts);
+  }
+
+  function summaryInput(question, items) {
+    const ids = [];
+    const answers = [];
+    for (const it of items || []) {
+      if (!GROUP_OF[it.type] || !it.text || answers.length >= SUMMARY_MAX_ITEMS) continue;
+      ids.push(it.id != null ? it.id : it.n);
+      answers.push({ n: answers.length + 1, group: GROUP_OF[it.type], text: String(it.text).replace(/\s+/g, " ").slice(0, SUMMARY_TEXT_CHARS) });
+    }
+    const counts = {};
+    for (const a of answers) counts[a.group] = (counts[a.group] || 0) + 1;
+    return { input: { question: String(question || "").slice(0, 100), group_counts: counts, answers }, ids, counts };
+  }
+
+  function normalizeSummary(raw, answers, ids, counts = {}) {
+    const r = raw && typeof raw === "object" ? raw : {};
+    const groupOfN = new Map(answers.map((a) => [a.n, a.group]));
+    const out = { counts: {}, note: null, dropped: 0 };
+    for (const g of GROUPS) {
+      const count = counts[g] != null ? counts[g] : answers.filter((a) => a.group === g).length;
+      const points = [];
+      for (const p of Array.isArray(r[g]) ? r[g] : []) {
+        const ns = [...new Set((Array.isArray(p && p.src) ? p.src : []).map(Number).filter((n) => groupOfN.get(n) === g))];
+        let text = p && typeof p.zh === "string" ? p.zh.slice(0, 60) : "";
+        // a group of one keeps at most one point; a point that talks of many ("都", "多位") is dropped
+        const many = count === 1 && /都|多位|大家|普遍/.test(text);
+        if (!text || !ns.length || many || points.length >= (count === 1 ? 1 : 3)) { out.dropped++; continue; }
+        let en = typeof p.en === "string" ? p.en.slice(0, 160) : "";
+        // a point from one answer must say so (the model forgot it in 7 of 73 points, 05.12)
+        if (ns.length === 1 && !/一位|唯一|一个人|1 ?位/.test(text)) {
+          text = `${count === 1 ? "唯一一位作者" : "一位作者"}：${text}`;
+          if (en && !/^(one|the only|a single)\b/i.test(en)) en = `${count === 1 ? "The only author" : "One author"}: ${en}`;
+        }
+        points.push({ text, en, src: ns.map((n) => ids[n - 1]) });
+      }
+      out[g] = points;
+      out.counts[g] = count;
+    }
+    const note = r.note && typeof r.note === "object" ? r.note : {};
+    // a comparison needs at least two groups that say something
+    if (GROUPS.filter((g) => out[g].length).length >= 2 && typeof note.zh === "string" && note.zh) {
+      out.note = { text: note.zh.slice(0, 70), en: typeof note.en === "string" ? note.en.slice(0, 180) : "" };
+    }
+    return out;
+  }
+
   async function askOnce(system, payload, apiKey, model, opts) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+    const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || TIMEOUT_MS);
     try {
       const res = await fetch("https://api.deepseek.com/chat/completions", {
         method: "POST",
@@ -87,7 +178,7 @@ why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应�
           // flash models reason first; reasoning tokens count towards max_tokens. With 2000 the reasoning
           // sometimes used it all and the content came back empty (3 of 26 cases on 2026-12-03).
           reasoning_effort: opts.reasoningEffort || "low",
-          max_tokens: 4000,
+          max_tokens: opts.maxTokens || 4000,
           response_format: { type: "json_object" },
           messages: [
             { role: "system", content: system },
@@ -124,7 +215,7 @@ why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应�
     };
   }
 
-  return { SYSTEM_PROMPT, TYPES, DEFAULT_MODEL, ask, translateVerdict, normalize };
+  return { SYSTEM_PROMPT, SUMMARY_PROMPT, TYPES, DEFAULT_MODEL, ask, translateVerdict, normalize, summarize, summaryInput, normalizeSummary };
 })();
 
 if (typeof module !== "undefined") module.exports = KTA_DS;

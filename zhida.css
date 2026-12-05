@@ -35,3 +35,6 @@
 .kta-z-meta { color: #5e6675; font-size: 12px; }
 .kta-z-box { margin-top: 6px; }
 .kta-z-box:empty { display: none; }
+/* #66: some citations matched no chip (note in the panel) / none matched (line under the answer) */
+.kta-z-note { color: #5e6675; font-size: 12px; margin-bottom: 4px; }
+.kta-z-panel.kta-z-miss { padding: 6px 12px; color: #5e6675; font-size: 13px; box-shadow: none; }

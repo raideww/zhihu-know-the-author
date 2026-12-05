@@ -36,11 +36,36 @@ const reply = (content, status = 200) => async () => ({
   assert.ok(DS.SYSTEM_PROMPT.includes('选"普通用户"，confidence 为 low'));
   assert.ok(DS.SYSTEM_PROMPT.includes('"最近 10 条及以上回答都没有商业信号"也算一个硬性事实'));
   assert.ok(DS.SYSTEM_PROMPT.includes("不要提到本提示里的规则"));
+  // 05.12 (validation 06): a self-described job without a certificate is 普通用户
+  assert.ok(DS.SYSTEM_PROMPT.includes("自述有……背景，但没有认证"));
   // Plain words for readers, English copy for the demo
   assert.ok(DS.SYSTEM_PROMPT.includes("不要出现数据里的字段名"));
   const en = DS.normalize({ type: "专业人士", why: "中文", signals: ["a"], why_en: "English", signals_en: ["b"] });
   assert.strictEqual(en.why_en, "English");
   assert.deepStrictEqual(en.signals_en, ["b"]);
   assert.strictEqual(DS.normalize({ type: "专业人士" }).why_en, "");
+  // summarize(): sources must belong to the group, a group of one keeps one "唯一" point, one-answer points say so
+  {
+    const items = [
+      { id: "a1", type: "普通用户", text: "x" }, { id: "a2", type: "普通用户", text: "y" },
+      { id: "p1", type: "专业人士", text: "z" }, { id: "s1", type: "商家或品牌", text: "w" }, { id: "u", type: "无法判断", text: "v" }
+    ];
+    const { input, ids, counts } = DS.summaryInput("q", items);
+    assert.strictEqual(input.answers.length, 4); // 无法判断 left out
+    const s = DS.normalizeSummary({
+      independent: [{ zh: "多位作者推荐A", src: [1, 2] }, { zh: "推荐B", en: "Recommends B", src: [2] }, { zh: "错组", src: [3] }],
+      professional: [{ zh: "专业人士都认为C", src: [3] }, { zh: "唯一一位专业人士建议D", src: [3] }],
+      interested: [{ zh: "推荐E", src: [4] }],
+      note: { zh: "不同", en: "differ" }
+    }, input.answers, ids, counts);
+    assert.deepStrictEqual(s.independent[0].src, ["a1", "a2"]);
+    assert.strictEqual(s.independent[1].text, "一位作者：推荐B");
+    assert.strictEqual(s.independent[1].en, "One author: Recommends B");
+    assert.strictEqual(s.independent.length, 2); // wrong-group source dropped
+    assert.deepStrictEqual(s.professional.map((p) => p.text), ["唯一一位专业人士建议D"]);
+    assert.deepStrictEqual(s.interested.map((p) => p.text), ["唯一一位作者：推荐E"]);
+    assert.deepStrictEqual(s.counts, { independent: 2, professional: 1, interested: 1 });
+    assert.ok(s.note && s.dropped === 2);
+  }
   console.log("deepseek tests passed");
 })();

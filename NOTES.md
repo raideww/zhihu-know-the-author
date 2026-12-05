@@ -29,7 +29,7 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
 - **Card fields** (what logic returns, what UI shows): author type, confidence, signals, "why" explanation, verdict text (plain language, EN + ZH). Adding/removing a field = commit message `card-contract: …` + line here.
 - **Markup changes:** Tarlan may restructure the card's HTML inside `content.js`/`zhida.js` only in the render part, with commit message `ui: card markup …`. Logic changes there → `logic: …`.
 - `card-contract:` **no "can't tell" verdict** (team decision, 03.12): the card shows four types. `result.type === "无法判断"` means a broken model reply: `core.js` shows the error "分析失败，请重试" with 重试 and does not cache it. A failed history load shows "作者历史没有加载出来，请重试". Fewer than 5 answers and no selling signals = 普通用户, confidence at most medium (prompt rule).
-- `card-contract:` class **`kta-voice`** (04.12, Tarlan): the card's lead line, what kind of voice the author is ("卖家视角，推荐可能偏向自家商品"). Static text per type in `core.js` (`VOICE`), no new field from logic. Confidence now reads "依据：较少 / 一般 / 充分".
+- `card-contract:` class **`kta-voice`** (04.12, Tarlan): the card's lead line, what kind of voice the author is ("有商业利益，推荐可能有偏向"; was 「卖家视角…自家商品」 until 12-05, #58). Static text per type in `core.js` (`VOICE`), no new field from logic. Confidence now reads "依据：较少 / 一般 / 充分".
 - **Where the card is actually built:** the result card itself (`renderResult`, `renderLoading`, `renderError`) is in `core.js`, shared by `content.js` and `zhida.js`. `content.js` builds the button and page chips, `zhida.js` the panel. So the render part of `core.js` is in the shared zone too.
 
 ### Contract additions not yet merged to main (from PR #4 and PR #8)
@@ -136,8 +136,23 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
     Spinner, not the `pc.webp` mascot: the image is Zhihu's (rights unclear) and would need `web_accessible_resources`.
   - **`kta-q-by`** (05.12, Tarlan's target page): first line of `kta-q-bar`, "Know the Author · 谁在回答这个问题".
   - Old names `kta-q-ai` (block), `kta-q-ai-wait`, `kta-q-ai-head`, `kta-q-cards`, `kta-q-card`, `kta-q-card-t`, `kta-q-src`, `kta-q-note` are gone.
-  - `.qs` is styled only in `test/panel-summary-states.html` so far: it needs to move into `content.css` (Tarlan).
 - Check: `test/mock-question.html` shows a fake summary 2 s after the last verdict; `?nosum=1` makes it fail.
+
+## Group summary on the question panel (05.12, Tarlan's plan: Ilya → Amir → Tarlan)
+- **`KTA_DS.summarize(question, items, apiKey)`** (`deepseek.js`, Ilya, PR #85). `items: [{ id, type, text }]`, where `text` = `facts.text`
+  of the answer on this question (up to 50 items, 500 chars each). Returns
+  `{ independent: [{ text, en, src: [ids] }], professional, interested, counts: {…}, note: { text, en } | null }`.
+  Groups: 普通用户 → independent, 专业人士 → professional, 商家或品牌 / 疑似机构 → interested; 无法判断 left out.
+  `src` = the item ids, for the clickable source numbers. Code drops points whose sources are not that group's answers.
+  A group of one keeps one point marked 唯一一位, and single-answer points are marked 一位作者. Neutral group names.
+  It throws on failure → the panel shows nothing.
+- **Proxy (Amir):** task `{"task": "summarize", question, items}` → `DS.summarize(...)` + redeploy. Needed before wiring.
+- **Wiring (Amir, content.js):** call after ~10 checked authors and again at the end; keep in `s.summary`; include it in `data-key`.
+- **Cards (Tarlan, PR #83 + CSS):** count per group, 1–3 lines, the note line, "AI summary" label, source numbers.
+- **Checked** on the 10 直答 questions of validation 06 (`demo/tools/eval-summary.js`): 10/10, 73 points, 0 words outside
+  the cited answers, ~13 s per call (5–31 s).
+- Groups come from the verdicts, so a wrong verdict means a wrong group. The 专业人士 rule was tightened on 05.12
+  (branch `ilya/prompt-pro-wechat`): a stated job without a certificate is 普通用户.
 
 ## Timeline
 

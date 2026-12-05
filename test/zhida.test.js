@@ -60,4 +60,21 @@ assert.ok(facts.contacts.keywords.includes("VX"));
 assert.ok(facts.cited_by_zhida);
 
 assert.deepStrictEqual(KTA.zhidaCitations(null), []);
+
+// #66: chips vs citations. Citations here: Alex Xu, site, anonymous (no author), Alex Xu again.
+const A = KTA.zhidaAlign;
+let r = A(["Alex Xu", "example.com", "匿名用户", "Alex…"], cits);
+assert.ok(r.strict); assert.deepStrictEqual(r.pairs, [0, -1, -1, 3]);
+// one chip more on the page than citations in the data: was "no decoration at all"
+r = A(["Alex Xu", "example.com", "广告", "匿名用户", "Alex Xu"], cits);
+assert.ok(!r.strict); assert.strictEqual(r.matched, 2); assert.deepStrictEqual(r.pairs, [0, -1, -1, -1, 3]);
+// a citation that never reached the page
+r = A(["Alex Xu", "example.com", "匿名用户"], cits);
+assert.strictEqual(r.matched, 1); assert.strictEqual(r.authors, 2);
+// a chip whose text differs: that chip is skipped, the rest still match
+r = A(["Alx", "example.com", "匿名用户", "Alex Xu"], cits);
+assert.deepStrictEqual(r.pairs, [-1, -1, -1, 3]);
+// nothing fits: no pairs
+r = A(["张三", "李四"], cits);
+assert.strictEqual(r.matched, 0);
 console.log("zhida tests passed");

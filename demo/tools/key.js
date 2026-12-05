@@ -30,14 +30,17 @@ module.exports = function deepseek() {
     return {
       via: "proxy",
       classify: (payload, reasoning) => post({ payload, reasoning }),
-      translate: (ai) => post({ task: "translate", ai: { type: ai.type, why: ai.why, signals: ai.signals } })
+      translate: (ai) => post({ task: "translate", ai: { type: ai.type, why: ai.why, signals: ai.signals } }),
+      // needs a proxy build with task "summarize" (not deployed yet)
+      summarize: (question, items) => post({ task: "summarize", question, items })
     };
   }
   if (key) {
     return {
       via: "key",
       classify: (payload, reasoning) => DS.ask(payload, key, DS.DEFAULT_MODEL, { reasoningEffort: reasoning }),
-      translate: (ai) => DS.translateVerdict(ai, key)
+      translate: (ai) => DS.translateVerdict(ai, key),
+      summarize: (question, items, reasoning) => DS.summarize(question, items, key, DS.DEFAULT_MODEL, { reasoningEffort: reasoning })
     };
   }
   console.error("No DeepSeek access: set KTA_PROXY_URL + KTA_PROXY_TOKEN (or proxyUrl / proxyToken in config.local.json)," +

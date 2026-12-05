@@ -54,11 +54,27 @@ const KTA = (() => {
     return s.length > n ? s.slice(0, n) + "…" : s;
   }
 
+  // "微信" / "QQ" / "公众号" count only in a contact context. Live test 06 (04.12): "给领导群发一条微信",
+  // "微信双开", "工资的微信转账" were read as contacts and two clean authors were called sellers.
+  // Context: an ID or ":" after the word, "搜 / 号 / 名" after it, 加 / 联系 / 私 / 扫 / 搜 / 关注 / 戳 before it,
+  // or "同名 / 全网" next to it.
+  const CONTACT_AFTER_RE = /^\s*(?:号|名|ID|id)?\s*(?:[:：]|[【「“"《]|搜|(?=[A-Za-z0-9_-]*[A-Za-z0-9])[A-Za-z0-9_-]{5,})/;
+  const CONTACT_BEFORE_RE = /(?:加|添加|联系|私|扫|搜|关注|戳|找|我的|看我)(?:我|个|一下)?(?:的)?\s*$/;
+  function contactInContext(text, m) {
+    if (m[1] === "加我" || m[1] === "私信我") return true;
+    const before = text.slice(Math.max(0, m.index - 4), m.index);
+    const after = text.slice(m.index + m[0].length, m.index + m[0].length + 24);
+    // "公众号/小红书/抖音… 同名", "全网同名": the author points to their own channels
+    const around = text.slice(Math.max(0, m.index - 6), m.index + m[0].length + 40);
+    return CONTACT_BEFORE_RE.test(before) || CONTACT_AFTER_RE.test(after) || /同名|全网/.test(around);
+  }
+
   function findContacts(text) {
     text = String(text || "");
     const keywords = new Set();
     const snippets = [];
     for (const m of text.matchAll(CONTACT_RE)) {
+      if (!contactInContext(text, m)) continue;
       keywords.add(m[1]);
       if (snippets.length < 3) {
         snippets.push(text.slice(Math.max(0, m.index - 12), m.index + m[0].length + 18).replace(/\s+/g, " "));
@@ -279,7 +295,7 @@ const KTA = (() => {
 
   /**
    * profile: raw member object; history: raw /answers response; articles: raw /articles response or null;
-   * current: page facts or null. The 20 most recent items of both kinds are summarised together.
+   * current: page facts or null. The 20 most recent answers plus recent articles (see `room`) are summarised together.
    */
   function buildPayload({ token, profile, history, articles, current }) {
     const author = normalizeProfile(profile, token);
@@ -291,14 +307,19 @@ const KTA = (() => {
       html: a.content || a.excerpt || "",
       t: a.created_time || 0
     }));
-    const arts = ((articles && articles.data) || []).slice(0, 20).map((a) => ({
+    const artsAll = ((articles && articles.data) || []).slice(0, 20).map((a) => ({
       kind: "文章",
       questionId: `p${a.id}`,
       title: a.title || "",
       html: a.content || a.excerpt || "",
       t: a.created || 0
     }));
-    const items = ans.concat(arts).sort((a, b) => b.t - a.t).slice(0, 20);
+    // Answers are never displaced: the prompt's 「最近 20 条回答里有 4 条…」 counts answers (#75; validation 06
+    // A01/A08/B56 were sellers whose carded answers were pushed out by articles). Articles fill the free slots,
+    // and at least 5 always come along, so agency authors who mostly write articles are still seen.
+    const room = Math.max(5, 20 - ans.length);
+    const arts = artsAll.sort((a, b) => b.t - a.t).slice(0, room);
+    const items = ans.concat(arts).sort((a, b) => b.t - a.t);
     const { stats, answers } = summarizeHistory(items);
     const pc = findProfileContacts(`${author.headline || ""}\n${author.description || ""}`);
     return {
@@ -306,7 +327,8 @@ const KTA = (() => {
       current_answer: current || null,
       history_stats: {
         ...stats,
-        articles_in_sample: items.filter((i) => i.kind === "文章").length,
+        answers_in_sample: ans.length,
+        articles_in_sample: arts.length,
         answers_total_on_profile: (history && history.paging && history.paging.totals) ?? null,
         articles_total_on_profile: (articles && articles.paging && articles.paging.totals) ?? null
       },
@@ -394,10 +416,48 @@ const KTA = (() => {
     };
   }
 
+  // Chip text (may end in "…") is the start of the cited author's name.
+  function chipFits(text, cit) {
+    const t = String(text || "").trim().replace(/…$/, "");
+    return !!(t && cit && cit.author && (cit.author.name === t || cit.author.name.startsWith(t)));
+  }
+
+  /**
+   * Pairs the chips of one answer (their texts, in page order) with that answer's citations.
+   * Returns { pairs, matched, authors, strict }: pairs[i] = citation index for chip i, or -1.
+   * strict: same count and every author citation fits its chip (the normal case).
+   * Otherwise chips and citations are aligned in order and a chip or citation without a partner is skipped,
+   * so one odd chip no longer leaves the whole answer undecorated (#66).
+   */
+  function zhidaAlign(texts, cits) {
+    const authors = cits.filter((c) => c.author).length;
+    if (texts.length === cits.length && cits.every((c, i) => !c.author || chipFits(texts[i], c))) {
+      return { pairs: cits.map((c, i) => (c.author ? i : -1)), matched: authors, authors, strict: true };
+    }
+    // Order-keeping alignment with the most fitting pairs; among equals, pairs nearest their own position.
+    const n = texts.length, m = cits.length;
+    const best = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        const take = chipFits(texts[i], cits[j]) ? 1000 - Math.abs(i - j) + best[i + 1][j + 1] : -1;
+        best[i][j] = Math.max(take, best[i + 1][j], best[i][j + 1]);
+      }
+    }
+    const pairs = new Array(n).fill(-1);
+    let matched = 0;
+    for (let i = 0, j = 0; i < n && j < m;) {
+      if (chipFits(texts[i], cits[j]) && best[i][j] === 1000 - Math.abs(i - j) + best[i + 1][j + 1]) {
+        pairs[i++] = j++; matched++;
+      } else if (best[i][j] === best[i + 1][j]) i++;
+      else j++;
+    }
+    return { pairs, matched, authors, strict: false };
+  }
+
   return {
     htmlToText, short, findContacts, findProfileContacts, scanHtml, extractNames, titleTerms, summarizeHistory,
     domainOf, isExternalDomain, decodeTarget, PROFILE_INCLUDE, profileUrl, historyUrl, articlesUrl,
-    normalizeProfile, buildPayload, zhidaAnswerMessages, zhidaCitations, zhidaFacts
+    normalizeProfile, buildPayload, zhidaAnswerMessages, zhidaCitations, zhidaFacts, zhidaAlign
   };
 })();
 
