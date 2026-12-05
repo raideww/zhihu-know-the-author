@@ -26,8 +26,8 @@ function makeRng(seed) {
 // Mixed on purpose: 2 pros, 1 ordinary user, 1 seller, 1 agency (includes c23 where the AI misses).
 const TRAPS = ["c24", "c25", "c17", "c21", "c23"];
 
-let cases = [], queue = [], total = 0, cur = null, pick = null, checked = false, busy = false, res = null, mode = "random", roundSeed = null;
-const score = { n: 0, you: 0, ai: 0, aiN: 0, by: {} }; // aiN: rounds where the AI decided; by: per voice {ok, n, as: {wrong pick: count}}
+let cases = [], queue = [], total = 0, cur = null, pick = null, checked = false, busy = false, res = null, peeked = false, mode = "random", roundSeed = null;
+const score = { n: 0, you: 0, ai: 0, aiN: 0, peeks: 0, cmp: { both: 0, youOnly: 0, aiOnly: 0, neither: 0 }, by: {} }; // aiN: rounds where the AI decided; by: per voice {ok, n, as: {wrong pick: count}}
 const strips = {}; // case id -> Promise<strip data>
 
 const shuffle = (a, rng = Math.random) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -81,7 +81,7 @@ function drawProg() {
 }
 
 function show(c) {
-  cur = c; pick = null; checked = false; busy = false; res = null;
+  cur = c; pick = null; checked = false; busy = false; res = null; peeked = false;
   Sandbox.play(c);
   drawProg();
   $("topic").textContent = t(c.topic);
@@ -102,6 +102,10 @@ function show(c) {
   $("verdict").classList.remove("on");
   $("box").replaceChildren();
   $("strip").replaceChildren();
+  $("peekStrip").replaceChildren();
+  $("peekStrip").hidden = true;
+  $("peek").hidden = false;
+  $("peek").disabled = false;
   $("check").disabled = false;
   $("thinking").hidden = true;
   window.scrollTo(0, 0);
@@ -149,10 +153,17 @@ function count(c, x) {
   const youOk = x === c.label;
   const aiOk = aiResult(c);
   score.n++; score.you += youOk;
+  if (peeked) score.peeks++;
   const by = score.by[c.label] = score.by[c.label] || { ok: 0, n: 0, as: {} };
   by.n++; by.ok += youOk;
   if (!youOk) by.as[x] = (by.as[x] || 0) + 1;
-  if (aiOk !== null) { score.aiN++; score.ai += aiOk; }
+  if (aiOk !== null) {
+    score.aiN++; score.ai += aiOk;
+    if (youOk && aiOk) score.cmp.both++;
+    else if (youOk && !aiOk) score.cmp.youOnly++;
+    else if (!youOk && aiOk) score.cmp.aiOnly++;
+    else score.cmp.neither++;
+  }
   return { youOk, aiOk };
 }
 
@@ -173,6 +184,8 @@ async function check() {
     return;
   }
   checked = true;
+  $("peek").hidden = true;
+  $("peekStrip").hidden = true;
   res = count(c, pick);
   drawScore();
   document.querySelectorAll(".opt").forEach((b) => {
@@ -232,11 +245,10 @@ function loadStrip(id) {
   return strips[id];
 }
 
-async function drawStrip(c) {
+async function drawStrip(c, root = $("strip")) {
   let s;
   try { s = await loadStrip(c.id); } catch { return; }
   if (cur !== c) return;
-  const root = $("strip");
   const head = document.createElement("div");
   head.className = "strip-h";
   head.textContent = t("strip_title", { n: s.cells.length });
@@ -287,6 +299,20 @@ function end() {
   const key = score.n < total ? "done_partial" : mode === "traps" ? "done_traps" : mode === "random" ? "done_random" : "done_title";
   $("doneTitle").textContent = t(key, { n: score.n });
   $("dYou").textContent = `${score.you}/${score.n}`;
+  const cmpEl = $("dCmp");
+  if (score.aiN > 0) {
+    cmpEl.textContent = t("done_cmp", { ...score.cmp, n: score.aiN });
+    cmpEl.hidden = false;
+  } else {
+    cmpEl.hidden = true;
+  }
+  const peekEl = $("dPeek");
+  if (score.peeks > 0) {
+    peekEl.textContent = t("done_peek", { p: score.peeks, n: score.n });
+    peekEl.hidden = false;
+  } else {
+    peekEl.hidden = true;
+  }
   drawVoices();
   // Honest baseline across every case, computed from the data, not hardcoded.
   const judged = cases.filter((c) => c.ai && aiResult(c) !== null);
@@ -337,7 +363,9 @@ function drawVoices() {
 
 function start(m, explicitSeed = null) {
   mode = m;
-  score.n = score.you = score.ai = score.aiN = 0; score.by = {}; drawScore();
+  score.n = score.you = score.ai = score.aiN = score.peeks = 0;
+  score.cmp = { both: 0, youOnly: 0, aiOnly: 0, neither: 0 };
+  score.by = {}; drawScore();
   let pool;
   if (m === "traps") {
     roundSeed = null;
@@ -391,6 +419,13 @@ function tour(i = 0) {
 
 // ---------- Wiring ----------
 $("more").onclick = () => { const o = $("text").classList.toggle("open"); $("more").textContent = t(o ? "less" : "more"); };
+$("peek").onclick = async () => {
+  if (!cur || checked || busy || peeked) return;
+  peeked = true;
+  $("peek").hidden = true;
+  $("peekStrip").hidden = false;
+  await drawStrip(cur, $("peekStrip"));
+};
 $("check").onclick = check;
 $("next").onclick = next;
 $("finish").onclick = end;
@@ -412,6 +447,7 @@ document.addEventListener("langchange", () => {
   $("more").textContent = t($("text").classList.contains("open") ? "less" : "more");
   fillVerdict();
   if (checked) drawStrip(cur);
+  else if (peeked) drawStrip(cur, $("peekStrip"));
   const talk = document.querySelector(".tour-talk");
   if (talk) tour(Number(talk.querySelector(".steps").textContent.split("/")[0]) - 1);
 });

@@ -167,4 +167,11 @@ body { background: radial-gradient(1100px 520px at 90% -8%, rgba(79,70,229,.09),
 .aimiss { margin: 8px 0; padding: 8px 10px; border-left: 3px solid var(--bad); background: #fdf0ef; border-radius: 6px; font-size: 13px; color: #7f1d1d; line-height: 1.5; }
 .seed-info { margin: 8px 0 0; }
 .done-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-@media (max-width: 520px) { .done-row { grid-template-columns: 1fr; } }
+.peek-btn { display: block; width: 100%; margin-top: 10px; padding: 7px 10px; border: 1px dashed #cbd2df; border-radius: 8px; background: #fafbfd; color: var(--muted); font-size: 13px; text-align: center; }
+.peek-btn:hover { border-color: var(--blue); color: var(--blue); background: #f3f7ff; }
+.peek-strip { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.cmp { margin: 10px auto 4px; padding: 8px 12px; max-width: 460px; background: #f5f7fb; border: 1px solid #e6eaf2; border-radius: 10px; font-size: 13px; color: #334155; line-height: 1.5; }
+.peek-note { margin: 4px 0 0; }
+.try-zhihu { text-align: center; font-weight: 600; border-color: #c7d7fe; color: #3b4fd8; background: #f5f7ff; }
+.try-zhihu:hover { background: #eaf0ff; border-color: var(--blue); color: var(--blue); }
+@media (max-width: 520px) { .done-row { grid-template-columns: 1fr; } .peek-btn { min-height: 44px; } }
