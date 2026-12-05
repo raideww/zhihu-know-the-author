@@ -37,7 +37,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Fake Zhihu: records request order; 403 for tokens in `forbid`; `profile` adds fields to every profile;
 // `question(url)` answers /questions/ requests
-function fakeZhihu({ forbid = new Set(), profile = {}, question = null, latency = ZHIHU_MS, history = null } = {}) {
+function fakeZhihu({ forbid = new Set(), profile = {}, question = null, latency = ZHIHU_MS, history = null, body403 = "{}" } = {}) {
   const log = [];
   let active = 0;
   log.maxActive = 0;
@@ -54,7 +54,7 @@ function fakeZhihu({ forbid = new Set(), profile = {}, question = null, latency 
     log.maxActive = Math.max(log.maxActive, active);
     await sleep(latency);
     active--;
-    if (forbid.has(token)) return { status: 403, contentType: "application/json", body: "{}" };
+    if (forbid.has(token)) return { status: 403, contentType: "application/json", body: body403 };
     const body = m[2] === "answers" && history ? history(token)
       : m[2] ? { data: [], paging: { totals: 0 } } : { name: token, url_token: token, ...profile };
     return { status: 200, contentType: "application/json", body: JSON.stringify(body) };
@@ -166,6 +166,18 @@ async function main() {
     assert.strictEqual(z.log.length, 1, "nothing is sent after the 403");
     assert.ok(ms < 400, `fails fast (${ms} ms)`);
     assert.ok(chrome.store.ktaBlockUntil > Date.now());
+  }
+
+  // 5b. Logged out (403 need_login, live body 2026-12-05): "login", queued requests fail fast, no 15-minute block
+  {
+    const chrome = makeChrome();
+    const ctx = load(chrome);
+    const z = fakeZhihu({ forbid: new Set(tokens(5, "d")), body403: JSON.stringify({ error: { need_login: true, code: 40353 } }) });
+    const core = ctx.createKtaCore(z.fetchRaw, { gapMs: 200, analyzeRaw: fakeDeepSeek().analyzeRaw });
+    const out = await Promise.allSettled(tokens(5, "d").map((t) => core.analyzeAuthor(t, null, { priority: "batch" })));
+    assert.ok(out.every((r) => r.status === "rejected" && r.reason.code === "login"), "all say: log in " + JSON.stringify(out.map((r) => r.reason && [r.reason.code, r.reason.detail])));
+    assert.ok(z.log.length <= 2, `queued requests are not sent (${z.log.length})`);
+    assert.ok(!chrome.store.ktaBlockUntil, "no 15-minute block when logged out");
   }
 
   // 6. preflight (no key) fails before any Zhihu request
@@ -333,6 +345,21 @@ async function main() {
     const n = z.log.length;
     await core.analyzeAuthor("clean1", { answer_id: "9", card_count: 0, product_cards: [], external_links: [], contacts: { keywords: [] }, contacts_in_signature: [] });
     assert.strictEqual(z.log.length, n);
+  }
+
+  // 11b. A profile read that succeeds without a badge keeps the badge from the hint (validation 06, A29)
+  {
+    const item = (html) => ({ question: { id: 1, title: "q" }, content: html, created_time: 1 });
+    const seller = { data: Array.from({ length: 20 }, () => item(`<p>回答</p><a data-draft-type="mcn-link-card" href="https://x">卡</a>`)), paging: { totals: 60 } };
+    const z = fakeZhihu({ history: () => seller, profile: { badge_v2: { detail_badges: [] }, badge: [] } });
+    const sent = [];
+    const ds = fakeDeepSeek();
+    const core = load(makeChrome()).createKtaCore(z.fetchRaw, { gapMs: GAP, analyzeRaw: async (p) => { sent.push(p); return ds.analyzeRaw(p); } });
+    const badge_v2 = { detail_badges: [{ description: "法律职业资格证书持证人" }] };
+    await core.analyzeAuthor("lawyer1", null, { priority: "batch", hint: { name: "L", is_advertiser: true, badge_v2 } });
+    assert.strictEqual(z.log.filter((x) => x.kind === "profile").length, 1, "profile was read");
+    assert.strictEqual(JSON.stringify(sent[0].author.verification), JSON.stringify(["法律职业资格证书持证人"]), "badge survives an empty profile");
+    assert.strictEqual(sent[0].author.is_advertiser, true);
   }
 
   // 12. batchFirst (on screen / signs in the list) passes clean batch authors queued earlier, not a click

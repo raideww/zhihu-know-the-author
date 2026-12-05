@@ -104,6 +104,18 @@ function choose(x) {
   if (pick) $("reveal").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
+// Scores one round against the case's stored verdict (no AI call needed).
+function count(c, x) {
+  const youOk = x === c.label;
+  const aiOk = aiResult(c);
+  score.n++; score.you += youOk;
+  const by = score.by[c.label] = score.by[c.label] || { ok: 0, n: 0, as: {} };
+  by.n++; by.ok += youOk;
+  if (!youOk) by.as[x] = (by.as[x] || 0) + 1;
+  if (aiOk !== null) { score.aiN++; score.ai += aiOk; }
+  return { youOk, aiOk };
+}
+
 async function check() {
   if (checked || busy || !pick) return;
   busy = true;
@@ -121,15 +133,8 @@ async function check() {
     return;
   }
   checked = true;
-  const youOk = pick === c.label;
-  const aiOk = aiResult(c);
-  score.n++; score.you += youOk;
-  const by = score.by[c.label] = score.by[c.label] || { ok: 0, n: 0, as: {} };
-  by.n++; by.ok += youOk;
-  if (!youOk) by.as[pick] = (by.as[pick] || 0) + 1;
-  if (aiOk !== null) { score.aiN++; score.ai += aiOk; }
+  res = count(c, pick);
   drawScore();
-  res = { youOk, aiOk };
   document.querySelectorAll(".opt").forEach((b) => {
     b.classList.toggle("truth", b.dataset.type === c.label);
     b.classList.toggle("aipick", !!c.ai && b.dataset.type === c.ai.type);
@@ -230,7 +235,9 @@ function next() {
 }
 
 function end() {
-  if (cur) { cur = null; Sandbox.play(null); } // drop a check still in flight
+  // A check still in flight: the player already committed to a pick, so it counts (#19), then the check is dropped
+  if (cur && busy && !checked && pick) count(cur, pick);
+  if (cur) { cur = null; Sandbox.play(null); }
   $("game").hidden = true; $("end").hidden = false; $("guide").hidden = true;
   const key = score.n < total ? "done_partial" : mode === "traps" ? "done_traps" : "done_title";
   $("doneTitle").textContent = t(key, { n: score.n });
