@@ -84,7 +84,7 @@ why_en 和 signals_en 是 why 和 signals 的英文翻译，内容一一对应�
     return {
       ...raw,
       why_en: scrubEn(raw.why_en),
-      signals_en: Array.isArray(raw.signals_en) ? raw.signals_en.map(scrubEn) : raw.signals_en
+      signals_en: Array.isArray(raw.signals_en) ? raw.signals_en.map(scrubEn).filter(Boolean) : raw.signals_en
     };
   }
 

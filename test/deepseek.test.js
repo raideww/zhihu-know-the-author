@@ -121,3 +121,7 @@ console.log("ok rule B in prompt");
 }
 assert.ok(DS.SYSTEM_PROMPT.includes("英文里不能出现任何汉字"));
 console.log("ok cap unbadged pro + scrub english");
+
+// an English signal that was all Chinese disappears instead of leaving an empty item
+assert.deepStrictEqual(DS.scrubEnglish({ why_en: "x", signals_en: ["只有中文", "ok"] }).signals_en, ["ok"]);
+console.log("ok empty scrubbed signal dropped");
