@@ -167,7 +167,9 @@
   const FLAGGED = new Set(["商家或品牌", "疑似机构"]);
   const questionId = () => (location.pathname.match(/^\/question\/(\d+)/) || [])[1] || null;
 
-  // One state per question. items: answer id -> { facts, state: "new" | "running" | "done" | "failed" | "anon", entry }
+  // One state per question. items: answer id -> { facts, state: "new" | "running" | "done" | "failed" | "anon" | "nohist", entry }
+  // "nohist": the author's answer history could not be read (closed profile, or a failed load). Not pending, so the
+  // bar's button does not offer it again and again; the answer's own card keeps its 重试.
   // Insertion order = page answers first, then the API's ranking.
   let qs = null;
   function questionState(qid) {
@@ -427,8 +429,11 @@
       ? `正在读取回答列表 · ${s.items.size}${total ? `/${total}` : ""}`
       : `正在查看作者主页 · ${s.runDone}/${s.runTotal}`;
     const pc = s.runTotal ? Math.round((s.runDone / s.runTotal) * 100) : 0;
-    const of = Math.max(total ?? 0, s.items.size);
-    const key = s.running ? `run:${step}` : `done:${btn.textContent}:${checked}/${of}`;
+    // when the list has ended, what Zhihu actually listed (its count can be higher; the result line says why)
+    const of = s.end ? s.items.size : Math.max(total ?? 0, s.items.size);
+    const nohist = [...s.items.values()].filter((it) => it.state === "nohist").length;
+    const cover = `已查 ${checked} / ${of} 个回答${nohist ? ` · ${nohist} 个回答的作者历史读不到，可在该回答下重试` : ""}`;
+    const key = s.running ? `run:${step}` : `done:${btn.textContent}:${cover}`;
     if (el.dataset.key === key && btn.parentNode === el) return; // rebuild only on change (MutationObserver loop)
     el.dataset.key = key;
     if (s.running) {
@@ -437,7 +442,7 @@
       el.replaceChildren(h("span", { class: "kta-spinner" }),
         h("div", { class: "kta-q-pbar" }, h("div", {}, bar), h("span", {}, step)), btn);
     } else {
-      el.replaceChildren(btn, h("span", { class: "kta-q-thin" }, `已查 ${checked} / ${of} 个回答`));
+      el.replaceChildren(btn, h("span", { class: "kta-q-thin" }, cover));
     }
   }
 
@@ -524,6 +529,11 @@
       }
       paintBar();
     }
+    // Zhihu's answer count includes answers its list does not return (folded, deleted, hidden): say so, or
+    // "已查 21 / 21" next to "共 30 个" looks like 9 answers were skipped
+    if (s.end && s.total != null && s.items.size < s.total && !s.listNote) {
+      s.listNote = `知乎显示 ${s.total} 个回答，列表只返回了 ${s.items.size} 个（其余可能被折叠或删除）`;
+    }
   }
 
   async function runItem(s, id, it, priority = "batch") {
@@ -546,7 +556,7 @@
       if (box) renderResult(box, token, entry);
     } catch (e) {
       console.warn("[know-the-author]", e);
-      it.state = "failed"; // the button sends it again
+      it.state = e.code === "history" ? "nohist" : "failed"; // "failed": the button sends it again
       if (e.code === "blocked" || e.code === "nokey") s.stop = e.code;
       box = boxOf(id);
       const el = box && box.closest(".AnswerItem");
