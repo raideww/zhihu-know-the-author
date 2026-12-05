@@ -168,7 +168,7 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
 
 ## Open decisions for the rerun (05.12, #105) — vote in #105
 
-Ilya changes the prompt and reruns the 125 authors once these three are decided; the final number (now 104/117)
+Ilya changes the prompt and reruns the 125 authors once these three are decided; the final number (run 6: 109/117, 93% selling vs not, see 06-live-125.md)
 goes into README, site and video (#51) before the freeze. Masked ids as in `docs/validation/06-misses.md`.
 
 | # | Question | Proposal (Ilya) | Amir | Decide |
