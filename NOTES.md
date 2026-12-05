@@ -166,11 +166,24 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
 - Groups come from the verdicts, so a wrong verdict means a wrong group. The 专业人士 rule was tightened on 05.12
   (branch `ilya/prompt-pro-wechat`): a stated job without a certificate is 普通用户.
 
+## Open decisions for the rerun (05.12, #105) — vote in #105
+
+Ilya changes the prompt and reruns the 125 authors once these three are decided; the final number (now 104/117)
+goes into README, site and video (#51) before the freeze. Masked ids as in `docs/validation/06-misses.md`.
+
+| # | Question | Proposal (Ilya) | Amir | Decide |
+|---|---|---|---|---|
+| 1 | Same brand / clinic / site in many answers, no product cards (9 of the 13 misses: A11, B02, B34 bare repetition; B52 own book, B63/B64 one tutorial site everywhere) | Promotion only if in ≥ N answers **and** with a second signal: external link, DM / consultation invite, or the author's own product (book, course, shop). Repetition alone stays 普通用户, why says 「反复提到同一品牌」 | accept, N = 3 | accept? N? |
+| 2 | Product cards in an ordinary user's answer (A18: one answer with 3 cards) | 1–2 cards alone → 普通用户, confidence low at most; 3+ cards, or cards with contacts / repeated brand / own shop → 商家或品牌. The history rule (≥ 4 of the last 20 answers with cards) stays | accept, 3 | accept? |
+| 3 | 知乎付费咨询 (block in 51 of 125 profiles; 10+: 12 of 18 sellers; 1–9: 15 of 20; 0: mostly 普通用户) | A) a fact that never decides the type (current) or B) a commercial signal. Today the code adds 「开通知乎付费咨询，已有 N 次」 from 10 (#107) | A, threshold 1 (Ilya: A, 1) | A or B? 1 or 10? |
+
+After the vote: Ilya's prompt PR → rerun (also with `live-to-payloads --light`, #108) → Amir re-uploads the proxy → number sweep (#51).
+
 ## Timeline
 
 - **04.12** — concept frozen (Amir + Ilya). After that UI is not redrawn because of concept changes.
 - **Open PR #4 (`fix/live-test-findings`)** touches `content.css`, `content.js`, `demo/site/index.html`, `play.html`. Tarlan's UI branch starts after it is merged, or from that branch.
-- **05–07.12** — submission. **19.12** — final.
+- **05–07.12** — submission: freeze **06.12 20:00**, window closes **07.12 10:00** (#106). **19.12** — final.
 
 ## UI check (Tarlan)
 
