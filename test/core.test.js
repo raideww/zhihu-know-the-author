@@ -376,11 +376,13 @@ async function main() {
       core.analyzeAuthor("sig1", null, { priority: "batch", hint: hint("S", { headline: "执业律师，婚姻家事" }) }),
       core.analyzeAuthor("cons1", null, { priority: "batch", hint: hint("C", { headline: "心理咨询师" }) }),
       core.analyzeAuthor("page1", null, { priority: "click", hint: hint("P", { badge: [{ description: "北京某医院 主治医师" }] }) }),
-      core.analyzeAuthor("plain1", null, { priority: "batch", hint: hint("N", { headline: "程序员，爱旅行", badge: [{ description: "旅行话题下的优秀答主" }] }) })
+      core.analyzeAuthor("plain1", null, { priority: "batch", hint: hint("N", { headline: "程序员，爱旅行", badge: [{ description: "旅行话题下的优秀答主" }] }) }),
+      core.analyzeAuthor("plain2", null, { priority: "batch", hint: hint("B", { badge_v2: { detail_badges: [{ description: "旅行话题下的优秀答主" }] } }) })
     ]);
     const kinds = (t) => z.log.filter((x) => x.token === t).map((x) => x.kind).join(",");
     for (const t of ["lic1", "sig1", "cons1", "page1"]) assert.strictEqual(kinds(t), "answers,profile", `${t}: profile for paid consult`);
     assert.strictEqual(kinds("plain1"), "answers", "ordinary badge and signature: 1 request");
+    assert.strictEqual(kinds("plain2"), "answers", "优秀答主 in badge_v2.detail_badges: 1 request");
   }
 
   // 12. batchFirst (on screen / signs in the list) passes clean batch authors queued earlier, not a click

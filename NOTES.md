@@ -105,8 +105,8 @@ The card's HTML is built in `content.js` and `zhida.js`, so this is the shared z
   page yet) and **`kta-q-link`** (one link per answer, holding a `kta-type kta-t-*` label + name). Minimal styles: Tarlan to restyle.
 - **Paid consultation in the light check** (Amir, 05.12, branch `amir/consult-profile`, for Ilya's `ilya/paid-consult`):
   Zhihu's 付费咨询 block (`widgets`, `author.paid_consult`) is only in the profile. The light check now also reads the
-  profile when the author may offer consultations: a licence in `badge_v2.detail_badges`, or 咨询 / a profession
-  (律师, 医生/医师, 心理, 会计, 顾问…) in the signature or a badge's text. Not for everyone: +1 request per author would be
+  profile when the author may offer consultations: 咨询 / a profession (律师, 医生/医师, 心理, 会计, 顾问…) in the
+  signature or any badge's text, licences in `badge_v2.detail_badges` included (优秀答主 there does not count). Not for everyone: +1 request per author would be
   ~120 requests per 全部分析 click (blocks came at ~100–130). Open: does `data[*].author.widgets` in the answer list
   include return it for free? Ilya to check live.
 - **Fewer Zhihu requests per author:** the profile now asks for `articles_count` (`lib.js` PROFILE_INCLUDE). When the profile

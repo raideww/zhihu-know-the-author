@@ -348,14 +348,15 @@ function createKtaCore(fetchRaw, { lang: initialLang = "zh", gapMs, slowGapMs, b
   // Paid consultation on Zhihu (知乎付费咨询, "46 次咨询 · 5.0") shows only in the profile (widgets, Ilya 05.12).
   // A clean author offering it often has no cards and no contacts, so the light check would never see it.
   // Fetching every profile costs ~50 extra requests per 全部分析 click (blocks came at ~100-130 in a row),
-  // so the profile is read only for authors who may offer consultations: a licence in badge_v2.detail_badges,
-  // or a profession / 咨询 in the signature or a badge's text. A licensed lawyer stays 专业人士 either way
+  // so the profile is read only for authors who may offer consultations: a profession / 咨询 in the signature,
+  // a licence in badge_v2.detail_badges or another badge's text. A licensed lawyer stays 专业人士 either way
   // (the note 提供付费咨询 is the gain); one without a licence who sells consultations becomes 商家或品牌.
   const CONSULT_RE = /咨询|律师|律所|法律|法务|医生|医师|大夫|药师|中医|牙医|口腔|心理|治疗师|营养师|会计|税务|理财|规划师|顾问/;
+  // detail_badges also holds ordinary badges (话题下的优秀答主), so a licence counts only when its text names a profession.
   function mayConsult(hint) {
     const v2 = hint.badge_v2 || {};
-    if ((v2.detail_badges || v2.detailBadges || []).length) return true;
-    const text = [hint.headline || ""].concat((hint.badge || []).map((b) => (b && (b.description || b.title)) || "")).join("\n");
+    const badges = [].concat(v2.detail_badges || v2.detailBadges || [], hint.badge || []);
+    const text = [hint.headline || ""].concat(badges.map((b) => (b && (b.description || b.title)) || "")).join("\n");
     return CONSULT_RE.test(text);
   }
 
