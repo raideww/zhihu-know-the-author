@@ -341,15 +341,31 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
   slides.forEach((_, i) => { const b = document.createElement("button"); b.setAttribute("aria-label", "Slide " + (i + 1)); b.onclick = () => go(i); dots.appendChild(b); });
   document.body.appendChild(dots);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let cur = 0, t0 = 0, tl = 0, tm;
+  let cur = 0, t0 = 0, tm, raf = 0;
   const on = () => mq.matches;
   const topOf = (i) => Math.round(slides[i].getBoundingClientRect().top + scrollY - HD);
   const mark = () => [...dots.children].forEach((b, i) => b.classList.toggle("on", i === cur));
-  function go(i, instant) {
-    cur = Math.max(0, Math.min(slides.length - 1, i)); t0 = performance.now(); mark();
-    scrollTo({ top: topOf(cur), behavior: reduce || instant ? "instant" : "smooth" });
+  function stopGlide() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+  function glideTo(targetY, ms) {
+    stopGlide();
+    const startY = scrollY, dist = targetY - startY;
+    if (reduce || Math.abs(dist) < 2) { scrollTo({ top: targetY, behavior: "instant" }); return; }
+    const tStart = performance.now();
+    const ease = (t) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const step = (now) => {
+      const k = Math.min(1, (now - tStart) / ms);
+      scrollTo({ top: Math.round(startY + dist * ease(k)), behavior: "instant" });
+      if (k < 1) raf = requestAnimationFrame(step); else raf = 0;
+    };
+    raf = requestAnimationFrame(step);
   }
-  function sync() { root.classList.toggle("pager", on()); if (performance.now() - t0 < 1000) return; if (on()) { cur = slides.reduce((a, s, i) => Math.abs(topOf(i) - scrollY) < Math.abs(topOf(a) - scrollY) ? i : a, 0); mark(); } }
+  function go(i, instant, ms) {
+    cur = Math.max(0, Math.min(slides.length - 1, i)); t0 = performance.now(); mark();
+    const y = topOf(cur);
+    if (reduce || instant) { stopGlide(); scrollTo({ top: y, behavior: "instant" }); return; }
+    glideTo(y, ms || 620);
+  }
+  function sync() { root.classList.toggle("pager", on()); if (raf || performance.now() - t0 < 1100) return; if (on()) { cur = slides.reduce((a, s, i) => Math.abs(topOf(i) - scrollY) < Math.abs(topOf(a) - scrollY) ? i : a, 0); mark(); } }
   // Wheel/trackpad: sum deltas of one gesture, fire once at a small threshold, then ignore the inertia tail until events pause.
   let acc = 0, prev = 0, last = 0, locked = false;
   addEventListener("wheel", (e) => {
@@ -376,12 +392,24 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
     if (k) { e.preventDefault(); if (performance.now() - t0 > 500) go(cur + k); }
     else if (e.key === "Home") { e.preventDefault(); go(0); } else if (e.key === "End") { e.preventDefault(); go(slides.length - 1); }
   });
-  // In-page links (Download, hero button) go through the pager too: one smooth glide to the exact slide.
+  // In-page links (Download, hero button) glide smoothly to the target section on both desktop and mobile.
   document.addEventListener("click", (e) => {
     const a = e.target.closest && e.target.closest('a[href^="#"]');
-    const i = a && on() ? slides.indexOf(document.querySelector(a.getAttribute("href"))) : -1;
-    if (i >= 0) { e.preventDefault(); go(i, true); history.replaceState(null, "", a.getAttribute("href")); }
+    if (!a) return;
+    const href = a.getAttribute("href"), target = href.length > 1 && document.querySelector(href);
+    if (!target) return;
+    e.preventDefault();
+    const i = slides.indexOf(target);
+    if (i >= 0 && on()) {
+      const span = Math.abs(i - cur);
+      go(i, false, Math.min(950, 520 + span * 85));
+    } else {
+      glideTo(Math.round(target.getBoundingClientRect().top + scrollY - HD), 750);
+    }
+    history.replaceState(null, "", href);
   });
+  addEventListener("wheel", () => { if (!on()) stopGlide(); }, { passive: true });
+  addEventListener("touchstart", () => { if (!on()) stopGlide(); }, { passive: true });
   addEventListener("scroll", () => { clearTimeout(tm); tm = setTimeout(sync, 200); }, { passive: true });
   addEventListener("resize", () => { sync(); if (on()) go(cur, true); });
   sync(); mark();
