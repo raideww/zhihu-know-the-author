@@ -1,7 +1,11 @@
 # 知其人 · Know the Author：产品说明计划书
 
 知乎黑客松 S3 · 赛道：AI × 知识与探索 · 团队：Hollows（Amir、Tarlan、Ilya）
-在线 Demo：https://know-the-author.pages.dev · 代码：https://github.com/raideww/zhihu-know-the-author
+
+- 在线 Demo 与插件下载：https://know-the-author.pages.dev
+- 无需安装试玩：https://know-the-author.pages.dev/play （26 条脱敏真实知乎回答，每轮随机抽 5 题，直接体验同一套插件代码）
+- 代码仓库：https://github.com/raideww/zhihu-know-the-author
+
 说明：本项目为参赛作品，**非知乎官方产品**。
 
 ---
