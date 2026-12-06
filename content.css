@@ -117,6 +117,7 @@
 .kta-src:focus-visible { outline: 2px solid #4f46e5; outline-offset: 1px; }
 .kta-q-thin, .kta-q-agree, .kta-q-hint { font-size: 12.5px; line-height: 1.5; color: #646a73; margin-top: 8px; }
 .kta-q-agree { font-size: 13px; }
+.kta-q-grp .kta-q-cov { margin-top: 6px; font-size: 12px; color: #8590a6; }
 .kta-q-grp .qs { display: block; margin-top: 3px; font-size: 12px; color: #8590a6; }
 .kta-q-grp .qs .kta-src { border: 0; background: none; margin: 0; padding: 0 6px 0 0; }
 .kta-q-grp .qs .kta-src:hover { background: none; text-decoration: underline; }
