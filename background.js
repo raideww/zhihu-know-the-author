@@ -158,7 +158,12 @@ chrome.runtime.onConnect.addListener((port) => {
     }
     // Question bar: one summary of what each group of checked authors says (no Zhihu requests)
     if (m && m.op === "summarize") {
-      const r = await summarize(m.question, m.items);
+      // Chrome stops an extension service worker when a fetch() gets no response for 30 s; the 50-author summary
+      // takes 30-60 s, so the port dropped and the panel got "zhihu" (06.12). An extension API call and a port
+      // message every 20 s keep the worker alive; core.js ignores {step} on this op.
+      const keep = setInterval(() => { chrome.runtime.getPlatformInfo(() => {}); send({ step: "summarize" }); }, 20000);
+      let r;
+      try { r = await summarize(m.question, m.items); } finally { clearInterval(keep); }
       send(r.ok ? { ok: true, data: r.result } : { ok: false, code: r.error, detail: r.detail || "" });
       if (open) port.disconnect();
       return;

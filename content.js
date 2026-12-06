@@ -287,7 +287,7 @@
     const n = new Map();
     for (const t of s.verdicts.values()) n.set(t, (n.get(t) || 0) + 1);
     // the AI summary and the run state are part of the key, or the repaint would skip them when they change
-    const key = `${s.verdicts.size}:${[...n].join()}:${s.running ? "run" : ""}:${s.summaryBusy ? "busy" : s.summary ? s.summary.at : "-"}`;
+    const key = `${s.verdicts.size}:${[...n].join()}:${s.running ? "run" : ""}:${s.summaryBusy ? "busy" : s.summary ? s.summary.at : "-"}:${s.summaryFailed ? "fail" : ""}`;
     if (el.dataset.key === key) return; // rebuild only on change (MutationObserver loop)
     el.dataset.key = key;
     const types = ["普通用户", "专业人士", "商家或品牌", "疑似机构", "无法判断"].filter((t) => n.get(t));
@@ -344,11 +344,11 @@
     try {
       const data = await core.summarize(title, items);
       const any = data && SUMMARY_GROUPS.some(([g]) => Array.isArray(data[g]) && data[g].length);
-      if (any) s.summary = { at, data };
+      if (any) s.summary = { at, n: items.length, data }; // n: authors the AI read for this summary
       s.summaryFailed = false;
     } catch (e) {
       s.summaryFailed = true;
-      console.warn("[know-the-author] summary", e); // keep the earlier summary, if any; else nothing is shown
+      console.warn("[know-the-author] summary", e.code, e.detail, e); // keep the earlier summary, if any; else nothing is shown
     }
     s.summaryBusy = false;
     if (qs === s) paintBar();
@@ -378,6 +378,7 @@
     const d = s.summary && s.summary.data;
     if (!d) {
       const hint = s.summaryBusy ? "正在概括各类作者的说法…"
+        : s.summaryFailed && !s.running ? "各类作者的观点总结生成失败，可再点一次分析重试。"
         : s.running && s.verdicts.size < SUMMARY_MID ? "再查几位作者后，这里会出现各类作者的观点总结。" : "";
       return hint ? [h("div", { class: "kta-q-hint" }, hint)] : [];
     }
@@ -422,8 +423,13 @@
         })), cov));
     }
     if (!cards.length && !split.length) return [];
+    // The final summary failed and the mid-run one is still shown: say it covers only the first authors,
+    // so "3 / 72" does not read as the result for all of them.
+    const stale = s.summaryFailed && !s.summaryBusy && s.summary.n
+      ? h("div", { class: "kta-q-hint" }, `总结更新失败，仅基于前 ${s.summary.n} 位作者`) : null;
     return [h("div", { class: "kta-q-gsum" },
       h("div", { class: "kta-q-ghead" }, h("span", {}, "各类作者怎么说"), h("span", { class: "kta-q-ai" }, "AI 总结 · 仅供参考，点编号看原回答")),
+      stale,
       cards.length ? h("div", { class: "kta-q-groups" }, ...cards) : null,
       split.length ? h("div", { class: "kta-q-thin" }, `说法各不相同，没有两位以上一致的观点：${split.join("、")}`) : null,
       thin.length ? h("div", { class: "kta-q-thin" }, `人数太少，不单独总结：${thin.join("、")}`) : null,
